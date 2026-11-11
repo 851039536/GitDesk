@@ -37,8 +37,10 @@ let mainWindow: BrowserWindow | null = null
 const SMOKE_MODE = process.env.GITDESK_SMOKE === "1" || process.argv.includes("--smoke")
 /** 集成门禁模式：窗口不显示，用临时仓库跑核心 Git 链路 */
 const IT_MODE = process.env.GITDESK_IT === "1" || process.argv.includes("--it")
-/** 两种门禁都不需要显示窗口 */
-const HEADLESS_MODE = SMOKE_MODE || IT_MODE
+/** UI 探针模式：自动打开示例弹窗并回传 computed style（诊断空白/透明） */
+const UI_PROBE_MODE = process.env.GITDESK_UI_PROBE === "1" || process.argv.includes("--ui-probe")
+/** 门禁模式都不需要显示窗口 */
+const HEADLESS_MODE = SMOKE_MODE || IT_MODE || UI_PROBE_MODE
 
 /** 创建主窗口 */
 function createMainWindow(): BrowserWindow {
@@ -61,7 +63,10 @@ function createMainWindow(): BrowserWindow {
   })
 
   window.once("ready-to-show", () => {
-    if (!HEADLESS_MODE) window.show()
+    // 探针默认隐藏窗口；设 GITDESK_UI_PROBE_SHOW=1 可让窗口真正显示，
+    // 用于区分「锚点渲染问题」与「隐藏窗口不跑 rAF/过渡」的假象
+    const showAnyway = UI_PROBE_MODE && process.env.GITDESK_UI_PROBE_SHOW === "1"
+    if (!HEADLESS_MODE || showAnyway) window.show()
   })
 
   // 门禁模式下把渲染进程的错误日志透出到终端，否则失败只剩一个 ok:false
@@ -97,6 +102,8 @@ function createMainWindow(): BrowserWindow {
   const devUrl = process.env.ELECTRON_RENDERER_URL
   if (devUrl) {
     void window.loadURL(devUrl)
+  } else if (UI_PROBE_MODE) {
+    void window.loadFile(join(__dirname, "../renderer/index.html"), { query: { ui: "probe" } })
   } else {
     void window.loadFile(join(__dirname, "../renderer/index.html"))
   }
@@ -148,6 +155,25 @@ async function runIntegrationGate(window: BrowserWindow): Promise<void> {
   }
 }
 
+/** UI 探针：等渲染进程回传关键节点样式后打印退出 */
+async function runUiProbeGate(window: BrowserWindow): Promise<void> {
+  const deadline = Date.now() + 30000
+  while (Date.now() < deadline) {
+    const raw = await window.webContents
+      .executeJavaScript("window.__uiProbe ? JSON.stringify(window.__uiProbe) : null")
+      .catch(() => null)
+    if (typeof raw === "string" && raw.length > 0) {
+      console.log("[uiprobe]")
+      console.log(JSON.stringify(JSON.parse(raw), null, 2))
+      app.exit(0)
+      return
+    }
+    await new Promise(resolve => setTimeout(resolve, 300))
+  }
+  console.error("[uiprobe] 30 秒内未拿到探针结果")
+  app.exit(1)
+}
+
 /** 打包后注入 CSP（开发环境交给 Vite dev server，避免 HMR 被拦） */
 function applyContentSecurityPolicy(): void {
   if (!app.isPackaged) return
@@ -179,6 +205,7 @@ if (!hasSingleInstanceLock) {
     mainWindow = createMainWindow()
     if (SMOKE_MODE) void runSmokeGate(mainWindow)
     else if (IT_MODE) void runIntegrationGate(mainWindow)
+    else if (UI_PROBE_MODE) void runUiProbeGate(mainWindow)
 
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) mainWindow = createMainWindow()

@@ -124,8 +124,18 @@ function buildCss(light: Record<string, string>, dark: Record<string, string>, d
 /** 注入后兜底复核：若宿主样式晚于本模块就绪（如异步加载），load 后检测到宿主主题则撤掉注入 */
 function scheduleHostRecheck(node: HTMLStyleElement): void {
   const recheck = () => {
-    if (hostProvidesTheme())
-      node.remove()
+    // ⚠️ 检测前必须先摘掉自身节点。
+    // 否则「宿主是否提供主题」读到的正是本模块刚注入的变量 → 恒判定为宿主已有主题 →
+    // 节点自我移除，所有 var(--b3-*) 又回到未定义。思源内本模块从不注入所以不会暴露，
+    // 而在普通 Vue 3 宿主里表现为全站弹窗/面板透明（无兜底值处直接失掉背景色）。
+    const parent = node.parentNode
+    if (!parent) return
+    parent.removeChild(node)
+    try {
+      if (!hostProvidesTheme()) parent.appendChild(node)
+    } catch {
+      parent.appendChild(node)
+    }
   }
   if (document.readyState === "complete")
     window.setTimeout(recheck, 0)

@@ -10,6 +10,7 @@ import phIcons from "@iconify-json/ph/icons.json"
 // 副作用：注册 mdi 图标集（组件库内 IconWrapper 也会触发，这里显式一次保证尽早可用）
 import "@/components/kit/iconify"
 import App from "./App.vue"
+import { applyDefaultTheme } from "@/components/kit/theme"
 import { loadAppPaths } from "@host/appPaths"
 import { setLocale } from "@host/i18n"
 import { applyTheme, loadSettings } from "@host/settings"
@@ -17,6 +18,10 @@ import "./index.scss"
 
 /** 启动引导 */
 async function bootstrap(): Promise<void> {
+  // 本应用自己就是主题的提供方（没有思源注入 --b3-*），强制注入一次再挂载，
+  // 不依赖组件库的「宿主检测」启发式判断
+  applyDefaultTheme({})
+
   await loadAppPaths()
   const settings = await loadSettings()
   setLocale(settings.locale)

@@ -5,6 +5,17 @@
  * 这样 index.scss 不参与主题判定，暗色切换只需给 <html data-theme="dark">。
  */
 @use "./variables.scss" as *;
+/**
+ * gitPush 共享基座（Buttons / Shared / Dialog / Form + 面板根）**只在这一处引入**。
+ *
+ * 过去这行写在 56 个组件的 <style> 块里，而 Sass 的 @use 是编译期文本展开、
+ * 跨 SFC 不去重，于是同样的规则在产物里复制了 56 份（CSS 直接膨胀到 1.67MB）。
+ * 组件自身的样式仍然各自 @use，只有这份公共基座收口到全局入口。
+ *
+ * 引入顺序上它必须排在组件样式之前：这些组件原本的写法是「基座在前、自身规则在后」，
+ * 靠后写覆盖前者，global 入口保持在 main.ts 的第一个 import 才能维持同一次次序。
+ */
+@use "./features/gitPush/styles/index.scss";
 
 :root {
   color-scheme: light dark;

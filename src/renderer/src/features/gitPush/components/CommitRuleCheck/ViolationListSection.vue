@@ -222,6 +222,4 @@ watch(pagedSource, () => {
 </script>
 
 <style lang="scss">
-@use "../../styles/CommitRuleCheckPanel.scss";
-@use "../../styles/index.scss";
 </style>

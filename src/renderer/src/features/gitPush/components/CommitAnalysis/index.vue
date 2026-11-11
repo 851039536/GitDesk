@@ -636,8 +636,4 @@ function handleBatchSaved(projectIds: string[]) {
 </script>
 
 <style lang="scss">
-@use "../../styles/CommitAnalysisPanel.scss";
-@use "../../styles/CommitRuleCheckPanel.scss";
-@use "../../styles/LineStatsPanel.scss";
-@use "../../styles/index.scss";
 </style>

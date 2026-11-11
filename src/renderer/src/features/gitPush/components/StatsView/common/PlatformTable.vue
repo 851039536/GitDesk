@@ -62,6 +62,4 @@ const emit = defineEmits<{ viewProject: [projectId: string] }>()
 </script>
 
 <style lang="scss">
-@use "../../../styles/StatsPanel.scss";
-@use "../../../styles/index.scss";
 </style>

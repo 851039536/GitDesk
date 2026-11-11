@@ -295,6 +295,4 @@ onMounted(() => {
 </script>
 
 <style lang="scss">
-@use "@/index.scss" as *;
-@use "../../styles/WorkspaceExplorer.scss";
 </style>

@@ -101,6 +101,4 @@ function onThresholdChange(v: string | number | boolean | null) {
 </script>
 
 <style lang="scss">
-@use "../../styles/RepoCleanPanel.scss";
-@use "../../styles/index.scss";
 </style>

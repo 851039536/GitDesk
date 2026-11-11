@@ -4,6 +4,8 @@
  * 启动顺序：先取应用路径（后续存储 / SQLite 依赖它）→ 载入设置并应用语言与主题
  * → 注册图标集 → 挂载应用。任何一步失败都要在控制台留下可诊断信息。
  */
+// 全局样式必须排在 App 之前：它承载 gitPush 的公共基座，组件样式需要在其后覆盖
+import "./index.scss"
 import { createApp } from "vue"
 import { addCollection } from "@iconify/vue"
 import phIcons from "@iconify-json/ph/icons.json"
@@ -14,7 +16,6 @@ import { applyDefaultTheme } from "@/components/kit/theme"
 import { loadAppPaths } from "@host/appPaths"
 import { setLocale } from "@host/i18n"
 import { applyTheme, loadSettings } from "@host/settings"
-import "./index.scss"
 
 /** 启动引导 */
 async function bootstrap(): Promise<void> {

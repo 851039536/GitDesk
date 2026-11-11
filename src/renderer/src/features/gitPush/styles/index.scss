@@ -89,7 +89,11 @@
   // overflow-x 兜底：卡片有 390px 保底宽度（min-width），窄 Dock 下横向滚动仅限于本列表区，
   // 不牵连整个面板；缺此声明时卡片会溢出并被静默裁掉右侧内容（参考 HotspotSection 先例）
   overflow-x: auto;
-  padding: $s-1 $s-1 $s-1 0 !important;
+  // 左右留白必须对称：面板自带 3px 内边距，这里左右各再留 4px。
+  // 右侧不再写 padding —— 垂直滚动条的常驻槽位（scrollbar-gutter: stable）正好补上这 4px。
+  // 旧写法 padding-right: 4 会与滚动条叠加，变成「左 3px / 右 11px」的右宽左窄。
+  padding: $s-1 0 $s-1 $s-1 !important;
+  scrollbar-gutter: stable;
   width: 100% !important;
 
   // 细滚动条：内容增减导致滚动条出现/消失时，宽度占用仅 4px，

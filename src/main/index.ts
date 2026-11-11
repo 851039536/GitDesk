@@ -43,6 +43,22 @@ const UI_PROBE_MODE = process.env.GITDESK_UI_PROBE === "1" || process.argv.inclu
 const HEADLESS_MODE = SMOKE_MODE || IT_MODE || UI_PROBE_MODE
 
 /**
+ * 整页缩放系数。
+ *
+ * 面板正文是 12px / 紧凑行高的一套密度，100% 下在 1360 宽的窗口里偏小，
+ * 高分屏上更明显。整页缩放比逐个调 SCSS 字号稳妥：文字、图标、间距、图表
+ * 一起等比放大，不会因为漏改某个组件而错位。
+ *
+ * 1.1 = 内容放大 10%，代价是可视区少掉约 10% 的行数（窗口尺寸不变的前提下）。
+ * 调这个值不用改代码：GITDESK_ZOOM=1.15 pnpm dev 即可试。
+ */
+const ZOOM_FACTOR = Number(process.env.GITDESK_ZOOM) || 1.1
+
+/** 窗口最小尺寸按 100% 缩放标定，放大后可用 CSS 像素会等比缩水，这里乘回去保住原下限 */
+const MIN_WIDTH = Math.round(960 * ZOOM_FACTOR)
+const MIN_HEIGHT = Math.round(620 * ZOOM_FACTOR)
+
+/**
  * 移除 Electron 默认应用菜单（文件 / 编辑 / 视图 / 窗口 / 帮助）。
  *
  * 应用自带完整 UI，默认菜单里的项（新建窗口、页面缩放、切换全屏…）几乎都用不上，
@@ -77,13 +93,15 @@ function createMainWindow(): BrowserWindow {
   const window = new BrowserWindow({
     width: 1360,
     height: 900,
-    minWidth: 960,
-    minHeight: 620,
+    minWidth: MIN_WIDTH,
+    minHeight: MIN_HEIGHT,
     show: false,
     title: APP_NAME,
     backgroundColor: nativeTheme.shouldUseDarkColors ? "#1e1e1e" : "#ffffff",
     webPreferences: {
       preload: join(__dirname, "../preload/index.js"),
+      // 在首次绘制前生效，避免窗口先按 100% 渲染再跳一下
+      zoomFactor: ZOOM_FACTOR,
       nodeIntegration: true,
       contextIsolation: false,
       sandbox: false,

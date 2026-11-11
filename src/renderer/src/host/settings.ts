@@ -10,12 +10,10 @@
 import { decryptSetting, encryptSetting } from "@/utils/settingsCrypto"
 import { getNodeModules } from "@/utils/nodeModules"
 import { getAppPaths } from "./appPaths"
-import type { AppLocale } from "./i18n"
 
 export type ThemeMode = "system" | "light" | "dark"
 
 export interface AppSettings {
-  locale: AppLocale
   theme: ThemeMode
   /** git 可执行文件路径；留空表示走 PATH */
   gitPath: string
@@ -32,7 +30,6 @@ export interface AppSettings {
 
 /** 默认设置（与设置面板展示的初始状态一致） */
 export const DEFAULT_SETTINGS: AppSettings = {
-  locale: "zh_CN",
   theme: "system",
   gitPath: "",
   javaPath: "",

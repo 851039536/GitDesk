@@ -97,8 +97,8 @@ export interface IndexFileIO {
   remove: (file: string) => Promise<void>
 }
 
-/** 默认索引目录名（位于插件数据目录内：{dataDir}/storage/petal/{pluginName}/git-push-index） */
-export const INDEX_DIR_NAME = "git-push-index"
+/** 索引目录名的唯一真源在 shared/constants（main/paths.ts 也用同一份），此处只做转发 */
+export { INDEX_DIR_NAME } from "@shared/constants"
 
 /**
  * 基于 Node fs 的索引 IO。

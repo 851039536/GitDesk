@@ -80,7 +80,7 @@ pnpm gate:it        # 集成门禁：临时仓库跑 加项目→暂存→diff�
 | `src/main/` | 窗口、IPC 注册、数据目录解析、两个自动化门禁的驱动 |
 | `src/preload/index.ts` | 桥接对象，**唯一**往全局挂东西的地方 |
 | `src/shared/` | 主/渲染共享的常量（IPC 通道名）与类型（`DesktopBridge`、`AppPaths`） |
-| `src/renderer/src/host/` | 宿主层：`siyuan` 垫片、Plugin 门面、设置、i18n、JSON 槽、SQLite 适配 |
+| `src/renderer/src/host/` | 宿主层：`siyuan` 垫片、Plugin 门面、设置、中文文案表、JSON 槽、SQLite 适配 |
 | `src/renderer/src/features/gitPush/` | 业务主体（manager / composables / components / styles） |
 | `src/renderer/src/components/` | 通用组件库 + `kit/`（设计 Token 与默认主题真源） |
 
@@ -131,9 +131,11 @@ Tabs 等，可整目录复制到别的 Vue 项目）；`features/gitPush/compone
 `git-push-index/` 只是缓存，增量扫描结果必须与直接跑 `git log` **逐字段等价** ——
 这正是 `managers/*.git.spec.ts` 在断言的东西。任何索引优化都要保住这条。
 
-**8. i18n 不引入 vue-i18n。**
-组件通过 props 拿 `i18n`（`@host/i18n` 导出的响应式对象，`setLocale` 就地覆盖）。新增文案
-同时加 `i18n/zh_CN.json` 与 `en_US.json` 的 `gitPush` 分组，缺一个就露馅。
+**8. 只有中文，不再有多语言机制。**
+`@host/i18n` 导出 `gitPushI18n` 响应式文案对象，组件通过 props 拿 `i18n`（`i18n.xxx`）。
+文案唯一真源是 `i18n/zh_CN.json` 的 `gitPush` 分组；不要新增 `en_US.json`、语言切换或
+`setLocale`。注意业务侧存在 `i18n[KEY_META[x].labelKey]` 这类动态取键，清理「未引用键」
+前必须核对常量映射，不能只靠字面量搜索判定死键。
 
 **9. 样式与逻辑分离。**
 `.vue` 底部的 `<style lang="scss">` 里**不写规则**，只 `@use` 样式文件：
@@ -182,7 +184,7 @@ Tabs 等，可整目录复制到别的 Vue 项目）；`features/gitPush/compone
 | 加一个 Git 操作 | `managers/` 内实现 → 写操作包 `writeLock` → 门面转发 → composable 调 → 组件渲染 |
 | 加一个统计视图 | `reportMetrics/` 算 → `ReportOps` 出数据 → `components/...Section.vue` + `styles/*.scss` |
 | 加 gitPush 业务设置 | `components/common/SettingsDialog.vue` + `common/settings/*` 分区，数据走 `manager.storage` |
-| 加应用级设置（语言 / 主题 / AI Key） | `host/settings.ts` 的 `AppSettings` + `DEFAULT_SETTINGS`；注意 `gitPath` / `javaPath` 只是预留字段，**尚未接线**（git 固定从 PATH 调 `"git"`，java 走 `BfgPrefs`） |
+| 加应用级设置（主题 / AI Key） | `host/settings.ts` 的 `AppSettings` + `DEFAULT_SETTINGS`；只提供中文界面，不再有 `locale` 字段。注意 `gitPath` / `javaPath` 只是预留字段，**尚未接线**（git 固定从 PATH 调 `"git"`，java 走 `BfgPrefs`） |
 | 加主进程能力 | 见「硬性约定 3」四步 |
 | 换主题色 | `components/kit/theme.ts` 的 `LIGHT_VARS` / `DARK_VARS`，或全局覆盖 `--b3-theme-*` |
 

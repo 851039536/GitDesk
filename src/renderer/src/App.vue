@@ -67,7 +67,8 @@ async function publishUiProbe(): Promise<void> {
   addItem?.click()
   await new Promise(resolve => setTimeout(resolve, 500))
 
-  const data = {
+  // 探针字段是逐步补进去的（下面还会动态加 darkMode），用宽松索引类型避免 TS2339
+  const data: Record<string, unknown> = {
     ...base,
     panelText: (document.querySelector(".git-push-panel")?.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 160),
     gitPushDialog: {

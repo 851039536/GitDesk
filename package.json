@@ -15,6 +15,7 @@
     "typecheck": "pnpm typecheck:node && pnpm typecheck:web",
     "test": "vitest run",
     "test:watch": "vitest",
+    "icons:build": "node scripts/build-icon-subset.cjs",
     "smoke": "electron scripts/smoke.cjs",
     "smoke:app": "electron . --smoke",
     "gate:it": "electron . --it"

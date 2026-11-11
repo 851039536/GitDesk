@@ -315,6 +315,14 @@ import { useRepoLinkAudit } from "./composables/useRepoLinkAudit"
 import { useCommitAnalysis } from "./composables/useCommitAnalysis"
 import { useCodeReport } from "./composables/useCodeReport"
 import { useReportExport } from "./composables/useReportExport"
+import { useGenericConfirm } from "./composables/useGenericConfirm"
+import { createBudgetWaiter as createBudgetWaiterImpl } from "./utils/budgetWaiter"
+import {
+  buildStatisticsTabItems,
+  isStatisticsView as checkStatisticsView,
+  readStatisticsTab,
+  type StatisticsTabId,
+} from "./utils/statisticsTabs"
 import { CARD_SERVICES_KEY, PLATFORM_META } from "./types"
 import type { ViewMode } from "./types"
 import { TimerRegistry, type TimerHandle } from "@/utils/timerRegistry"
@@ -462,36 +470,8 @@ function confirmPullSingle(id: string, key: PlatformKey) {
     props.i18n.pullConfirm,
   )
 }
-/** 通用确认弹窗状态 */
-interface ConfirmState {
-  visible: boolean
-  title: string
-  message: string
-  confirmText?: string
-  onConfirm: () => void
-}
-const genericConfirm = ref<ConfirmState>({
-  visible: false,
-  title: "",
-  message: "",
-  onConfirm: () => {},
-})
-
-/** 打开通用确认弹窗 */
-function showConfirm(title: string, message: string, onConfirm: () => void, confirmText?: string) {
-  genericConfirm.value = { visible: true, title, message, onConfirm, confirmText }
-}
-
-/** 执行确认回调并关闭 */
-function doGenericConfirm() {
-  genericConfirm.value.onConfirm()
-  genericConfirm.value.visible = false
-}
-
-/** 取消确认 */
-function cancelGenericConfirm() {
-  genericConfirm.value.visible = false
-}
+/** 通用确认弹窗状态机（实现已下沉，见 composables/useGenericConfirm） */
+const { genericConfirm, showConfirm, doGenericConfirm, cancelGenericConfirm } = useGenericConfirm()
 
 // ── 批量加载旋转进度指示器（数据经 PanelHeader 头部最右侧展示；runBatch 编排已下沉 useBatchProgress，批内并发跟随 git 并发设置）──
 const { state: progressState, runBatch: runBatchWithProgress } = useBatchProgress({
@@ -519,25 +499,17 @@ async function runProjectLoadBatch(
 /** 当前视图（顶层入口：列表 / 统计 / 清理；统计中心内含 stats / analysis / report 三分区） */
 const currentView = ref<PanelView>("list")
 
-/** 统计中心覆盖的三个分区视图 */
-type StatisticsTabId = "stats" | "analysis" | "report"
-const STATISTICS_VIEWS: readonly StatisticsTabId[] = ["stats", "analysis", "report"]
-
-/** 当前是否处于统计中心（决定是否渲染内部分区 Tab 条） */
-const isStatisticsView = computed(() =>
-  (STATISTICS_VIEWS as readonly PanelView[]).includes(currentView.value),
+/** 统计中心分区配置（label 已渲染为 i18n 文案；纯逻辑见 utils/statisticsTabs） */
+const statisticsTabItems = computed<SectionTabItem<StatisticsTabId>[]>(() =>
+  buildStatisticsTabItems(props.i18n),
 )
 
-/** 统计中心分区配置（label 已渲染为 i18n 文案） */
-const statisticsTabItems = computed<SectionTabItem<StatisticsTabId>[]>(() => [
-  { id: "stats", label: props.i18n.statsStatusTab, icon: "chartLine" },
-  { id: "analysis", label: props.i18n.analysisView, icon: "chartTimelineVariant" },
-  { id: "report", label: props.i18n.reportView, icon: "chartCandlestick" },
-])
+/** 当前是否处于统计中心（决定是否渲染内部分区 Tab 条） */
+const isStatisticsView = computed(() => checkStatisticsView(currentView.value))
 
 /** 统计中心分区的 v-model 代理：当前视图属于统计组时同步，否则回落项目状态 */
 const statisticsTab = computed<StatisticsTabId>({
-  get: () => (isStatisticsView.value ? currentView.value as StatisticsTabId : "stats"),
+  get: () => readStatisticsTab(currentView.value),
   set: (view) => { currentView.value = view },
 })
 
@@ -1317,21 +1289,9 @@ const statsRefreshing = ref(false)
 /** 统计视图上次加载/刷新完成时间（ISO，空串 = 本次会话尚未成功加载过；工具条状态文案数据源） */
 const statsRefreshedAt = ref("")
 
-/** 预算等待器：返回可取消的 Promise，work 先完成时清掉定时器 */
+/** 预算等待器：纯实现在 utils/budgetWaiter，这里只绑定面板级 TimerRegistry */
 function createBudgetWaiter(ms: number): { promise: Promise<void>, cancel: () => void } {
-  let handle: TimerHandle | null = null
-  const promise = new Promise<void>((resolve) => {
-    handle = statsLoadTimers.setTimeout(resolve, ms)
-  })
-  return {
-    promise,
-    cancel: () => {
-      if (handle !== null) {
-        statsLoadTimers.clear(handle)
-        handle = null
-      }
-    },
-  }
+  return createBudgetWaiterImpl(statsLoadTimers, ms)
 }
 
 /**

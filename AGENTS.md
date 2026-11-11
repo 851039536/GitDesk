@@ -11,6 +11,33 @@ GitDesk：Windows 桌面版 Git 客户端（Electron + Vue 3 + TypeScript）。
 业务代码整体搬运自插件，靠一层「宿主垫片」抹平差异 —— **看到 `import { showMessage } from "siyuan"`
 不要以为是漏改**，那是 vite 别名指向的垫片。
 
+### 血缘：与思源插件同源（改动**必须**征求同步确认）
+
+| 侧 | 路径 |
+| --- | --- |
+| 本仓库（桌面客户端） | `src/renderer/src/features/gitPush/` |
+| 上游（思源插件） | `E:\programDevelopment\plugin\siyuanPluginVueSN\src\features\gitPush` |
+| 上游样式规范 | 同目录 `AGENTS_STYLE.md` / `AGENTS_BUILD.md` |
+
+两边同源：`features/gitPush/styles/*.scss` 曾经逐文件字节一致，一处改动通常对另一边同样成立。
+但**跨仓库改动一律先问后做**，不允许单方面"顺手同步"。硬性流程：
+
+1. **改完先对账**：`diff -rq` 两侧 `styles/`（组件 `.vue` 的 style 块同理），得出本次动了哪几个文件。
+2. **必须主动提醒并询问**，每次都要，不能因为"上次没同步"就跳过。提问要带三样东西：
+   - 改了哪些文件（列路径）、改动性质（间距/热区/字号/布局/逻辑）；
+   - 哪些**与宿主无关可直接搬**，哪些**依赖宿主宽度或字号基线需单独定值**；
+   - 同步后的验证方式（本侧 `smoke:app` / `gate:it`；插件侧只能交人工 `pnpm build`）。
+3. **未得到用户明确同意，不得改动插件侧任何文件**（含文档）。同意是逐次的，不是一次性授权。
+4. 用户同意后：只搬与宿主无关的部分，且遵守下面的字号红线。
+5. 用户拒绝或暂缓时：在最终回复里留一行「两侧现有 N 个文件不一致」，供下次对账，不要默默略过。
+
+约束细节：
+
+1. **不得修改插件侧 `features/gitPush` 里的字号**（面板内两级字号制基线，动它会影响思源宿主排版）。
+   本仓库的 `.app-shell { font-size }`、整页缩放都属于桌面端适配，**不要反向搬回插件**。
+2. 上游 `AGENTS_BUILD.md` 规定 AI 不执行 `pnpm vite build` / `pnpm lint`，那边改完只能交人工构建验证。
+3. 插件侧组件不能假设「面板根一定挂载过」，除非该组件确实只由 `gitPush/index.vue` 渲染。
+
 ## 一句话架构
 
 ```

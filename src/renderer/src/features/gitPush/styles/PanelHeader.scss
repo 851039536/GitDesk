@@ -10,10 +10,20 @@
   padding: $s-px2 $s-px10; // 水平 10px：紧凑头部留白，介于 spacing-2/3 之间已收敛为全局 Token
 }
 
-// 项目搜索框（头部按钮区末位）
+// 项目搜索框（头部按钮区末位，贴右边缘）
 .gp-header-search {
-  flex: 0 0 200px;
+  // 原来固定 200px（实测渲染 190），而头部可用宽 1200+，右侧留下近千像素空白。
+  // 改为「可收缩的 280px + margin-left:auto」：常态贴右、窗口变窄时先缩到 130px 下限，
+  // 不参与挤压左侧按钮组。
+  flex: 0 1 280px;
   min-width: 130px;
+  margin-left: auto;
+
+  // .gp-search-wrap 自带 10px 右内边距，叠加头部自身 10px 后，输入框右边缘比卡片列缩进 13px。
+  // 抵消掉，让搜索框与右侧卡片边缘对齐（实测差 1~3px 内）。
+  .gp-search-wrap {
+    padding-right: 0;
+  }
 
   // 搜索前缀图标缩小到 12px 与头部图标规格一致
   .si-input__prefix-icon,
@@ -97,6 +107,9 @@
   display: flex;
   align-items: center;
   gap: $s-1;
+  // 占满头部剩余宽度：搜索框靠 margin-left:auto 才能被推到最右
+  flex: 1;
+  min-width: 0;
 
   // 头部按钮统一几何：水平 6px（4px 过窄 / 8px 过宽，已收敛为全局 Token）。
   // 本规则是 .gp-header-btns 后代按钮的水平内边距唯一事实源 —— 视图切换按钮与平台下拉

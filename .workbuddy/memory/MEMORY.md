@@ -1,0 +1,28 @@
+# 项目长期记忆（GitDesk）
+
+## 跨仓库同步：gitPush 与思源插件同源（硬性流程）
+
+`src/renderer/src/features/gitPush/` 与
+`E:\programDevelopment\plugin\siyuanPluginVueSN\src\features\gitPush` 同源，
+`styles/*.scss` 曾逐文件字节一致。
+
+**铁律：跨仓库改动一律先问后做，逐次确认，不视为一次性授权。**
+
+每次改完 gitPush 的样式（`styles/*.scss` 或组件 `<style>` 块）后必须：
+
+1. `diff -rq` 两侧目录，列出本次实际改动的文件；
+2. **主动提醒并询问**是否同步到另一侧，说明三件事：改了哪些文件与改动性质、
+   哪些与宿主无关可直接搬、哪些依赖宿主宽度或字号基线需单独定值；
+3. 得到明确同意前，**不得改动另一侧任何文件（含文档）**；
+4. 用户拒绝或暂缓时，在回复里留一行「两侧现有 N 个文件不一致」，不要默默略过。
+
+约束：插件侧 `features/gitPush` 的**字号一律不许改**；桌面端的 `.app-shell` 字号、
+整页缩放（`zoomFactor`）属桌面适配，不得反向搬回插件。插件侧 AI 不跑 `vite build` / `lint`。
+
+详见 `AGENTS.md` 的「血缘：与思源插件同源」小节。
+
+## 当前未同步项
+
+截至 2026-11-11：两侧 gitPush 样式有 4 个文件不一致
+（`index.scss` 共享基座收口 + UI 三处调整的 `PanelHeader.scss` / `CardHeader.scss` / `CardHeaderActions.scss`），
+插件侧尚未回灌，等用户确认。

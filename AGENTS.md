@@ -53,6 +53,41 @@ GitDesk：Windows 桌面版 Git 客户端（Electron + Vue 3 + TypeScript）。
 对账口径：先 `diff -rq` 两侧 `styles/`，再对 `components/**/*.vue` 的 style 块做同样比对；
 以「同名文件内容差异数」衡量分叉，别用目录条目数（空壳、注释会虚增计数）。
 
+### 项目配置导入/导出：跨仓数据契约（强制，2026-11-11 起）
+
+项目配置的导出文件是**两个仓库之间的数据接口**，不是任一仓库的内部格式：插件「导出项目配置（给桌面端）」
+或「数据管理 → 按模块导出」产出的 JSON 要能被桌面端直接导入，桌面端导出的 JSON 要能被插件
+「导入 JSON」整份接受。单方面改契约的后果是对方**静默读错或整份拒收**，所以它比普通代码更严格。
+
+契约本体：
+
+| 项 | 约定 |
+| --- | --- |
+| 外壳 | 思源插件 `ModuleExportPayload` v1：`{version:1, exportedAt, owners:["gitPush"], slots, tables, schemas}` |
+| 槽位键（只认这 4 个） | `git-push-projects` / `git-push-categories` / `git-push-tags` / `git-push-commit-templates` |
+| 桌面端产出 | `utils/projectTransfer.ts` 的 `buildProjectExportPayload`：白名单重建 slots、`tables`/`schemas` 恒空、**不带 `pushProfileId`** |
+| 桌面端消费 | `parseTransferText` 宽容解析（slots 形态 / `{projects}` / 裸数组），预览后按路径合并 |
+| 合并语义 | 路径优先于 id；`*Remote` 用本机 `git remote -v` 重算；`*Url`（手填链接）保留；字段缺失=保留本地 |
+| 插件产出 | ① `+` →「导出项目配置（给桌面端）」= `utils/projectTransferExport.ts` 的 `buildDesktopTransferPayload`，只带 4 槽；② 数据管理 →「按模块导出」= registry 全量（含缓存槽，桌面端会忽略） |
+
+硬性规则：
+
+1. **契约改动必须提前通知对方**。改槽位键名或增删键、改字段含义、改 `version`、改合并判定、
+   改导出文件名/范围，都要先说明「哪一侧、改什么、对方会怎样」，得到确认后再动。
+   **不因为「只是加个字段」而豁免**；与「跨仓库改动先问后做」同级别。
+2. **只做向后兼容的演进**。新增字段必须可选、默认值等于旧行为；删除/重命名/改语义属破坏性变更，
+   必须升 `version` 且两侧同时改，同时旧文件仍要能读（宽容解析不许收紧）。
+3. **导出侧永远白名单重建**。插件 `parseModulePayload` 遇到未注册 slot key 会**整份拒绝**，
+   桌面端会忽略未知键；两边都要求导出对象由白名单构造，禁止把用户传入的原始 payload 原样回吐。
+4. **敏感数据不跨仓**：`git-push-profiles`（令牌密文）与项目上的 `pushProfileId` 一律不导出；
+   导入侧遇到悬空账号引用要置空（回退全局默认）。
+5. **改完必须双向验证**：本侧 `utils/projectTransfer.spec.ts` 全绿 + 拿对方导出的真实样例文件跑一遍
+   导入预览（新增 / 已有·有差异 / 已有·无变化 / 路径不可用 四种行至少各覆盖一次）；
+   插件侧只能跑 `pnpm typecheck` / `pnpm test`，`pnpm build` 交人工。
+6. **契约真源**：桌面端 `features/gitPush/types/projectTransfer.ts` 的 `PROJECT_CONFIG_VERSION` /
+   `PROJECT_SLOT_KEYS`；插件端 `features/gitPush/utils/projectTransferExport.ts` 的
+   `PROJECT_TRANSFER_SLOT_KEYS`。两组常量必须逐字一致，改一处即触发第 1 条。
+
 ## 一句话架构
 
 ```

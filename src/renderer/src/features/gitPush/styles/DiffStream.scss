@@ -1,0 +1,287 @@
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// 改动审阅流弹窗（多文件连续浏览）：左侧目录树索引 + 右侧连续 diff。
+// 外壳（遮罩 / 定位 / 层级 / Esc / 焦点归还 / 过渡）由共享 Dialog 承担；
+// 文件行复用 WorkingTreePanel.scss 的全局 .wt-* 类（状态色 / 勾选框 / 部分暂存标记）。
+
+// 宽屏优先：并排视图需要两列各自可读（扣除 250px 侧栏后仍有 ~900px 可用）
+.git-push-panel .si-dialog.wt-stream-dialog {
+  --si-dialog-width: min(96vw, 1180px);
+}
+
+// 内容区改为横向 flex 并去掉内边距：侧栏固定宽，右侧流自行滚动
+.git-push-panel .wt-stream-dialog .si-dialog__content {
+  display: flex;
+  padding: 0;
+  overflow: hidden;
+  min-height: 0;
+}
+
+// ── 标题行 ──
+.wt-stream-header {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: $s-2;
+}
+
+// 变更文件总数徽章（与目录树弹窗同款计数外观）
+.wt-stream-total {
+  @include gp-section-count-base;
+}
+
+// 暂存 / 未暂存分布点（文案走 tooltip，标题行只留色点 + 数字）
+.wt-stream-count {
+  flex-shrink: 0;
+  font-size: $t-2xs;
+  font-family: $ff-mono;
+  opacity: 0.75;
+
+  &--staged { color: var(--gp-diff-add-color); }
+  &--unstaged { color: var(--gp-diff-hunk-color); }
+}
+
+// ── 左侧目录树索引 ──
+// 行本体（缩进 / 箭头 / 文件夹图标 / 文件类型图标 / 名字 / 变更角标）全部复用
+// WorkspaceExplorer.scss 的 .we-row 系列 —— 同一插件里文件树只保留一种长相。
+// 本文件只补三样东西：侧栏容器、分区标题行、「增删统计 ⇄ 暂存开关」的右侧槽位。
+.wt-sb {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 272px;
+  min-height: 0;
+  border-right: 1px solid var(--b3-border-color);
+  background: var(--b3-theme-surface);
+  // 显式钉住界面字体：树里有等宽元素（计数 / 角标），避免祖先串味
+  font-family: $ff-zh;
+}
+
+.wt-sb-toolbar {
+  display: flex;
+  align-items: center;
+  gap: $s-px2;
+  padding: $s-2;
+  border-bottom: 1px solid var(--b3-border-color);
+  flex-shrink: 0;
+}
+
+.wt-sb-search {
+  flex: 1;
+  min-width: 0;
+}
+
+.wt-sb-empty {
+  padding: $s-5 $s-3;
+  text-align: center;
+  font-size: $t-2xs;
+  opacity: 0.5;
+}
+
+// 分区标题行（工作区树没有对应物）：与树行同节奏的细标签，不平分视觉重量
+.wt-sb-section {
+  @include btn-reset;
+
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  width: 100%;
+  padding: $s-2 $s-px6 $s-px2;
+  font-size: $t-2xs;
+  font-weight: $fw-medium;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.6;
+  cursor: pointer;
+  text-align: left;
+  user-select: none;
+  transition: opacity 0.12s;
+
+  &:hover {
+    opacity: 0.9;
+
+    .we-copy-btn { opacity: 1; }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: -2px;
+  }
+}
+
+.wt-sb-section-name {
+  flex-shrink: 0;
+}
+
+// 分区级批量操作排到行尾
+.wt-sb-section-btn {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+// 右侧槽位：增删统计与暂存开关叠在同一格互换（行宽恒定，hover 不抖动）
+.wt-sb-slot {
+  position: relative;
+  flex-shrink: 0;
+  width: 46px;
+  height: 16px;
+}
+
+.wt-sb-stats,
+.wt-sb-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: $s-1;
+  transition: opacity 0.12s;
+}
+
+.wt-sb-stats {
+  font-size: $t-2xs;
+  font-family: $ff-mono;
+}
+
+.wt-sb-stage {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.we-row--file:hover {
+  .wt-sb-stats { opacity: 0; }
+
+  .wt-sb-stage {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+// 侧栏里的变更角标只是状态标记（工作区树里它是「跳到改动」的可点按钮）
+.wt-sb .we-badge {
+  cursor: default;
+
+  &:hover { opacity: 1; }
+}
+
+// ── 右侧连续流 ──
+.wt-stream-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+// 变更集不可用的降级提示：贴在视图栏下方，不与 diff 正文抢视觉重量
+.wt-stream-notice {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: $s-1;
+  padding: $s-1 $s-2 $s-1 $s-px10;
+  border-bottom: 1px solid var(--b3-border-color);
+  background: var(--b3-theme-warning-lightest, rgba(240, 173, 78, 0.08));
+  color: var(--b3-theme-warning);
+  font-size: $t-2xs;
+  line-height: $lh-normal;
+}
+
+.wt-stream-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  // 滚动容器需要成为 sticky 文件头的包含块
+  position: relative;
+}
+
+// 单个文件段
+.wt-stream-file {
+  border-bottom: 1px solid var(--b3-border-color);
+
+  &:last-child { border-bottom: none; }
+}
+
+// sticky 文件头：滚动到任何位置都能看到"当前在看哪个文件"
+.wt-stream-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: $s-px2;
+  padding: $s-px3 $s-2 $s-px3 $s-px6;
+  background: var(--b3-theme-surface);
+  border-bottom: 1px solid var(--b3-border-color);
+  cursor: pointer;
+  user-select: none;
+
+  &:hover {
+    background: var(--b3-list-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: -2px;
+  }
+}
+
+.wt-stream-chev {
+  flex-shrink: 0;
+  opacity: 0.6;
+  transition: transform 0.12s;
+
+  &.is-open { transform: rotate(90deg); }
+}
+
+.wt-stream-path {
+  font-size: $t-xs;
+  font-family: $ff-mono;
+  // 500 而不是 600：等宽字体加粗到 600 在 12px 下会糊成一团（与浏览器树路径同处理）
+  font-weight: $fw-medium;
+  min-width: 0;
+  @include text-ellipsis;
+}
+
+// 行内操作区：默认隐藏、悬停或键盘聚焦时显现（与工作区浏览器的行内按钮同法）。
+// 文件头因此只剩「箭头 + 状态 + 路径 + 统计」，连续滚动时不会再被一排按钮打断节奏。
+.wt-stream-head-actions {
+  display: flex;
+  align-items: center;
+  gap: $s-px2;
+  margin-left: auto;
+  flex-shrink: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.wt-stream-head:hover .wt-stream-head-actions,
+.wt-stream-head:focus-within .wt-stream-head-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+// 范围切换与本组按钮之间的竖直分隔线（弹窗头部的同款规则作用不到这两处，这里自持几何）
+.wt-stream-header .wt-diff-header-sep.si-divider,
+.wt-stream-head .wt-diff-header-sep.si-divider {
+  height: 12px;
+  min-height: 0;
+  margin: 0 $s-1;
+}
+
+.wt-stream-body {
+  // diff 正文自身的上下留白由 .wt-diff-content 承担
+  min-height: 0;
+}
+
+// 单文件行数上限的「展开更多」条
+.wt-stream-more {
+  display: flex;
+  justify-content: center;
+  padding: $s-2 0;
+  border-top: 1px dashed var(--b3-border-color);
+}

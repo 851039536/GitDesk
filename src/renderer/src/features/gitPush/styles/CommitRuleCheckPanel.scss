@@ -1,0 +1,203 @@
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// 规则检查：已并入「提交分析」视图内部 Tab，根容器由 .gpa-panel（CommitAnalysisPanel.scss）承担，
+// 故此处不再声明 .grc-panel（无对应消费方），本文件只保留 Tab 内容区块的样式。
+
+// 顶部工具条与状态文案：已收敛至 styles/AnalysisToolbar.scss（统一工具条共用）
+
+// 项目过滤下拉（"全部项目"/单个项目；自统一工具条 end 槽渲染）
+.grc-project-select {
+  flex: 0 1 210px;
+  min-width: 0;
+
+  // 下拉面板放宽：默认 width:100% 跟随触发框（210px），长项目名易截断；至少 260px 容纳更多文字
+  .si-select__dropdown {
+    min-width: 260px;
+  }
+
+  // 选项单行省略：长项目名不换行撑高面板，超出省略（完整名 hover 显示，title 由 Select 组件提供）
+  .si-select__option {
+    @include text-ellipsis;
+  }
+}
+
+// 总览卡片：已收敛至共享 StatCardGrid（规则检查卡片的 danger 语义色走 gp-statgrid-card--danger）
+
+// 规则提示
+.grc-hint {
+  font-size: $t-2xs;
+  line-height: $lh-normal;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.7;
+  background: var(--b3-theme-surface);
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-base;
+  padding: $s-2;
+  margin-bottom: $s-3;
+}
+
+// 区块
+.grc-section {
+  margin-bottom: $s-3;
+}
+
+// 区块标题（与其余四个分析类视图共用 gp-section-title-base）
+.grc-section-title {
+  @include gp-section-title-base;
+}
+
+// 标题右侧操作区（全选 + 批量修正按钮），右对齐并重置 label 基座的 uppercase/字距
+.grc-title-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: $s-2;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 1;
+}
+
+// 全选复选框：布局/字号/间距由共享 Checkbox（xsmall 档：10px 标签 + 6px 间距）承担，
+// 此处只保留原有的次要视觉权重；选择器 4 类 = (0,4,0)，稳定压过共享组件 scoped 根样式
+.gpa-panel .grc-title-actions .grc-select-all.si-checkbox {
+  opacity: 0.75;
+}
+
+// 批量选中计数（等宽 + tabular-nums，对齐数值文本规范）
+.grc-select-count {
+  font-family: $ff-mono;
+  font-variant-numeric: tabular-nums;
+}
+
+// 标题计数徽章：底色/文字/几何由共享 Tag（primary + xsmall + square）承担，等宽数字沿用原徽章观感
+// （选择器 4 类 = (0,4,0)，覆盖 Tag 的 xsmall/square 档位声明）
+.gpa-panel .grc-section-title .grc-section-count.si-tag {
+  font-family: $ff-mono;
+  font-variant-numeric: tabular-nums;
+  font-weight: $fw-semibold;
+  letter-spacing: 0;
+}
+
+// 违规类型分布（紧凑单行 chips：标题与计数圆片同行折行，替代条形图省空间）
+.grc-reason-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: $s-1 $s-2;
+  margin-bottom: $s-3;
+}
+
+.grc-reason-title {
+  @include gp-label-base;
+  font-size: $t-xs;
+}
+
+.grc-reason-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: $s-1;
+  padding: $s-px3 $s-1;
+  font-size: $t-2xs;
+  line-height: $lh-normal;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-full;
+  background: var(--b3-theme-surface);
+  color: var(--b3-theme-on-surface);
+  opacity: 0.8;
+}
+
+.grc-reason-chip-num {
+  font-family: $ff-mono;
+  font-variant-numeric: tabular-nums;
+  font-weight: $fw-semibold;
+  color: var(--b3-theme-warning);
+}
+
+// 不合规提交列表（2 列网格；minmax(0,1fr) 防长内容撑破列宽）
+.grc-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: $s-1 $s-2;
+}
+
+.grc-item {
+  display: flex;
+  flex-direction: column;
+  gap: $s-px3;
+  padding: $s-1 $s-2;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-sm;
+}
+
+.grc-item-head {
+  display: flex;
+  align-items: center;
+  gap: $s-2;
+  flex-wrap: wrap;
+  font-size: $t-2xs;
+}
+
+.grc-item-project {
+  color: var(--b3-theme-primary);
+  cursor: pointer;
+  @include text-ellipsis;
+  max-width: 40%;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+// 完整 hash 徽章（数据层 %H）：窄行内截断防溢出（悬停 title 补全由模板提供）
+.grc-item-hash {
+  font-family: $ff-mono;
+  opacity: 0.45;
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex-shrink: 1;
+}
+
+// 违规原因徽章：配色由共享 Tag（warning + xsmall + circle）承担，胶囊几何与字重沿用原徽章观感
+// （选择器 4 类 = (0,4,0)，覆盖 Tag 的 xsmall/circle 档位声明）
+.gpa-panel .grc-item-head .grc-item-reason.si-tag {
+  padding: 0 $s-px6;
+  border-radius: $r-full;
+  font-weight: $fw-semibold;
+}
+
+.grc-item-date {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.grc-item-msg {
+  font-size: $t-xs;
+  @include text-ellipsis;
+}
+
+.grc-item-meta {
+  display: flex;
+  align-items: center;
+  gap: $s-2;
+  flex-wrap: wrap;
+  font-size: $t-2xs;
+  opacity: 0.6;
+}
+
+// 违规列表中的修正/删除按钮：交互与尺寸由共享 Button（ghost + xsmall + dense）承担，
+// 此处只保留行内次要权重与紧凑几何；选择器 4 类 = (0,4,0)，覆盖 dense 档位的 padding/圆角
+.gpa-panel .grc-item-head .grc-item-fix.si-button,
+.gpa-panel .grc-item-head .grc-item-drop.si-button {
+  padding: 0 $s-1;
+  border-radius: $r-sm;
+  opacity: 0.6;
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
+

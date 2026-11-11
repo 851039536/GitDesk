@@ -1,0 +1,285 @@
+// gitPush 代码统计报告：代码热点分区（第一行热点表格 + 第二行统计摘要）
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// ── 纵向两行布局容器（第一行表格，第二行统计摘要，均在各自行内自然排布）──
+// 间距与同面板其它分区一致（$s-3），此前误用 $s-4 导致本分区区块间距明显偏大
+.gpr-hot-grid {
+  display: flex;
+  flex-direction: column;
+  gap: $s-3;
+}
+
+// 第一行：表格 + 截断提示（全宽）
+// overflow-x 兜底：表格有 420px 保底宽度，窄 Dock 下横向滚动仅限于表格区，不牵连整个面板
+.gpr-hot-main {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+// 第二行：统计摘要面板（全宽，汇总表 + 优化建议）
+.gpr-hot-summary {
+  width: 100%;
+}
+
+// ── 热点表格 ──
+// min-width 保底：固定布局下等级列 40px + 三个数字列 168px + 时间列 72px = 280px 硬占宽，
+// 容器更窄时路径列会被压到只剩几十像素（几乎全是省略号），故给路径列留出最小可读宽度后转为横向滚动
+.gpr-hot-table {
+  width: 100%;
+  min-width: 420px;
+  border-collapse: collapse;
+  font-size: $t-xs;
+  table-layout: fixed;
+}
+
+// 表头
+.gpr-hot-th {
+  padding: $s-2 $s-2;
+  font-size: $t-2xs;
+  font-weight: $fw-semibold;
+  color: var(--b3-theme-on-surface-light);
+  text-transform: uppercase;
+  text-align: left;
+  border-bottom: 2px solid var(--b3-border-color);
+
+  // 可排序列头（带 tabindex）：点击/键盘可切换排序，需给出可交互反馈
+  &[tabindex] {
+    cursor: pointer;
+    user-select: none;
+
+    &:hover {
+      color: var(--b3-theme-on-surface);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--b3-theme-primary);
+      outline-offset: -2px;
+    }
+  }
+
+  &.is-sorted {
+    color: var(--b3-theme-primary);
+  }
+
+  &--level {
+    width: 40px;
+    text-align: center;
+  }
+
+  &--path {
+    width: auto;
+  }
+
+  &--num {
+    width: 56px;
+    text-align: right;
+  }
+
+  &--time {
+    width: 72px;
+    text-align: right;
+  }
+}
+
+// 数据行（hover 高亮 + 底部细线分隔）
+.gpr-hot-row {
+  border-bottom: 1px solid var(--b3-border-color);
+  transition: background 0.12s ease;
+
+  &:hover {
+    background: var(--b3-list-hover);
+  }
+}
+
+// 单元格
+.gpr-hot-cell {
+  padding: $s-1 $s-2;
+
+  &--level {
+    text-align: center;
+  }
+
+  &--path {
+    min-width: 0;
+  }
+
+  &--num {
+    font-family: $ff-mono;
+    font-size: $t-2xs;
+    color: var(--b3-theme-on-surface-light);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  &--time {
+    font-family: $ff-mono;
+    font-size: $t-2xs;
+    color: var(--b3-theme-on-surface-light);
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+// ── 文件路径（表格内嵌，单行溢出省略）──
+.gpr-hot-path {
+  display: inline-block;
+  max-width: 100%;
+  @include text-ellipsis;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--b3-theme-primary);
+    // 目录部分显式继承父级 hover 色
+    .gpr-path-dir {
+      color: inherit;
+    }
+  }
+}
+
+// 路径目录部分（弱色，弱化噪音）
+.gpr-path-dir {
+  color: var(--b3-theme-on-surface-light);
+}
+
+// 路径文件名部分（中等字重 + hover 颜色过渡）
+.gpr-path-base {
+  font-weight: $fw-medium;
+  transition: color 0.12s ease;
+}
+
+// ── 热度徽章（仅数值，颜色编码等级；data-tip 驱动的 CSS 即时 tooltip，对齐 GitHub 贡献图浮层）──
+.gpr-heat-chip {
+  display: inline-block;
+  position: relative;
+  font-size: $t-2xs;
+  font-weight: $fw-bold;
+  font-family: $ff-mono;
+  padding: $s-px1 $s-px5;
+  border-radius: $r-sm;
+  white-space: nowrap;
+  line-height: $lh-normal;
+  cursor: default;
+
+  &--hot {
+    background: var(--b3-theme-error-lightest);
+    color: var(--b3-theme-error);
+  }
+
+  &--warm {
+    background: var(--b3-theme-warning-lightest);
+    color: var(--b3-theme-warning);
+  }
+
+  &--cool {
+    background: var(--b3-theme-primary-lightest);
+    color: var(--b3-theme-primary);
+  }
+
+  &--cold {
+    background: var(--b3-list-hover);
+    color: var(--b3-theme-on-surface-light);
+  }
+
+  // 即时 tooltip（无原生 title 的系统延迟；手写无新依赖）
+  &::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: $s-px1 $s-1;
+    border-radius: $r-sm;
+    background: var(--b3-theme-surface);
+    border: 1px solid var(--b3-border-color);
+    color: var(--b3-theme-on-surface);
+    font-size: $t-2xs;
+    font-weight: $fw-normal;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+    z-index: 1;
+  }
+
+  &:hover::after {
+    opacity: 1;
+  }
+}
+
+// ── 强度图例「少→多」（对齐 GitHub 贡献图 Less→More；置顶作 summary header）──
+.gpr-heat-legend {
+  display: flex;
+  align-items: center;
+  gap: $s-px2;
+  margin-bottom: $s-2;
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface-light);
+}
+
+.gpr-heat-legend-label {
+  margin: 0 $s-1;
+}
+
+.gpr-heat-legend-swatch {
+  width: $s-2;
+  height: $s-2;
+  border-radius: $r-px2;
+
+  &--hot {
+    background: var(--b3-theme-error-lightest);
+    border: 1px solid var(--b3-theme-error);
+  }
+
+  &--warm {
+    background: var(--b3-theme-warning-lightest);
+    border: 1px solid var(--b3-theme-warning);
+  }
+
+  &--cool {
+    background: var(--b3-theme-primary-lightest);
+    border: 1px solid var(--b3-theme-primary);
+  }
+
+  &--cold {
+    background: var(--b3-list-hover);
+    border: 1px solid var(--b3-theme-on-surface-light);
+  }
+}
+
+// ── 截断提示 ──
+.gpr-hot-truncated {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  margin-top: $s-2;
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface-light);
+}
+
+// ── 汇总子区块（右侧面板内，底部留间距）──
+.gpr-subsection {
+  margin-bottom: $s-3;
+}
+
+// 汇总表热度等级色点
+.gpr-heat-dot {
+  width: $s-2;
+  height: $s-2;
+  border-radius: 50%;
+  margin-right: $s-1;
+}
+
+// ── 优化建议条 ──
+.gpr-suggestion {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  padding: $s-2;
+  font-size: $t-xs;
+  color: var(--b3-theme-success);
+  background: var(--b3-theme-success-lightest);
+  border: 1px solid var(--b3-theme-success-lighter, var(--b3-theme-success));
+  border-radius: $r-sm;
+}

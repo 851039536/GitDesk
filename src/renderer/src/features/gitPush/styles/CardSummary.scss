@@ -1,0 +1,148 @@
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// ========== 手风琴收起态摘要行 ==========
+// 收起态：压缩纵向内边距（卡片只剩单行摘要）
+.gp-card.gp-card--collapsed {
+  padding-top: $s-px6;
+  padding-bottom: $s-px6;
+}
+
+// 卡片根容器沿用 .gp-card 的边框/内边距，摘要行本身只负责单行排布
+.gp-summary {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  min-width: 0;
+  width: 100%;
+  cursor: pointer;
+}
+
+// 摘要主按钮：承载箭头 + 项目名与键盘焦点；去掉 Button 默认描边/底色/居中，宽度上限交给行布局
+// 提交消息移出摘要后，名称上限从 42% 提到 50%（长项目名不再被时间/消息挤占）
+.gp-card.gp-card--collapsed .gp-summary .gp-summary-main.si-button {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 50%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  justify-content: flex-start;
+  text-align: left;
+  color: inherit;
+  border-radius: $r-sm;
+}
+
+// 内容层单行排布（名称/分支自行截断，其余元素不压缩）
+.gp-card.gp-card--collapsed .gp-summary .gp-summary-main.si-button .si-button__text {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  width: 100%;
+  min-width: 0;
+  line-height: $lh-normal;
+}
+
+// 悬停反馈（整行高亮；有变更的项目仍靠变更徽章区分，不改变底色语义）
+.gp-card.gp-card--collapsed .gp-summary .gp-summary-main.si-button:hover {
+  background: var(--b3-list-hover);
+}
+
+// 展开指示箭头（常态弱化，悬停/聚焦时提亮）
+.gp-summary-chevron {
+  flex-shrink: 0;
+  opacity: 0.45;
+  transition: opacity 0.12s;
+}
+
+.gp-summary-main:hover .gp-summary-chevron,
+.gp-summary-main:focus-visible .gp-summary-chevron {
+  opacity: 0.9;
+}
+
+// 项目名：按钮内唯一可压缩项（省略号由行宽上限 42% 驱动）
+.gp-summary-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: $t-xs;
+  font-weight: $fw-semibold;
+  @include text-ellipsis;
+}
+
+// 搜索关键词高亮（与展开态 .gp-card-name .gp-hl 同款，两处消费保持视觉一致）
+.gp-summary-name .gp-hl {
+  background: var(--b3-theme-primary-lightest);
+  color: var(--b3-theme-primary);
+  border-radius: $r-sm;
+}
+
+// 当前分支（等宽字体，弱化展示；宽度上限交给文本层做省略号，可随窄宽收缩）
+.gp-summary-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: $s-px3;
+  flex: 0 1 auto;
+  max-width: 22%;
+  min-width: 0;
+  font-family: $ff-mono;
+  font-size: $t-2xs;
+  opacity: 0.55;
+}
+
+.gp-summary-branch-text {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+// 最近提交：只保留相对时间（提交消息会挤占项目名，已移出摘要）
+.gp-summary-commit {
+  display: inline-flex;
+  align-items: center;
+  gap: $s-px3;
+  flex: 0 0 auto;
+  font-family: $ff-mono;
+  font-size: $t-2xs;
+  opacity: 0.5;
+}
+
+.gp-summary-commit-age {
+  white-space: nowrap;
+}
+
+// 待提交变更数（语义色 Tag；内容与三类拆分 tooltip 由共享 Tag 承担）
+.gp-summary-changes.si-tag {
+  flex-shrink: 0;
+}
+
+// 单个远程的同步徽章（平台图标 + ↑N/↓N 标签）
+.gp-summary-remote {
+  display: inline-flex;
+  align-items: center;
+  gap: $s-px2;
+  flex-shrink: 0;
+  opacity: 0.75;
+}
+
+.gp-summary-spacer {
+  flex: 1;
+}
+
+// 主推送按钮不参与压缩
+.gp-summary .gp-action-btn.si-button {
+  flex-shrink: 0;
+}
+
+// 触屏 / 手写笔：摘要行视觉高度不变，用伪元素把命中区补到约 40px（AGENTS_STYLE 移动端密度规则）
+@media (pointer: coarse) and (hover: none) {
+  .gp-card.gp-card--collapsed .gp-summary .gp-summary-main.si-button {
+    position: relative;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -$s-px10 0;
+    }
+  }
+}

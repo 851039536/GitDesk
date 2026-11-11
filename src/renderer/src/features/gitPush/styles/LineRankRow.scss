@@ -1,0 +1,128 @@
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// ── 行数排行行（项目代码行数排行）
+// 列模板单点定义：数据行（.lrr-row）与表头（.lrr-head）必须共用同一模板，
+// 否则各列起止点错位（这是排行可读性的硬约束）──
+//
+// 列集：排名 | 名称（自适应）| 新建日期 | 最后修改 | 占比 | 总行数
+// 日期列固定窄宽：YYYY-MM-DD 在 $t-2xs 等宽字体下约 58px，取 60px 留 2px 呼吸；
+// 名称列吃到剩余空间（minmax 下限 56px，保证极窄面板下也不会把名称压成不可读）。
+$_lrr-cols: 16px minmax(56px, 1fr) 60px 60px 40px minmax(40px, auto);
+
+// 排行列表容器
+.lrr-list {
+  display: flex;
+  flex-direction: column;
+  gap: $s-2;
+}
+
+// 吸顶表头行：贴住面板顶部（不透明底遮挡滚过的数据行），与数据行同列模板
+.lrr-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: $_lrr-cols;
+  align-items: center;
+  gap: $s-2;
+  padding-bottom: $s-1;
+  font-size: $t-2xs; // 表头弱化（两级字号制）
+  font-weight: $fw-bold;
+  letter-spacing: 0.06em;
+  color: var(--b3-theme-on-surface-light);
+  background: var(--b3-theme-background); // 吸顶遮挡：必须不透明
+  border-bottom: 1px solid var(--b3-border-color);
+
+  // 表头数字与占比文字不弱化（覆盖数据行的 opacity 弱化）
+  .lrr-num,
+  .lrr-date,
+  .lrr-share,
+  .lrr-total {
+    opacity: 1;
+  }
+}
+
+// 净增表头：已随增删净三列一并移除（保留注释说明，避免后来者以为遗漏）
+// 数据行：clickable 时根为原生 button（重置自带外观），整行可点击 + 可键盘聚焦激活；
+// 非交互场景根为 div，天然不进入 Tab 序列
+.lrr-row {
+  @include btn-reset;
+  display: grid;
+  grid-template-columns: $_lrr-cols;
+  align-items: center;
+  gap: $s-2;
+  width: 100%;
+  padding: $s-1 0; // 仅纵向内边距：横向为 0，保持与表头列对齐
+  font-size: $t-xs;
+  text-align: left;
+  border-radius: $r-sm;
+  transition: background-color 0.12s;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+// 可点击行：hover 时名称变主题色，提示可打开详情（与 CommitAnalysisPanel 交互模式一致）
+.lrr-row--clickable {
+  cursor: pointer;
+
+  &:hover {
+    background: var(--b3-theme-surface);
+
+    .lrr-label {
+      color: var(--b3-theme-primary);
+    }
+  }
+}
+
+// 排名序号列（等宽数字右对齐，弱化强调，非交互）
+.lrr-rank {
+  font-family: $ff-mono;
+  font-size: $t-2xs;
+  text-align: right;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.5;
+}
+
+// 名称列：比例宽度 + 省略号（完整名称走行内 title）
+.lrr-label {
+  min-width: 0;
+  @include text-ellipsis;
+  opacity: 0.75;
+}
+
+// ── 日期列（新建 / 最后修改）：等宽数字、固定宽、右对齐，保证跨行严格对齐 ──
+// 用 tabular-nums 让 YYYY-MM-DD 的每个数字等宽，避免不同数字组合导致列内轻微错位
+.lrr-date {
+  font-family: $ff-mono;
+  font-size: $t-2xs;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.6;
+}
+
+// 占比列（占总和的百分比，等宽右对齐弱化展示）
+.lrr-share {
+  font-family: $ff-mono;
+  font-size: $t-2xs;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.5;
+}
+
+// 总行数列（当前工作区实际行数，存量口径，等宽右对齐；视觉上略强于日期/占比，作为主数值）
+.lrr-total {
+  font-family: $ff-mono;
+  font-size: $t-2xs;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.8;
+}

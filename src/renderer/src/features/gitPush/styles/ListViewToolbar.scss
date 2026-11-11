@@ -1,0 +1,167 @@
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// ========== 筛选工具栏 ==========
+.gp-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $s-px6;
+  margin-bottom: $s-px6;
+  // min-width:0：同为 .git-push-panel 的 flex 子项，避免按钮组把面板撑得比视口还宽
+  // （撑宽面板会让 .gp-tabs 也跟着变宽，横向滚动范围被"放大"到看起来不需要滚动）
+  min-width: 0;
+  // 视图模式较多时允许横向滚动，而不是溢出裁切
+  overflow-x: auto;
+  @include hide-h-scrollbar;
+}
+
+// 智能视图分段容器（外框由容器提供，段内按钮去边框去圆角 ⇒ 视觉上仍是一整条分段控件）
+.gp-view-modes {
+  display: flex;
+  gap: $s-px2;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-sm;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+// 段内按钮：共享 Button（variant=ghost + size=xsmall + dense）承担交互、尺寸与无障碍，
+// 此处只覆盖「段内」外观（选择器 4 类 = (0,4,0)，稳定压过共享组件 scoped 样式与 dense 几何）
+.gp-filter-bar .gp-view-modes .gp-vm-btn.si-button {
+  border: none;
+  border-radius: 0;
+  opacity: 0.45;
+  transition: opacity 0.12s, background 0.12s;
+
+  &:hover {
+    opacity: 0.75;
+  }
+
+  &[aria-pressed="true"] {
+    opacity: 1;
+    background: var(--b3-theme-primary-lightest);
+    color: var(--b3-theme-primary);
+    font-weight: $fw-semibold;
+  }
+}
+
+.gp-filter-toggles {
+  display: flex;
+  gap: $s-1;
+  padding-right: $s-3;
+}
+
+// 归档 / 暂停开关：外观与按下态由共享 ToggleButton 承担，此处只保留不收缩
+.gp-filter-toggles .gp-ft-btn {
+  flex-shrink: 0;
+}
+
+// ========== 标签筛选栏 ==========
+// 标签较多时横向滚动（与分类 TAB 同策略），不换行挤占列表高度
+.gp-tag-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: $s-px3;
+  margin-bottom: $s-px6;
+  min-width: 0;
+  overflow-x: auto;
+  @include hide-h-scrollbar;
+}
+
+.gp-tag-filter-label {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  opacity: 0.45;
+}
+
+// 标签 chip：共享 Button 承担交互/无障碍，此处只补「未选中弱化、选中主色」两态
+.git-push-panel .gp-tag-filter-bar .gp-tag-filter-chip.si-button {
+  flex-shrink: 0;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-sm;
+  opacity: 0.55;
+  transition: opacity 0.12s, border-color 0.12s, color 0.12s;
+
+  &:hover {
+    opacity: 0.85;
+    border-color: var(--b3-theme-primary);
+  }
+
+  &[aria-pressed="true"] {
+    opacity: 1;
+    border-color: var(--b3-theme-primary);
+    color: var(--b3-theme-primary);
+    background: var(--b3-theme-primary-lightest);
+  }
+}
+
+.gp-tag-filter-clear.si-button {
+  flex-shrink: 0;
+  opacity: 0.5;
+
+  &:hover { opacity: 0.9; }
+}
+
+// ========== 分类 TAB 导航栏 ==========
+// 宽度不足时横向滚动：滚动条隐藏，用鼠标滚轮横滑（见 ListViewToolbar 的 onTabsWheel）。
+.gp-tabs {
+  display: flex;
+  gap: $s-px2;
+  overflow-x: auto;
+  // ⚠️ min-width:0 是横向滚动生效的前提：.gp-tabs 是 .git-push-panel（flex column）的子项，
+  // flex 子项默认 min-width:auto，会被内容撑到"所有 TAB 的总宽"，导致 clientWidth≈scrollWidth、
+  // maxScroll≈0 —— 此时滚轮横滑与滚动都无行程可用。
+  min-width: 0;
+  // align-self:stretch 让滚动区在交叉轴上撑满面板内容宽度（不依赖内容宽度）
+  align-self: stretch;
+  // 负外边距抵消 .git-push-panel 的 3px 横向 padding：让滚动区贴到面板左右边缘，
+  // 否则滚动范围比可视宽度窄 6px，最右侧 TAB 无法完全滚入视野。
+  margin-left: calc(-1 * #{$s-px3});
+  margin-right: calc(-1 * #{$s-px3});
+  // 内边距补回同样的 3px：内容视觉位置不变，但滚动区已扩展到面板边缘。
+  // 右侧略多留（$s-1）作为末项的安全区，避免贴边被裁。
+  padding: 0 $s-1 $s-1 $s-px3;
+  // ⚠️ 禁用 scroll-behavior:smooth：滚轮横滑是逐个 wheel 事件直接赋值 scrollLeft，
+  // smooth 会让每次赋值都启动动画并相互打断，表现为滚动迟滞、跟不上滚轮。
+  scroll-behavior: auto;
+  -webkit-overflow-scrolling: touch;
+  @include hide-h-scrollbar;
+}
+
+// 分类导航项：共享 Button 承担交互与 aria-pressed，此处仅保留分类色点与下划线选中态
+// （选择器 4 类 = (0,4,0)，确保 border-radius / border-bottom 覆盖 dense 几何）
+.git-push-panel .gp-tabs .gp-tab.si-button {
+  flex-shrink: 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: $r-sm $r-sm 0 0;
+  opacity: 0.5;
+  transition: opacity 0.12s, border-color 0.12s;
+  white-space: nowrap;
+
+  &:hover {
+    opacity: 0.8;
+  }
+
+  &[aria-pressed="true"] {
+    opacity: 1;
+    font-weight: $fw-semibold;
+    border-bottom-color: var(--b3-theme-primary);
+    background: var(--b3-theme-primary-lightest);
+  }
+}
+
+.gp-tab-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.gp-tab-count {
+  font-size: $t-2xs;
+  font-family: $ff-mono;
+  opacity: 0.4;
+}

@@ -1,0 +1,205 @@
+// gitPush 工具函数汇聚入口（按域拆分到同名模块，导出面与拆分前一致；消费方仍从 "../utils" 导入）
+// 域划分：project 项目与路径 / platform 平台与远程 / fileStatus 文件状态标记 / diffText 差异文本
+//        gitOutput git 输出解析 / analysis 提交分析 / format 展示格式化 / metrics 指标计算
+//        search 搜索高亮 / runtime 缓存与并发 / errors 失败分类 / pushProfile 推送账号环境
+
+export {
+  findProject,
+  findProjectIndex,
+  getAllProjectPathsForDedup,
+  getCurrentDeviceName,
+  gitUrlToWebUrl,
+  normalizePathForDedup,
+  openLocalPath,
+  openRepoWebUrl,
+  requireProject,
+  resolveValidPath,
+  resolveValidPathFromPaths,
+  resolveValidPathWithSource,
+  sortProjects,
+} from "./project"
+
+export {
+  findPlatformRemote,
+  getProjectRemoteNames,
+  buildCompareUrl,
+  hasAnyRemote,
+  hasPlatformRemote,
+  hasUnpushedCommits,
+  mayAttemptPush,
+  normalizeGitUrl,
+  orderRemotesForPullCheck,
+  PLATFORM_FLAG_BY_KEY,
+  platformLabel,
+  PULL_CHECK_REMOTE_ORDER,
+  resolveRemotePlatform,
+} from "./platform"
+
+export {
+  fileStatusIcon,
+  fileStatusIconKey,
+  fileStatusLetter,
+  fileStatusText,
+  fileStatusTitle,
+  isIconFileStatus,
+} from "./fileStatus"
+
+export {
+  buildDiffContext,
+  countDiffStats,
+  countRawDiffLines,
+  diffCacheKey,
+  DIFF_CONTEXT_LEVELS,
+  DIFF_SIGN,
+  nextDiffContext,
+  pairChangeBlock,
+  parseDiffLines,
+} from "./diffText"
+export type {
+  DiffLine,
+  DiffLineType,
+  DiffSegment,
+  ParseDiffOptions,
+} from "./diffText"
+
+export { filterOnlyChanges, isChangeLine, toSplitRows } from "./diffLayout"
+export type { DiffLayout, DiffSplitRow } from "./diffLayout"
+
+export {
+  parseAheadBehind,
+  parseBranches,
+  parseChangesetDiff,
+  parseCommitFiles,
+  parseCommitLog,
+  parseCommitShortStats,
+  parseStashList,
+  parseWorktreeStatus,
+  parseWorktreeStatusV2,
+} from "./gitOutput"
+export type { WorktreeStatusParse, WorktreeStatusV2Parse } from "./gitOutput"
+
+export {
+  buildDayCountMap,
+  buildHeatBucketCell,
+  buildHeatBuckets,
+  buildHeatMetricMap,
+  buildProjectSeries,
+  computeHeatThresholds,
+  filterEntriesByRange,
+  fixedHeatThresholds,
+  formatIsoDate,
+  formatLocalDate,
+  heatBucketKey,
+  heatCellColor,
+  heatCellTooltip,
+  heatLevel,
+  HEAT_GRANULARITY_DAY_MAX_DAYS,
+  HEAT_GRANULARITY_WEEK_MAX_DAYS,
+  inclusiveDays,
+  OTHER_PROJECT_COLOR,
+  PROJECT_COMMIT_COLORS,
+  PROJECT_RANK_LIMIT,
+  rankByCountWithTotal,
+  rankProjectsWithColors,
+  resolveAnalysisRange,
+  resolveHeatGranularity,
+  resolveTrendGranularity,
+  TREND_GRANULARITY_MONTH_MAX_DAYS,
+  TREND_GRANULARITY_QUARTER_MAX_DAYS,
+  ruleReasonDesc,
+  ruleReasonText,
+  summarizeCommitRange,
+  summarizeHeatRange,
+  summarizeHeatStreak,
+} from "./analysis"
+export type { CommitRangeSummary, DayCellOptions, HeatBucketCellView, HeatBucketSpan, HeatRangeSummary, ProjectCommitSeries, ProjectCommitSeriesItem, ProjectRankItem } from "./analysis"
+
+export {
+  activityLevel,
+  analysisStatusText,
+  buildYearOptions,
+  DEFAULT_LOG_LIMIT,
+  formatDateTime,
+  opSummary,
+  relativeTime,
+  statsStatusText,
+} from "./format"
+
+export {
+  churnText,
+  formatNet,
+  formatSignedNet,
+  splitPath,
+} from "./reportFormat"
+
+export {
+  compareProjectLineRank,
+  maxOf,
+  netClass,
+  withLineShare,
+} from "./metrics"
+
+export { highlightSegments } from "./search"
+export type { HighlightSegment } from "./search"
+
+export {
+  acquireFlag,
+  poolProcess,
+  pruneRecordCache,
+  releaseFlag,
+} from "./runtime"
+
+export {
+  buildFileTreeRows,
+  buildPathTreeRows,
+  buildSectionedTreeRows,
+  collectDirectoryPaths,
+  filterFilesByQuery,
+  filterPathsByQuery,
+} from "./fileTree"
+export type {
+  FileTreeDirRow,
+  FileTreeFileRow,
+  FileTreeRow,
+  FileTreeSectionId,
+  FileTreeSectionRow,
+  PathTreeDirRow,
+  PathTreeFileRow,
+  PathTreeRow,
+} from "./fileTree"
+
+export {
+  classifyWorkspaceFile,
+  IMAGE_PREVIEW_LIMIT,
+  readWorkspaceFilePreview,
+  resolveWorkspacePath,
+  TEXT_PREVIEW_LIMIT,
+  workspaceFileIcon,
+} from "./workspaceFile"
+export type { WorkspaceFileKind, WorkspaceFilePreview } from "./workspaceFile"
+
+export {
+  classifyFetchFailure,
+  fetchFailureReason,
+  ProjectFetchError,
+} from "./errors"
+
+export {
+  scanProjectScripts,
+} from "./scriptScan"
+export type { PackageJsonEntry, ScriptFileSet } from "./scriptScan"
+export { createScriptOutputDecoder } from "./scriptDecode"
+export type { ScriptOutputDecoder } from "./scriptDecode"
+export { splitLogLinks } from "./logLinks"
+export type { LogLinkSegment } from "./logLinks"
+export { parseProjectTags } from "./projectForm"
+export {
+  buildPushProfileEnv,
+  buildSshCommand,
+  gitCommandName,
+  isNetworkGitCommand,
+  NETWORK_GIT_COMMANDS,
+  normalizePathKey,
+  normalizePushHost,
+} from "./pushProfile"
+export type { PushEnvBuildOptions, PushEnvBuildResult } from "./pushProfile"

@@ -1,0 +1,8 @@
+// ========== 设计 Token 转发壳 ==========
+// 真源已迁至 src/components/kit/variables.scss（组件库自包含迁移：让「复制 src/components
+// 一个目录」即可在普通 Vue 3 项目使用）。
+// 本文件仅为保持既有引用路径（全项目 336 处 `@use '@/variables.scss'`）兼容而存在，
+// 请勿在此新增 Token —— 新增请到 src/components/kit/variables.scss。
+@forward "./components/kit/variables";
+// 响应式 mixins（mobile / touch-area / touch-area-y）随 Token 一起转发，见 kit/mixins.scss
+@forward "./components/kit/mixins";

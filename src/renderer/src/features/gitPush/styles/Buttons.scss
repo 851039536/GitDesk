@@ -1,0 +1,64 @@
+@use "@/variables.scss" as *;
+
+// Codex 风格按钮体系
+.vp-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: $s-px3;
+  padding: $s-px5 $s-px10;
+  border-radius: $r-sm;
+  font-size: $t-xs;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: opacity 0.12s, border-color 0.12s, background 0.12s;
+
+  &--sm {
+    padding: $s-px2 $s-px5;
+    font-size: $t-2xs;
+  }
+
+  // 比 --sm 再小一号（字号已是最小 Token，缩小体现在内边距与行高；用于可编辑远程列表的行内按钮）
+  &--xs {
+    padding: $s-px1 $s-px3;
+    font-size: $t-2xs;
+    line-height: $lh-tight;
+  }
+
+  &--primary {
+    background: var(--b3-theme-primary);
+    color: var(--b3-theme-on-primary);
+    border-color: var(--b3-theme-primary);
+
+    &:hover {
+      opacity: 0.85;
+    }
+  }
+
+  // 危险主操作（BFG 历史清理等不可逆确认按钮）：错误色实底
+  &--danger {
+    background: var(--b3-theme-error, $c-danger);
+    color: #fff;
+    border-color: var(--b3-theme-error, $c-danger);
+
+    &:hover {
+      opacity: 0.85;
+    }
+  }
+
+  &--ghost {
+    background: transparent;
+    border-color: var(--b3-border-color);
+    color: var(--b3-theme-on-surface);
+
+    &:hover {
+      background: var(--b3-list-hover);
+    }
+  }
+}
+
+// 危险操作按钮悬停变红
+.gp-btn-danger {
+  &:hover {
+    color: var(--b3-theme-error);
+  }
+}

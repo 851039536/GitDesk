@@ -1,0 +1,73 @@
+// gitPush 代码统计报告面板（外壳/工具条/分区 Tab）
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// 面板基座（各视图共用 panel-base：独立滚动 + 上下留白 + 右侧间距）
+.gpr-panel {
+  @include panel-base;
+}
+
+// ── 顶部工具条（项目下拉 + 时间范围下拉 + 生成按钮）──
+.gpr-toolbar {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  margin-bottom: $s-2;
+}
+
+// 项目下拉：固定基准宽度（名称超长省略；不再拉伸占满整行，容器过窄时可收缩）
+.gpr-project-select {
+  flex: 0 1 180px;
+  min-width: 0;
+}
+
+// 时间范围下拉：固定窄宽
+.gpr-range-select {
+  flex: 0 0 72px;
+}
+
+// 生成/重新生成按钮（紧凑，与头部按钮一致）
+.gpr-run-btn {
+  flex-shrink: 0;
+  padding: $s-1 $s-px6; // 水平 6px 与头部按钮统一，已收敛为全局 Token
+}
+
+// ── 生成信息行（生成时间 + 时间范围 + 数据源概况 + 后台刷新指示）──
+.gpr-meta {
+  display: flex;
+  align-items: center;
+  gap: $s-2;
+  flex-wrap: wrap;
+  margin-bottom: $s-2;
+  font-size: $t-2xs;
+  opacity: 0.45;
+}
+
+// 后台增量刷新指示：提高不透明度使其从信息行中可辨识（父级整体 0.45）
+.gpr-meta-item--busy {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 2.2;
+}
+
+// Pulse 式范围感知汇总头（"N 次提交（范围）"，对齐 GitHub Insights 的区间总计语义）
+.gpr-pulse-summary {
+  margin-bottom: $s-2;
+  font-size: $t-xs;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.75;
+}
+
+// 生成失败提示（路径无效/非 git 仓库/无提交）
+.gpr-fail {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  padding: $s-2;
+  font-size: $t-xs;
+  color: var(--b3-theme-warning);
+  background: var(--b3-theme-warning-lightest);
+  border: 1px solid var(--b3-theme-warning-lighter, var(--b3-theme-warning));
+  border-radius: $r-sm;
+}

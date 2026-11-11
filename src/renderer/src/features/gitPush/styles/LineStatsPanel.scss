@@ -1,0 +1,33 @@
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// ── 面板基座：行数排行已并入「提交分析」视图内部 Tab，根容器由 .gpa-panel（CommitAnalysisPanel.scss）承担，
+//    故此处不再声明 .gls-panel（无对应消费方），本文件只保留 Tab 内容区块的样式 ──
+
+// ── 顶部工具条与状态文案：已收敛至 styles/AnalysisToolbar.scss（统一工具条共用）──
+
+// ── 抓取失败提示：已收敛至 styles/AnalysisGate.scss（.gp-analysishint）──
+
+// ── 单栏堆叠（汇总卡片 + 项目行数排行纵向排列，各占整行）──
+.gls-pair {
+  display: flex;
+  flex-direction: column;
+  gap: $s-3;
+
+  > .gls-section {
+    margin-bottom: 0; // flex 内由 gap 控制间距，不叠加底部 margin
+  }
+}
+
+// ── 顶部汇总卡片：已收敛至共享 StatCardGrid（数值/标签/语义色均由 .gp-statgrid-* 承担）──
+
+.gls-section {
+  margin-bottom: $s-3;
+}
+
+// 区块标题（与其余四个分析类视图共用 gp-section-title-base）
+.gls-section-title {
+  @include gp-section-title-base;
+}
+
+// ── 行数排行行 / 表头 / 数字列 / 占比与总行数列已迁移至 styles/LineRankRow.scss（.lrr-*，项目排行与作者排行共用）──

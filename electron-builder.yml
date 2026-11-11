@@ -1,0 +1,43 @@
+# electron-builder 打包配置
+#
+# 目标：同一次构建产出「NSIS 安装包」与「绿色便携版」。
+# 渲染产物已由 electron-vite 完整打包，运行时不需要额外 node_modules。
+appId: com.gitdesk.app
+productName: GitDesk
+copyright: Copyright © 2026 GitDesk
+
+directories:
+  buildResources: build
+  output: release
+
+files:
+  - out/**/*
+  - package.json
+
+asar: true
+compression: normal
+
+win:
+  icon: build/icon.png
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: GitDesk
+  artifactName: GitDesk-${version}-setup.${ext}
+
+portable:
+  # 便携版数据目录由主进程读 PORTABLE_EXECUTABLE_DIR 决定，落在 exe 同级的 GitDeskData
+  artifactName: GitDesk-${version}-portable.${ext}
+  unpackDirName: GitDesk

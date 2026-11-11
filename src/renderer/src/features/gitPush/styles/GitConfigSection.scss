@@ -1,0 +1,172 @@
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// gitPush 设置弹窗内嵌 Git 全局配置管理区块样式
+
+.gp-cfg {
+  display: flex;
+  flex-direction: column;
+  gap: $s-2;
+  margin-top: $s-2;
+  padding-top: $s-3;
+  border-top: 1px solid var(--b3-border-color);
+}
+
+// ── 顶部行 ──
+.gp-cfg-header {
+  display: flex;
+  align-items: center;
+  gap: $s-2;
+}
+
+.gp-cfg-count {
+  font-size: $t-2xs;
+  opacity: 0.5;
+}
+
+// ── 底部操作栏 ──
+.gp-cfg-footer {
+  display: flex;
+  align-items: center;
+  gap: $s-2;
+}
+
+// ── 加载/错误/空态 ──
+.gp-cfg-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: $s-1;
+  padding: $s-3 0;
+  font-size: $t-xs;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.6;
+}
+
+.gp-cfg-state--error {
+  color: var(--b3-theme-error);
+  opacity: 1;
+}
+
+// ── 配置列表 ──
+.gp-cfg-list {
+  display: flex;
+  flex-direction: column;
+  max-height: 220px; // 列表超出滚动，避免整个弹窗过高
+  overflow-y: auto;
+  background: var(--b3-theme-surface);
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-sm;
+}
+
+.gp-cfg-item {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  padding: $s-1 $s-2;
+  font-size: $t-2xs;
+  @include row-divider;
+
+  &:hover {
+    background: var(--b3-list-hover);
+  }
+}
+
+.gp-cfg-key {
+  color: var(--b3-theme-primary);
+  font-family: $ff-mono;
+  font-weight: $fw-medium;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.gp-cfg-key--edit {
+  color: var(--b3-theme-on-surface);
+}
+
+.gp-cfg-desc {
+  color: var(--b3-theme-on-surface);
+  opacity: 0.5;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.gp-cfg-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--b3-theme-on-surface);
+  @include text-ellipsis;
+}
+
+// ── 行内操作按钮 ──
+.gp-cfg-act {
+  @include btn-reset;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: $r-sm;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.55;
+  transition: opacity 0.12s, background 0.12s;
+  flex-shrink: 0;
+
+  &:hover:not(:disabled) {
+    opacity: 1;
+    background: var(--b3-list-hover);
+  }
+
+  &:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+}
+
+.gp-cfg-act--save {
+  color: var(--b3-theme-primary);
+  opacity: 1;
+}
+
+.gp-cfg-act--danger {
+  color: var(--b3-theme-error);
+  opacity: 1;
+}
+
+// ── 新增表单 ──
+.gp-cfg-add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $s-1;
+}
+
+// 预设键下拉（共享 Select）：仅保留行内伸缩，外观交还组件
+.gp-cfg-select-field {
+  flex: 1 1 150px;
+  min-width: 0;
+}
+
+// 共享 Input 的布局挂钩（外观与焦点环交还组件），键名仍用等宽字体
+.gp-cfg-input-field {
+  flex: 1 1 120px;
+  min-width: 0;
+
+  :deep(.si-input__field) {
+    font-family: $ff-mono;
+  }
+}
+
+.gp-cfg-input-field--key {
+  flex: 1 1 160px;
+}
+
+// ── 反馈与说明 ──
+.gp-cfg-msg {
+  font-size: $t-2xs;
+  color: var(--b3-theme-primary);
+}
+
+.gp-cfg-hint {
+  font-size: $t-2xs;
+  opacity: 0.4;
+}

@@ -1,0 +1,49 @@
+// gitPush 卡片远程状态区样式（远程列表 + 状态徽章，从 index.scss 提取）
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+.gp-remotes {
+  display: inline-flex; // 收缩为内容宽度：远程项少时行不占满卡片，杜绝任何拉伸导致的松散观感
+  align-items: center;
+  gap: $s-1; // 4px：隐藏未配置远程后项变短，8px 间距视觉上被放大，收紧与项内间距一致
+  margin: $s-px3 0;
+  max-width: 100%;
+}
+
+.gp-remotes-label {
+  @include gp-label-base;
+  margin-right: $s-px2;
+}
+
+.gp-section-refresh {
+  flex-shrink: 0;
+  opacity: 0.5;
+  transition: opacity 0.12s;
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
+.gp-remote-item {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  flex: none; // 显式禁止伸缩，项宽恒为内容宽
+  font-size: $t-2xs;
+  font-family: $ff-mono;
+  opacity: 0.35;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: default;
+
+  &.active {
+    opacity: 1;
+    color: var(--b3-theme-primary);
+  }
+}
+
+// 推送状态徽章：配色与内边距由共享 Tag 的 variant 承担，此处仅保留与远程名的间距
+.git-push-panel .gp-remote-item .gp-status-badge.si-tag {
+  margin-left: $s-1;
+}

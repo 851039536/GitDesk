@@ -1,0 +1,223 @@
+// 提交热力图样式：贡献图。三种粒度共用同一套尺寸变量——
+// 日（周列 × 7 行）/ 周（单行条带）/ 月（年行 × 12 月），只有栅格流向与行列数不同。
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// 行标签列宽度：列标签行（.gpa-heat-head）与主体（.gpa-heat-body）的左侧列必须取同一个值，
+// 否则列标签与格子错位，提取为变量杜绝两处硬编码漂移。
+$gpa-weekday-col: 28px;
+
+// 热力图容器（行列数 / 格子边长 / 行标签列宽由行内 CSS 变量驱动：
+// --gpa-heat-cols / --gpa-heat-rows / --gpa-heat-cell；position: relative 是自绘 tooltip 的定位基准）
+.gpa-heat {
+  position: relative;
+  margin-bottom: $s-2;
+  // 兜底值（组件总会行内覆盖，此处只在变量缺失时保布局）
+  --gpa-heat-cell: 12px;
+  --gpa-heat-cols: 53;
+  --gpa-heat-rows: 7;
+}
+
+// 横向滚动容器（按日一年约 53 周 ≈ 790px，窄面板超宽可横向移动；
+// 时间轴最新在左，首次渲染与数据刷新后停在最左即最近日期）
+.gpa-heat-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+
+  // 细滚动条（与趋势图 / K 线同一观感）：既是「可移动」的可见提示，也可直接拖动
+  &::-webkit-scrollbar {
+    height: 4px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--b3-border-color);
+    border-radius: $r-px2;
+  }
+}
+
+// 列标签行：与主体共用同一套栅格（有行标签时左侧放一个同宽空位），
+// 这样列标签永远与格子列对齐，不必手写 padding 去凑行标签列宽
+.gpa-heat-head {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: $s-px3;
+  margin-bottom: $s-1;
+
+  &.is-with-side {
+    grid-template-columns: $gpa-weekday-col 1fr;
+  }
+}
+
+.gpa-heat-col-labels {
+  display: grid;
+  grid-template-columns: repeat(var(--gpa-heat-cols), var(--gpa-heat-cell));
+  gap: $s-px3;
+}
+
+// 通用标签（列=月份 / 月序号，行=星期 / 年份）
+.gpa-heat-label {
+  font-family: $ff-mono;
+  font-size: $t-2xs;
+  font-weight: $fw-bold;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--b3-theme-on-surface-light);
+  opacity: 0.45;
+  white-space: nowrap;
+}
+
+// 主体：行标签列 + 网格（同 gap 同尺寸，行对齐）
+.gpa-heat-body {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: $s-px3;
+
+  // 有行标签时（日/月粒度）左侧留出标签列；周粒度是单行条带，没有行维
+  &.is-with-side {
+    grid-template-columns: $gpa-weekday-col 1fr;
+  }
+}
+
+// 行标签列（标签定位到具体行：日粒度第 1/3/5 行，月粒度每年一行）
+.gpa-heat-row-labels {
+  display: grid;
+  grid-template-rows: repeat(var(--gpa-heat-rows), var(--gpa-heat-cell));
+  gap: $s-px3;
+
+  .gpa-heat-label {
+    line-height: var(--gpa-heat-cell);
+  }
+}
+
+// 格子网格：列数/行数由变量给出，流向按粒度切换
+.gpa-heat-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--gpa-heat-cols), var(--gpa-heat-cell));
+  grid-template-rows: repeat(var(--gpa-heat-rows), var(--gpa-heat-cell));
+  gap: $s-px3;
+  // 拖拽框选时避免选中页面文字（格子本身是 button 不参与选择，但父容器会）
+  user-select: none;
+
+  // 日（周列 × 7 行）与周（单行条带）：列优先填充，逐列向右推进（时间由新到旧）
+  &.is-day,
+  &.is-week {
+    grid-auto-flow: column;
+  }
+
+  // 月（年 × 12 月）：行优先填充，每年占满一行后换年
+  &.is-month {
+    grid-auto-flow: row;
+  }
+}
+
+.gpa-heat-cell {
+  width: var(--gpa-heat-cell);
+  height: var(--gpa-heat-cell);
+  // 格子是 button（可点击钻取当日明细）：清掉浏览器默认内边距/描边/背景，几何完全交给本规则与行内 style
+  padding: 0;
+  border: 0;
+  border-radius: $r-sm;
+  cursor: pointer;
+  transition: outline 0.12s;
+
+  // 范围外补齐周的空单元格（占位不显示）
+  &.is-empty {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  &:hover:not(.is-empty) {
+    outline: 2px solid var(--b3-theme-on-surface);
+    outline-offset: 1px;
+  }
+
+  // 区间内的格子（框选后除端点以外的部分）：内阴影圈出范围。
+  // 用 box-shadow 而非 outline：outline 与 hover / 键盘焦点环 / 端点选中态共用同一个属性，会互相覆盖；
+  // 且只描不填——填充色仍只表示数值，两个维度不互相污染。
+  &.is-in-range {
+    box-shadow: inset 0 0 0 1px var(--b3-theme-primary);
+  }
+
+  // 选中格（单选的一天，或区间的两个端点）：主色粗描边，再次点击可取消
+  &.is-selected {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: 1px;
+  }
+
+  // 键盘焦点环（roving tabindex：整张网格一个 Tab 位，方向键移动）
+  &:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: 1px;
+  }
+}
+
+// 图例：少 [0~4 级] 多
+.gpa-heat-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: $s-px3;
+  margin-top: $s-2;
+
+  .gpa-heat-legend-text {
+    font-size: $t-2xs;
+    opacity: 0.45;
+    margin: 0 $s-1;
+  }
+
+  .gpa-heat-legend-cell {
+    width: var(--gpa-heat-cell);
+    height: var(--gpa-heat-cell);
+    border-radius: $r-sm;
+  }
+
+  // 分档口径说明（自适应/固定）：与图例同排右侧，弱化到不争夺视线
+  .gpa-heat-scale-hint {
+    margin-left: $s-2;
+    font-size: $t-2xs;
+    opacity: 0.4;
+  }
+
+  // 横向移动按钮（仅在超宽时渲染）：贴图例行尾，弱化但不至于看不见
+  .gpa-heat-scroll-btn {
+    margin-left: $s-1;
+    opacity: 0.55;
+
+    &:hover:not(:disabled) {
+      opacity: 1;
+    }
+  }
+}
+
+// 自绘 tooltip：浮在格子上方（复用 popover-base 的表面色与描边，仅补定位与排版）
+// pointer-events: none —— 否则 tooltip 会挡住相邻格子的 hover，形成闪烁
+.gpa-heat-tip {
+  @include popover-base;
+  top: 0; // 实际 top 由行内 style 覆盖；此处给 popover-base 的 absolute 定位一个初值
+  transform: translate(-50%, -100%);
+  gap: $s-px2;
+  padding: $s-1 $s-2;
+  pointer-events: none;
+
+  // 顶部空间不足时翻到格子下方（行内 top 已换成格子底边）
+  &.is-below {
+    transform: translate(-50%, 0);
+  }
+
+  .gpa-heat-tip-date {
+    font-family: $ff-mono;
+    font-size: $t-2xs;
+    opacity: 0.55;
+  }
+
+  .gpa-heat-tip-value {
+    font-size: $t-xs;
+    font-weight: $fw-bold;
+  }
+
+  .gpa-heat-tip-hint {
+    font-size: $t-2xs;
+    opacity: 0.4;
+  }
+}

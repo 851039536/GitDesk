@@ -1,0 +1,196 @@
+// gitPush 面板头部工具栏样式
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+.gp-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: $s-2;
+  padding: $s-px2 $s-px10; // 水平 10px：紧凑头部留白，介于 spacing-2/3 之间已收敛为全局 Token
+}
+
+// 项目搜索框（头部按钮区末位）
+.gp-header-search {
+  flex: 0 0 200px;
+  min-width: 130px;
+
+  // 搜索前缀图标缩小到 12px 与头部图标规格一致
+  .si-input__prefix-icon,
+  .si-input__icon--prefix {
+    height: 12px;
+
+    svg {
+      width: 12px;
+      height: 12px;
+    }
+  }
+}
+
+// 批量操作旋转进度指示器（头部最左侧，标题之前；胶囊徽章风格与 gp-count-badge 统一）
+.gp-header-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: $s-1; // 徽章内图标与计数间距，无对应尺寸 Token
+  height: 18px; // 与 gp-count-badge 徽章同高
+  padding: 0 $s-px7;
+  border-radius: $r-full;
+  background: var(--b3-theme-primary-lightest);
+  color: var(--b3-theme-primary);
+  font-size: $t-2xs;
+  font-family: $ff-mono;
+  font-weight: $fw-bold;
+  font-variant-numeric: tabular-nums; // 计数递增时数字宽度稳定不抖动
+  white-space: nowrap;
+  cursor: default;
+  flex-shrink: 0;
+  transition: background 0.12s, color 0.12s;
+
+  // 完成态：切换为成功色徽章，图标停止旋转
+  &.is-done {
+    background: hsla(from var(--b3-theme-success, $c-success) h s l / 0.12);
+    color: var(--b3-theme-success, $c-success);
+
+    .gp-header-progress-spin {
+      animation: none;
+    }
+  }
+}
+
+.gp-header-progress-spin {
+  animation: gp-header-spin 1s linear infinite;
+}
+
+@keyframes gp-header-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.gp-header-left {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  flex-shrink: 0;
+}
+
+.gp-title {
+  font-size: $t-xs;
+  font-weight: $fw-semibold;
+}
+
+.gp-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px; // 18px 圆形徽章（两位数字可容纳），无对应尺寸 Token
+  height: 18px;
+  padding: 0 $s-px5; // 三位以上数字时的水平留白，已收敛为全局 Token
+  font-size: $t-2xs;
+  font-weight: $fw-bold;
+  font-family: $ff-mono;
+  border-radius: $r-full;
+  background: var(--b3-theme-primary-lightest);
+  color: var(--b3-theme-primary);
+}
+
+.gp-header-btns {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+
+  // 头部按钮统一几何：水平 6px（4px 过窄 / 8px 过宽，已收敛为全局 Token）。
+  // 本规则是 .gp-header-btns 后代按钮的水平内边距唯一事实源 —— 视图切换按钮与平台下拉
+  // 只需再声明各自独有的差异（前者去圆角去描边、后者圆角档位），不再重复该 padding。
+  .vp-btn--sm {
+    padding: $s-1 $s-px6;
+  }
+}
+
+.gp-header-sep {
+  width: 1px;
+  height: 18px; // 与徽章/按钮视觉高度对齐
+  margin: 0 $s-px3;
+  background: var(--b3-border-color);
+  flex-shrink: 0;
+}
+
+// 视图切换按钮组
+.gp-view-toggle {
+  display: flex;
+  gap: $s-px2;
+  margin-right: $s-2;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-sm;
+  overflow: hidden;
+}
+
+.gp-view-btn {
+  opacity: 0.35;
+
+  &.active {
+    opacity: 1;
+    background: var(--b3-theme-primary-lightest);
+    color: var(--b3-theme-primary);
+  }
+
+  &:hover {
+    opacity: 0.8;
+  }
+}
+
+// 视图切换按钮：仅声明与头部基座不同的部分（去圆角 / 去描边），
+// 水平内边距由 .gp-header-btns .vp-btn--sm 统一提供
+.gp-view-toggle .vp-btn.gp-view-btn {
+  border-radius: 0;
+  border: none;
+}
+
+// 平台官网下拉
+.gp-platform-wrap {
+  position: relative;
+}
+
+// 平台下拉按钮的展开指示小箭头
+.gp-platform-caret {
+  margin-left: $s-px1;
+  opacity: 0.5;
+}
+
+// 平台下拉按钮：仅圆角档位（水平内边距由 .gp-header-btns .vp-btn--sm 统一提供）
+.gp-platform-dropdown-btn {
+  border-radius: $r-sm;
+}
+
+.gp-platform-popover {
+  @include popover-base;
+  top: 100%;
+  right: 0;
+  margin-top: $s-1;
+  min-width: 100px;
+}
+
+.gp-platform-item {
+  @include popover-item;
+}
+
+// 添加/导入合并下拉
+.gp-add-wrap {
+  position: relative;
+}
+
+.gp-add-dropdown-btn {
+  border-radius: $r-sm;
+  padding: $s-1;
+}
+
+.gp-add-popover {
+  @include popover-base;
+  top: 100%;
+  right: 0;
+  margin-top: $s-1;
+  min-width: 150px;
+}
+
+.gp-add-item {
+  @include popover-item;
+}

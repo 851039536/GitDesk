@@ -1,0 +1,163 @@
+// gitPush 提交趋势 K 线图分区（图例 + 图表容器 + 迷你节奏图 + 摘要卡片）
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+// 图表配色单一 SCSS 源（与 REPORT_CHART_COLORS 由 reportChartColors.spec.ts 逐色钉死一致）
+@use "./chartColors" as *;
+
+// ── 图例（涨/跌/平色块 + K 线语义说明）──
+.gpc-legend {
+  display: flex;
+  align-items: center;
+  gap: $s-3;
+  flex-wrap: wrap;
+  margin-bottom: $s-2;
+  font-size: $t-2xs;
+}
+
+// 图例条目：色块 + 文案
+.gpc-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: $s-1;
+}
+
+// 涨/跌/平色块（与 canvas 实心颜色一致，色值取 chartColors.scss 单一源）
+.gpc-legend-dot {
+  width: $s-2;
+  height: $s-2;
+  border-radius: $r-full;
+}
+
+.gpc-legend-dot--up {
+  background: $chart-up;
+}
+
+.gpc-legend-dot--down {
+  background: $chart-down;
+}
+
+.gpc-legend-dot--flat {
+  background: $chart-flat;
+}
+
+// 聚合提示（日期数超上限时按连续天数分桶，提示"每根 K 线代表 N 天"）
+.gpc-legend-agg {
+  padding: 0 $s-1;
+  border: 1px dashed var(--b3-border-color);
+  border-radius: $r-sm;
+  color: var(--b3-theme-on-surface-light);
+}
+
+// 语义说明（右对齐，弱化显示）
+.gpc-legend-hint {
+  margin-left: auto;
+  opacity: 0.5;
+}
+
+// ── K 线图滚动区域（相对定位容器，承载左右滑动箭头按钮）──
+.gpc-chart-scroll-area {
+  position: relative;
+}
+
+// ── K 线图滚动按钮（半透明圆形箭头，hover 高亮；左右两侧垂直居中悬浮于图表边缘）──
+.gpc-scroll-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px; // 圆形按钮直径（与图表边缘视觉平衡，项目内 28px 按钮先例一致）
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-full;
+  background: var(--b3-theme-surface);
+  color: var(--b3-theme-on-surface);
+  font-size: $t-sm; // 图标尺寸 14px（Iconify 图标随字号缩放，非正文）
+  opacity: 0.45;
+  cursor: pointer;
+  transition:
+    opacity 0.12s ease,
+    background 0.12s ease,
+    border-color 0.12s ease;
+
+  &:hover:not(:disabled) {
+    opacity: 1;
+    border-color: var(--b3-theme-primary);
+    background: var(--b3-theme-primary-lightest);
+  }
+
+  &.is-disabled,
+  &:disabled {
+    opacity: 0.18;
+    cursor: default;
+  }
+}
+
+// 左按钮（查看更早数据）：贴左边缘垂直居中
+.gpc-scroll-btn--left {
+  left: 0;
+}
+
+// 右按钮（查看最新数据）：贴右边缘垂直居中
+.gpc-scroll-btn--right {
+  right: 0;
+}
+
+// ── K 线图滚动容器（日期多时横向滚动，避免蜡烛被挤压；细滚动条可见便于拖动）──
+.gpc-chart-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+
+  &::-webkit-scrollbar {
+    height: 4px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--b3-border-color);
+    border-radius: $r-px2;
+  }
+}
+
+// ── K 线图容器（边框卡片 + 固定高度撑起 canvas；min-width 由行内样式按日期数动态控制）──
+.gpc-chart-wrap {
+  height: 260px;
+  padding: $s-2;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-base;
+  background: var(--b3-theme-surface);
+}
+
+// ── 摘要卡片（提交天数/总提交/日均提交/最高单日，与团队总览 KPI 卡片同构）──
+.gpc-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: $s-1;
+  margin-top: $s-2;
+}
+
+// 卡片（与团队总览 KPI 卡同构，复用共享 mixin）
+.gpc-card {
+  @include stat-card;
+}
+
+// 卡片数值（等宽字体突出展示；此处不做文本省略：高峰时段等数值在窄卡片下换行优于截断）
+.gpc-card-value {
+  @include stat-card-value;
+}
+
+// 卡片标签（两级字号制：辅助标签）
+.gpc-card-label {
+  @include stat-card-label;
+}
+
+// ── 图例 7 日均线（琥珀色横线，与 canvas 折线颜色一致）──
+.gpc-legend-line {
+  width: 14px;
+  height: 2px;
+  background: $chart-ma;
+  border-radius: 1px;
+}

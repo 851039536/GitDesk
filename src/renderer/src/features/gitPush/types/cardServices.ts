@@ -1,0 +1,153 @@
+// gitPush 卡片依赖注入契约（index.vue provide，ListView/卡片 inject，消除中间人 props/emits）
+import type { InjectionKey, Ref } from "vue"
+import type { GitPushManager } from "../GitPushManager"
+import type { PlatformKey } from "./meta"
+import type { ProjectQueryScheduler } from "./queryScheduler"
+import type {
+  CommitTemplate,
+  CustomIde,
+  GitProject,
+  IdeEntry,
+  ProjectCategory,
+  PushOutputEntry,
+  PushStatusInfo,
+  RemoteSyncView,
+  TerminalEntry,
+  WorkingTreeInfo,
+} from "./storage"
+
+/** 跨卡片共享数据（原 ProjectCard props 的静态/共享类，index.vue 持有） */
+export interface CardSharedData {
+  i18n: Record<string, any>
+  categories: Ref<ProjectCategory[]>
+  detectedIdes: Ref<IdeEntry[]>
+  customIdes: Ref<CustomIde[]>
+  detectedTerminals: Ref<TerminalEntry[]>
+  commitTemplates: Ref<CommitTemplate[]>
+  /** 提交信息草稿（按项目 id；仅会话内存 —— 手风琴折叠/切分类卸载面板时不丢失） */
+  commitDrafts: Ref<Record<string, string>>
+  searchQuery: Ref<string>
+  /** Compare / 创建 PR 深链基线分支（默认 main，设置弹窗可改） */
+  compareBaseBranch: Ref<string>
+}
+
+/** 父层响应式 Record（原 props 的切片类，卡片经 useCardServices 派生单项目值） */
+export interface CardRecordData {
+  pushStatuses: Ref<Record<string, PushStatusInfo>>
+  workingTrees: Ref<Record<string, WorkingTreeInfo>>
+  committing: Ref<Record<string, boolean>>
+  /** 引用计数（>0 视为 loading），防并发同类操作先完成者提前清除标志 */
+  stashLoading: Ref<Record<string, number>>
+  pushOutputs: Ref<Record<string, PushOutputEntry[]>>
+  pullOutputs: Ref<Record<string, PushOutputEntry[]>>
+  commitOutputs: Ref<Record<string, string>>
+  /** 提交信息生成状态：generating = 常规生成中，deepGenerating = 深度生成中（两者互斥，仅一个为 true） */
+  generatingMsgs: Ref<Record<string, { generating: boolean, deepGenerating: boolean, text: string }>>
+  /** 引用计数（>0 视为 loading） */
+  gitOpLoading: Ref<Record<string, number>>
+  genStashDescLoading: Ref<Record<string, boolean>>
+  /** 外部生成的 stash 描述文案（按项目 id 分槽，与 genStashDescLoading 同域） */
+  generatedStashMsg: Ref<Record<string, string>>
+  tagPushLoading: Ref<Record<string, string>>
+  /** 引用计数（>0 视为 loading） */
+  fetching: Ref<Record<string, number>>
+  /** 引用计数（>0 视为 loading） */
+  remoteStatusLoading: Ref<Record<string, number>>
+  /** 引用计数（>0 视为 loading） */
+  refreshingWorkingTree: Ref<Record<string, number>>
+  /** 当前"全部刷新"的项目 id（仅该卡片旋转图标） */
+  refreshing: Ref<string | null>
+}
+
+/** 派生函数（原函数 props，来自 usePushStatusView / useGitPush） */
+export interface CardDerivedFns {
+  getPushStatus: (id: string, key: string) => string | undefined
+  isPulling: (id: string, key?: string) => boolean
+  isPushing: (id: string) => boolean
+  /** 一次派生远程同步视图（分类 + 徽章文案） */
+  remoteView: (id: string, key: string) => RemoteSyncView
+  needsPushFor: (id: string, key: string) => boolean
+}
+
+/** 卡片操作函数（原 40+ emits 对应的 handler 集群，index.vue 提供） */
+export interface CardOps {
+  toggleStar: (id: string) => void
+  switchBranch: (id: string, branch: string) => Promise<void>
+  handleRemove: (project: GitProject) => void
+  openEditDialog: (project: GitProject) => void
+  openMarkdownPreview: (project: GitProject, fileName: string) => void
+  openProjectGitConfig: (id: string) => void
+  handleOpenIde: (path: string, ide: IdeEntry) => void
+  handleOpenCustomIde: (path: string, name: string) => void
+  /** 在项目目录打开指定终端（useIdeManagement 提供） */
+  handleOpenTerminal: (path: string, terminal: TerminalEntry) => void
+  showIdeDialog: (show?: boolean) => void
+  removeCustomIdeByName: (name: string) => void
+  handleRefresh: (id: string) => void
+  /** 刷新工作区；opts.force 缺省 true（手动/写后刷新），自动触发传 false 以复用调度器单飞 */
+  handleRefreshWorkingTree: (id: string, opts?: { force?: boolean }) => Promise<void>
+  handleRefreshRemoteStatus: (id: string) => void
+  handleGitOp: (label: string, fn: () => Promise<void>, id: string) => Promise<void>
+  stageItem: (id: string, file: string) => Promise<void>
+  unstageItem: (id: string, file: string) => Promise<void>
+  stageAllItems: (id: string) => Promise<void>
+  unstageAllItems: (id: string) => Promise<void>
+  handleCommit: (id: string, msg: string) => Promise<void>
+  handleGenerateMsg: (id: string) => void
+  /** 深度生成提交信息（读取暂存区完整 diff，输出多行标题 + 改动要点） */
+  handleDeepGenerateMsg: (id: string) => void
+  clearOutput: (id: string) => void
+  /** 关闭推送/拉取结果面板（清除该操作的输出记录；运行中不生效） */
+  clearRemoteOutput: (id: string, action: "push" | "pull") => void
+  handleDiscard: (id: string, file: string, staged: boolean, status: string) => void
+  handleStashConfirmMsg: (id: string, msg: string) => void
+  handleGenStashDesc: (id: string) => void
+  handleStashPop: (id: string, index: number) => void
+  handleStashApply: (id: string, index: number) => void
+  handleStashDrop: (id: string, index: number) => void
+  handleCreateTag: (id: string, name: string, message?: string, commitRef?: string) => void
+  handlePushTag: (id: string, tag: string, remoteName?: string) => void
+  handleDeleteTag: (id: string, tag: string) => void
+  handleResolveConflict: (id: string, file: string, strategy: "theirs" | "ours") => void
+  handleAbortMerge: (id: string) => void
+  confirmPullSingle: (id: string, key: PlatformKey) => void
+  pushSingle: (id: string, key: PlatformKey) => Promise<{ ok: boolean, stdout: string, stderr: string }>
+  pushToAll: (id: string) => Promise<Record<string, any>>
+  handleForcePushToAll: (id: string) => void
+  cancelPush: (id: string) => void
+  handleFetchAll: (id: string) => void
+  /**
+   * 卡片首次展开/点击时补齐项目状态（ensure 语义 + 最小间隔节流，防首屏批量后立刻重刷同一项目）。
+   * @param fastWhenClean 兼容保留（当前 no-op；原干净工作区快速路径因净亏已移除）
+   */
+  ensureProjectStatus: (id: string, fastWhenClean?: boolean) => Promise<void>
+  /**
+   * 项目状态显式刷新（refresh 语义 + 最小间隔节流）。
+   * `minIntervalMs` 缺省 2s；卡片「进入可见详情」用更大的间隔，避免详细模式下整批卡片同时重查。
+   */
+  refreshProjectStatus: (id: string, opts?: { minIntervalMs?: number }) => Promise<void>
+  openRepoWebUrl: (url: string) => void
+  openLocalPath: (path: string) => void
+}
+
+/** 卡片可直接调用的父层服务（按分组注入，消除中间人 props/emits 透传） */
+export interface CardServices {
+  /** Git 操作门面（卡片经 manager 直取自持数据，不再走父层 Record 切片） */
+  manager: GitPushManager
+  /** 更新项目元信息并同步父层项目列表（useProjectCrud 版本，含 patchProject 本地同步） */
+  updateProjectMeta: (id: string, patch: Partial<Pick<GitProject, "name">>) => Promise<GitProject | null>
+  /** 项目查询调度器（单飞/新鲜度/脏标记唯一权威；卡片经此重载自持数据与查询状态） */
+  scheduler: ProjectQueryScheduler
+  /** 提交日志加载后同步项目最近活动时间（原 useGitOps.loadCommitLog 的副作用） */
+  recordCommitActivity: (id: string, isoTime: string) => Promise<void>
+  /** 跨卡片共享数据 */
+  shared: CardSharedData
+  /** 父层响应式 Record（卡片经 useCardServices 派生单项目值） */
+  records: CardRecordData
+  /** 派生函数 */
+  derived: CardDerivedFns
+  /** 卡片操作函数集群 */
+  ops: CardOps
+}
+
+export const CARD_SERVICES_KEY: InjectionKey<CardServices> = Symbol("gitPushCardServices")

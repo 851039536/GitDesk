@@ -1,0 +1,86 @@
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// ── 文件格式过滤配置弹窗（遮罩/层级/基准字号取自共享基座 .gp-mask）──
+.gfe-dialog {
+  width: 380px;
+  max-width: 90vw;
+  background: var(--b3-theme-background);
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-lg;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  // 进出场缩放（透明度由共享 .gp-dialog-fade 负责）
+  transition: transform 0.12s ease;
+}
+
+.gp-dialog-fade-enter-from .gfe-dialog,
+.gp-dialog-fade-leave-to .gfe-dialog {
+  transform: scale(0.98);
+}
+
+// 标题栏
+.gfe-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $s-2;
+  padding: $s-3 $s-4;
+  font-weight: $fw-semibold;
+  font-size: $t-xs;
+  color: var(--b3-theme-on-background);
+  border-bottom: 1px solid var(--b3-border-color);
+  background: var(--b3-theme-surface);
+}
+
+// 说明文字
+.gfe-hint {
+  padding: $s-3 $s-4 0;
+  font-size: $t-2xs; // 辅助说明（两级字号制）
+  line-height: $lh-normal;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.6;
+}
+
+// 操作区：已排除计数 + 全选/清空
+.gfe-actions {
+  display: flex;
+  align-items: center;
+  gap: $s-2;
+  padding: $s-3 $s-4 0;
+}
+
+.gfe-count {
+  flex: 1;
+  font-size: $t-2xs;
+  font-family: $ff-mono;
+  font-variant-numeric: tabular-nums;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.6;
+}
+
+// 扩展名多选网格（共享 Checkbox 数组模式；横向自适应列宽，纵向超长可滚动）
+.gfe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  gap: $s-2;
+  padding: $s-3 $s-4;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+// 扩展名文案：等宽字体（与统计输出中的路径/数字观感一致）
+.gfe-ext-name {
+  font-family: $ff-mono;
+}
+
+// 底部操作栏
+.gfe-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: $s-2;
+  padding: $s-3 $s-4;
+  border-top: 1px solid var(--b3-border-color);
+  background: var(--b3-theme-surface);
+}

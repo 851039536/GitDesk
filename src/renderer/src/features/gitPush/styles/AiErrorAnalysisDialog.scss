@@ -1,0 +1,148 @@
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// ── AI 错误分析弹窗 ──
+// 外壳（遮罩 / 定位 / z-index / 过渡 / Esc / 焦点归还）与页脚容器由共享 Dialog 承担；
+// 弹窗不再 Teleport，位于 .git-push-panel 内，字号与着色变量直接继承面板定义
+
+// 内容区改为纵向 flex 并去掉 Dialog 内边距：折叠区固定、正文自行滚动
+.git-push-panel .gp-ai-dialog .si-dialog__content {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+// 头部改用 Dialog 的 header 插槽，压回紧凑内边距（Dialog large 档默认 12px 20px）
+.git-push-panel .gp-ai-dialog .si-dialog__header {
+  padding: $s-2 $s-3;
+}
+
+// ── 头部 ──
+.gp-ai-header {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: $s-2;
+}
+
+.gp-ai-title {
+  display: flex;
+  align-items: center;
+  gap: $s-2;
+  min-width: 0;
+  font-size: $t-xs;
+  font-weight: $fw-semibold;
+  color: var(--b3-theme-on-background);
+}
+
+// 操作类型 + 项目名徽标（等宽弱化）
+.gp-ai-badge {
+  font-size: $t-2xs;
+  font-family: $ff-mono;
+  font-weight: $fw-medium;
+  padding: $s-px1 $s-px6;
+  border-radius: $r-sm;
+  border: 1px solid var(--b3-border-color);
+  color: var(--b3-theme-on-surface);
+  opacity: 0.65;
+  @include text-ellipsis;
+  flex-shrink: 0;
+}
+
+.gp-ai-header-actions {
+  display: flex;
+  align-items: center;
+  gap: $s-px2;
+  flex-shrink: 0;
+}
+
+// ── 失败日志折叠摘要（外壳由共享 Panel 承担，压成贴顶贴底的通栏）──
+.git-push-panel .gp-ai-dialog .gp-ai-errors.si-panel {
+  border: none;
+  border-bottom: 1px solid var(--b3-border-color);
+  border-radius: 0;
+  background: var(--b3-theme-surface);
+  flex-shrink: 0;
+}
+
+// Panel 内容区去掉默认内边距，由 .gp-ai-errors-text 自身的 margin 控制留白
+.git-push-panel .gp-ai-dialog .gp-ai-errors .si-panel__content {
+  padding: 0;
+}
+
+.gp-ai-errors-text {
+  margin: 0 $s-3 $s-2;
+  max-height: 120px;
+  overflow: auto;
+  padding: $s-2;
+  background: var(--b3-theme-background);
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-base;
+  font-family: $ff-mono;
+  font-size: $t-2xs;
+  line-height: $lh-normal;
+  color: var(--b3-theme-error);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+// ── 内容区 ──
+.gp-ai-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: $s-3 $s-4;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+// 分析中 / 失败状态
+.gp-ai-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: $s-2;
+  min-height: 200px;
+  font-size: $t-xs;
+  color: var(--b3-theme-on-surface);
+  user-select: none;
+  -webkit-user-select: none;
+
+  .gp-spin + span {
+    margin-top: $s-1;
+  }
+}
+
+.gp-ai-state--error {
+  color: var(--b3-theme-error);
+}
+
+.gp-ai-state--error .gp-ai-retry-btn {
+  margin-top: $s-2;
+}
+
+// 分析结果（复用 gp-md-content 的 Markdown 排版；body 后代选择器提升优先级，
+// 覆盖 .gp-md-content 的 sm 阅读字号与 720px 行宽上限，适配弹窗窄栏）
+.gp-ai-body .gp-ai-content {
+  max-width: none;
+  margin: 0;
+  font-size: $t-xs;
+  line-height: $lh-normal;
+}
+
+// ── 底部操作栏（容器由 Dialog 的 footer 提供）──
+.gp-ai-footer-hint {
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.55;
+}
+
+// 主按钮推到最右（footer 容器为右对齐 flex，提示文字留在左侧）
+.gp-ai-footer-btn {
+  margin-left: auto;
+}

@@ -1,0 +1,313 @@
+// gitPush 代码统计报告：代码贡献度分区（作者排行表：HTML table 布局 + 排名徽章 + 净增 mini bar + 展开详情）
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// 作者排行表格（table 布局强制各行列宽一致，消除 flex 模拟表格的表头/数据行错位；auto 布局下数字列按内容自适应，姓名列吃剩余空间）
+.gpr-author-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: auto;
+  font-size: $t-xs;
+}
+
+// 表头（sticky：容器滚动时常驻顶部，实色背景防透出下层行）
+.gpr-author-th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--b3-theme-surface);
+  padding: $s-2;
+  font-size: $t-2xs;
+  font-weight: $fw-semibold;
+  color: var(--b3-theme-on-surface-light);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 2px solid var(--b3-border-color);
+
+  // 数字列表头右对齐（与数据列数值对齐）
+  &--num {
+    text-align: right;
+  }
+
+  // 排名列居中窄化
+  &--rank {
+    width: 36px;
+    text-align: center;
+  }
+}
+
+// 数据行（底部细线分隔；悬停高亮提示可点击展开）
+.gpr-author-row {
+  border-bottom: 1px solid var(--b3-border-color);
+  cursor: pointer;
+  transition: background 0.12s;
+
+  &:hover {
+    background: var(--b3-list-hover);
+  }
+
+  // 展开态：保持高亮提示当前展开行
+  &--open {
+    background: var(--b3-list-hover);
+
+    &:hover {
+      background: var(--b3-list-hover);
+    }
+  }
+
+  // 前三名行背景微着色（金/银/铜，半透明不压正文）
+  // 色值与下方 .gpr-medal--* 一一对应；排行榜配色无对应语义 Token，属刻意保留的具名色
+  &--top1 {
+    background: rgba(245, 158, 11, 0.06); // 金
+  }
+
+  &--top2 {
+    background: rgba(148, 163, 184, 0.06); // 银
+  }
+
+  &--top3 {
+    background: rgba(205, 127, 50, 0.06); // 铜
+  }
+}
+
+// 单元格
+.gpr-author-cell {
+  padding: $s-1 $s-2;
+  vertical-align: middle;
+
+  // 作者名列（占用剩余宽度，超长单行省略）
+  &--name {
+    @include text-ellipsis;
+  }
+
+  // 排名列（居中）
+  &--rank {
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  // 数字列（等宽右对齐，内容自适应宽度）
+  &--num {
+    font-family: $ff-mono;
+    font-size: $t-2xs;
+    color: var(--b3-theme-on-surface-light);
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+// 排名徽章（TOP3 金/银/铜，圆形 + 实色背景 + 白字）
+.gpr-medal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: $t-2xs;
+  font-weight: $fw-bold;
+  color: #fff;
+
+  // 奖牌实色背景 + 白字，色值与上方 .gpr-author-row--top1/2/3 的底色一一对应
+  &--gold {
+    background: #d4a017;
+  }
+
+  &--silver {
+    background: #8e9aa8;
+  }
+
+  &--bronze {
+    background: #b87333;
+  }
+}
+
+// 普通排名数字（TOP3 之外，弱化处理）
+.gpr-rank {
+  font-family: $ff-mono;
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface-light);
+  opacity: 0.6;
+}
+
+// 净增单元格（数值 + mini bar 上下排列）
+.gpr-net-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: $s-px2;
+}
+
+// 净增数值（正负着色复用 index.scss 的 .gpr-cell--pos / --neg）
+.gpr-net-value {
+  font-family: $ff-mono;
+  font-size: $t-2xs;
+}
+
+// 净增 mini bar（量级可视化：填充比例按最大净增归一化）
+.gpr-net-bar {
+  width: 48px;
+  height: 3px;
+  border-radius: 1px;
+  background: var(--b3-border-color);
+  // 裁剪 scaleX 填充的溢出部分（填充条满宽做 transform，由容器裁到实际比例）
+  overflow: hidden;
+
+  // 填充条（--gpr-net-fill 为 0~1 比例，由 JS 注入）
+  // 用 transform 而非 width：width 是布局属性，N 行同时变化会触发连续回流；
+  // scaleX 走合成层，且 transform-origin: left 与原先从左向右增长的视觉一致
+  &-fill {
+    display: block;
+    height: 100%;
+    width: 100%;
+    border-radius: 1px;
+    transform: scaleX(var(--gpr-net-fill, 0));
+    transform-origin: left;
+    transition: transform 0.12s ease;
+  }
+
+  &--pos .gpr-net-bar-fill {
+    background: var(--b3-theme-success);
+  }
+
+  &--neg .gpr-net-bar-fill {
+    background: var(--b3-theme-error);
+  }
+
+  // 净增为 0：填充条 0 宽，底色保留
+  &--zero {
+    background: var(--b3-border-color);
+  }
+}
+
+// ── 展开详情行 ──
+
+// 详情行（紧随主行，浅灰底与主行区分）
+.gpr-author-detail-row {
+  border-bottom: 1px solid var(--b3-border-color);
+  background: var(--b3-list-hover);
+
+  .gpr-author-row + & {
+    border-top: none;
+  }
+}
+
+// 详情单元格（跨全列，内含三块并排信息）
+.gpr-author-detail {
+  padding: $s-2 $s-3;
+}
+
+// 详情三块网格（弹性布局，窄容器自动换行）
+.gpr-detail-grid {
+  display: flex;
+  gap: $s-3;
+  flex-wrap: wrap;
+}
+
+// 详情块（每块最小宽度，均分剩余空间；块间左侧细线分隔增强分区感）
+.gpr-detail-block {
+  flex: 1;
+  min-width: 150px;
+
+  & + & {
+    padding-left: $s-3;
+    border-left: 1px solid var(--b3-border-color);
+  }
+}
+
+// 详情标签（主色竖条 + 大写弱化文字，提升辨识度）
+.gpr-detail-label {
+  display: flex;
+  align-items: center;
+  gap: $s-px5;
+  margin-bottom: $s-1;
+  font-size: $t-2xs;
+  font-weight: $fw-semibold;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--b3-theme-on-surface-light);
+
+  &::before {
+    content: "";
+    flex-shrink: 0;
+    width: 3px;
+    height: 10px;
+    border-radius: 1px;
+    background: var(--b3-theme-primary);
+    opacity: 0.75;
+  }
+}
+
+// 详情值（主数据，等宽数字突出）
+.gpr-detail-value {
+  font-family: $ff-mono;
+  font-size: $t-xs;
+  font-weight: $fw-medium;
+  color: var(--b3-theme-on-surface);
+}
+
+// 详情副文案（弱化）
+.gpr-detail-sub {
+  margin-top: $s-px3;
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface-light);
+  opacity: 0.85;
+}
+
+// 修改文件列表（去点）
+.gpr-detail-files {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+// 单个文件行（路径省略 + 次数徽章；可点击弹窗：悬停主题色路径 + 底色提示）
+.gpr-detail-file {
+  display: flex;
+  align-items: center;
+  gap: $s-2;
+  padding: $s-px2 $s-1;
+  border-radius: $r-sm;
+  cursor: pointer;
+  transition: background 0.12s;
+
+  &:hover {
+    background: var(--b3-list-hover);
+
+    .gpr-detail-file-name {
+      color: var(--b3-theme-primary);
+    }
+  }
+
+  &-name {
+    flex: 1;
+    min-width: 0;
+    font-family: $ff-mono;
+    font-size: $t-2xs;
+    color: var(--b3-theme-on-surface);
+    @include text-ellipsis;
+  }
+
+  // 修改次数徽章（浅色圆角底）
+  &-count {
+    flex-shrink: 0;
+    padding: 0 $s-px5;
+    border-radius: $r-md;
+    font-family: $ff-mono;
+    font-size: $t-2xs;
+    font-weight: $fw-medium;
+    color: var(--b3-theme-on-surface);
+    background: var(--b3-border-color);
+  }
+}
+
+// 无文件数据占位
+.gpr-detail-empty {
+  font-size: $t-xs;
+  color: var(--b3-theme-on-surface-light);
+  opacity: 0.6;
+  font-style: italic;
+}

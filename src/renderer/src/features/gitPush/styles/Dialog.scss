@@ -1,0 +1,149 @@
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// 弹窗进出场过渡（fade + 轻微 scale，时长 0.12s 契合 Codex 规范）
+.gp-dialog-fade-enter-active,
+.gp-dialog-fade-leave-active {
+  transition: opacity 0.12s ease;
+
+  .gp-dialog,
+  .gp-confirm-dialog,
+  .gp-gc-dialog,
+  .gp-sr-dialog {
+    transition: transform 0.12s ease;
+  }
+}
+
+.gp-dialog-fade-enter-from,
+.gp-dialog-fade-leave-to {
+  opacity: 0;
+
+  .gp-dialog,
+  .gp-confirm-dialog,
+  .gp-gc-dialog,
+  .gp-sr-dialog {
+    transform: scale(0.98);
+  }
+}
+
+// ── 通用弹窗样式 ──
+// 遮罩几何/底色/z-index 收敛到 overlay-base（与其余三个弹窗共用同一口径）
+.gp-mask {
+  @include overlay-base;
+}
+
+.gp-dialog {
+  background: var(--b3-theme-background);
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-md;
+  width: 420px;
+  max-width: 90vw;
+}
+
+.gp-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: $s-3 $s-4;
+  border-bottom: 1px solid var(--b3-border-color);
+}
+
+.gp-dialog-title {
+  font-size: $t-xs;
+  font-weight: $fw-semibold;
+}
+
+.gp-dialog-body {
+  padding: $s-4;
+  display: flex;
+  flex-direction: column;
+  gap: $s-3;
+}
+
+.gp-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: $s-2;
+  padding: $s-3 $s-4;
+  border-top: 1px solid var(--b3-border-color);
+}
+
+// ── 帮助弹窗 ──
+.gp-help-wrap {
+  position: relative;
+  margin-right: auto;
+}
+
+.gp-help-btn {
+  border-radius: $r-sm;
+  opacity: 0.5;
+  transition: opacity 0.12s;
+
+  &:hover { opacity: 0.8; }
+}
+
+// 帮助弹层头部的关闭按钮（推到最右侧）
+.gp-help-close {
+  margin-left: auto;
+}
+
+.gp-help-popover {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  margin-bottom: $s-2;
+  width: 420px;
+  max-width: min(420px, calc(100vw - 48px));
+  background: var(--b3-theme-surface);
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-md;
+  z-index: 11000;
+}
+
+.gp-help-header {
+  display: flex;
+  align-items: center;
+  gap: $s-px6;
+  padding: $s-3 $s-4;
+  border-bottom: 1px solid var(--b3-border-color);
+  font-size: 0.875rem;
+  font-weight: $fw-semibold;
+  color: var(--b3-theme-on-surface);
+}
+
+.gp-help-body {
+  padding: $s-3 $s-4;
+  display: flex;
+  flex-direction: column;
+  gap: $s-px10;
+  max-height: min(420px, calc(100vh - 220px));
+  overflow-y: auto;
+}
+
+.gp-help-item {
+  display: flex;
+  gap: $s-2;
+  align-items: flex-start;
+
+  .gp-help-item-icon {
+    flex-shrink: 0;
+    margin-top: $s-px3;
+    opacity: 0.45;
+    color: var(--b3-theme-on-surface);
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.8125rem;
+    line-height: 1.65;
+    color: var(--b3-theme-on-surface-light);
+    white-space: pre-line;
+  }
+}
+
+.gp-help-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: $s-px10 $s-4;
+  border-top: 1px solid var(--b3-border-color);
+}

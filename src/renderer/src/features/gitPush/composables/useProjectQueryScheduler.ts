@@ -1,0 +1,391 @@
+// gitPush 项目查询调度器：单飞去重 + 分支名复用 + 新鲜度节流 + 脏标记（查询调度的唯一权威）
+import type { Ref } from "vue"
+import type {
+  GitProject,
+  GitPushManager,
+  LoadProjectStatusOptions,
+  LoadStatusOptions,
+  ProjectQueryKind,
+  ProjectQueryScheduler,
+  PushStatusInfo,
+  RunQueryOptions,
+  WorkingTreeInfo,
+} from "../types"
+import { ref } from "vue"
+// ⚠️ 直连 utils/project.ts 而非 "../utils" 桶：桶经 utils/platform.ts 转出 `PLATFORM_META`
+//    （来自 "../types" 桶，内含运行时 "siyuan" 依赖），会让本模块无法在 Node 单测环境加载
+//    （useProjectQueryScheduler.spec.ts 会直接报 siyuan 包导出错误）。
+//    project.ts 只依赖 types/storage（纯类型）与 nodeModules，无副作用。
+import {
+  findProject,
+  resolveValidPath,
+} from "../utils/project"
+import { PLATFORM_META } from "../types/meta"
+
+/** 在飞查询 / 新鲜度时间戳的复合键 */
+function queryKey(id: string, kind: ProjectQueryKind): string {
+  return `${id}:${kind}`
+}
+
+/**
+ * 项目查询调度器。
+ *
+ * 收敛此前分散在 5 处的调度关注点：
+ *   - useGitOps        的 loadPushStatus / loadWorkingTree / loadProjectGitStatus / loadStatsData 四份实现
+ *   - useRefreshOps    内联的第五份（含 refreshRemotes 与状态重查的竞态处理）
+ *   - index.vue        的 loadingProjectIds Set（跨触发器项目级去重）
+ *   - useCardData      的 detailsLoaded 布尔（卡片级详情去重，原实现存在并发缺口）
+ *   - WorkingTreePanel 的 lastRefreshStartedAt（自动刷新最小间隔）
+ *
+ * 三档职责互不重叠：
+ *   ① 单飞   — 同 (id, kind) 在飞时共享 Promise，失败不缓存（下次可重试）
+ *   ② 新鲜度 — 成功后写时间戳，支撑 ensure 模式跳过与 minIntervalMs 节流
+ *   ③ 脏标记 — 父层写操作标脏，卡片消费脏集按需重载（取代 push 型 per-域信号）
+ */
+export function useProjectQueryScheduler(
+  manager: GitPushManager,
+  projects: Ref<GitProject[]>,
+): ProjectQueryScheduler {
+  /** 推送状态缓存（所有权在此，useGitOps 重导出以保持既有公共面） */
+  const pushStatuses = ref<Record<string, PushStatusInfo>>({})
+  /** 工作区状态缓存（所有权在此） */
+  const workingTrees = ref<Record<string, WorkingTreeInfo>>({})
+  /** 响应式脏信号：任何 invalidate 递增（卡片只 watch 此单值） */
+  const epoch = ref(0)
+
+  /** 在飞查询：键 `${id}:${kind}` → task + 是否 force（同键并发时按 force 语义决定共享或穿透） */
+  const inflight = new Map<string, { task: Promise<unknown>, force: boolean }>()
+  /** 各域最后一次成功加载时间戳（ms），支撑 ensure 与节流 */
+  const lastLoadedAt = new Map<string, number>()
+  /** 分支名缓存：分支名是 pushStatus / workingTree 的共同前置，缓存后每轮至多 1 次 rev-parse */
+  const branchCache = new Map<string, string>()
+  /** 脏域集合（非响应式；epoch 负责通知，脏集负责「哪些域」） */
+  const dirty = new Map<string, Set<ProjectQueryKind>>()
+  /** 每项目查询代数：clearProject 递增，用于丢弃在飞查询的迟到结果（防旧值回写） */
+  const generations = new Map<string, number>()
+  /** 每 (id, kind) 查询序号：仅最新任务允许落库，防止 force 穿透后旧任务晚到覆盖新结果 */
+  const runSeq = new Map<string, number>()
+
+  function generationOf(id: string): number {
+    return generations.get(id) ?? 0
+  }
+
+  function isCurrentGeneration(id: string, gen: number): boolean {
+    return generationOf(id) === gen
+  }
+
+  // ── ① 单飞原语 ──
+
+  async function run<T>(
+    id: string,
+    kind: ProjectQueryKind,
+    load: (isLatest: () => boolean) => Promise<T>,
+    opts?: RunQueryOptions,
+  ): Promise<T> {
+    const key = queryKey(id, kind)
+    // 非 force 请求共享任意在飞任务；force 请求只在在飞任务本身也是 force 时共享，
+    // 否则穿透后台探测的在飞查询，确保手动刷新拿到新分支/新状态（两个 force 仍去重）
+    const pending = inflight.get(key)
+    if (pending && (!opts?.force || pending.force)) return pending.task as Promise<T>
+
+    // 新建任务即抢占序号：force 穿透后旧任务即使晚到，也不再是最新任务
+    const token = (runSeq.get(key) ?? 0) + 1
+    runSeq.set(key, token)
+    const isLatest = (): boolean => runSeq.get(key) === token
+
+    const task = (async () => {
+      const gen = generationOf(id)
+      const result = await load(isLatest)
+      // 查询期间被 clearProject 或被更新的同域查询抢占：不写新鲜度，后续 ensure 仍会重试
+      if (isLatest() && isCurrentGeneration(id, gen)) lastLoadedAt.set(key, Date.now())
+      return result
+    })()
+    inflight.set(key, { task, force: !!opts?.force })
+    try {
+      return await task
+    } finally {
+      // 失败不缓存：无论成败都清在飞条目，调用方可立即重试
+      if (inflight.get(key)?.task === task) inflight.delete(key)
+    }
+  }
+
+  function has(id: string, kind: ProjectQueryKind): boolean {
+    return lastLoadedAt.has(queryKey(id, kind))
+  }
+
+  function isFresh(id: string, kind: ProjectQueryKind, withinMs: number): boolean {
+    const at = lastLoadedAt.get(queryKey(id, kind))
+    return at !== undefined && Date.now() - at < withinMs
+  }
+
+  // ── ②+③ 脏标记 ──
+
+  function invalidate(id: string, ...kinds: ProjectQueryKind[]): void {
+    if (kinds.length === 0) return
+    let set = dirty.get(id)
+    if (!set) {
+      set = new Set()
+      dirty.set(id, set)
+    }
+    for (const k of kinds) set.add(k)
+    // 单值信号：卡片只需比较 epoch，无需 O(卡片数 × 域数) 的 getter 求值
+    epoch.value++
+  }
+
+  function consumeDirty(id: string): Set<ProjectQueryKind> | undefined {
+    const set = dirty.get(id)
+    if (!set) return undefined
+    dirty.delete(id)
+    return set
+  }
+
+  // ── 分支名（pushStatus / workingTree 的共同前置） ──
+
+  async function resolveBranch(id: string, opts?: { force?: boolean }): Promise<string> {
+    if (!opts?.force) {
+      const cached = branchCache.get(id)
+      if (cached !== undefined) return cached
+    }
+    return run(id, "branch", async (isLatest) => {
+      const gen = generationOf(id)
+      const project = findProject(projects, id)
+      if (!project) return ""
+      const branch = await manager.getBranch(resolveValidPath(project))
+      // 仅缓存非空分支：空串代表 detached HEAD / 空仓库 / 路径失效，
+      // 缓存会使项目修复后永远拿不到分支名（原实现每次都重试）
+      if (branch && isLatest() && isCurrentGeneration(id, gen)) branchCache.set(id, branch)
+      return branch
+    }, opts)
+  }
+
+  function setBranch(id: string, branch: string): void {
+    branchCache.set(id, branch)
+  }
+
+  // ── 状态查询 ──
+
+  async function loadPushStatus(id: string, opts?: LoadStatusOptions): Promise<void> {
+    await run(id, "pushStatus", async (isLatest) => {
+      const gen = generationOf(id)
+      const branch = opts?.branch ?? (await resolveBranch(id))
+      const status = await manager.checkPushStatus(id, { branch })
+      // 期间被编辑/删除，或被更新的同域查询抢占：迟到结果不得覆盖新状态
+      if (!isLatest() || !isCurrentGeneration(id, gen)) return
+      pushStatuses.value[id] = status
+    }, { force: opts?.force })
+  }
+
+  async function loadWorkingTree(id: string, opts?: LoadStatusOptions): Promise<void> {
+    await run(id, "workingTree", async (isLatest) => {
+      const gen = generationOf(id)
+      const project = findProject(projects, id)
+      if (!project) return
+      // ⚠️ 只有在**调用方显式给了分支名**时才这里解析；否则一律留空交给
+      //    WorktreeOps.getWorkingTreeStatus 走 v2 单调用路径（一次 git 同时拿分支+工作区）。
+      //
+      //    历史写法是 `opts?.branch ?? (await resolveBranch(id))` —— 这会让每次
+      //    独立调用 loadWorkingTree（卡片工作区刷新、handleRefresh 等）都先付一次
+      //    rev-parse，v2 合并省下的进程又被赔回去。缓存命中时看似免费，但
+      //    缓存未命中/被 clearProject 后就是一次白跑的进程。
+      const branch = opts?.branch
+      const tree = await manager.getWorkingTreeStatus(resolveValidPath(project), {
+        branch,
+        fastWhenClean: opts?.fastWhenClean,
+      })
+      if (!isLatest() || !isCurrentGeneration(id, gen)) return
+      workingTrees.value[id] = tree
+      // 分支名回填缓存 —— **这是本模块唯一的写入点**（另两处曾各写一次，守卫还不一致，
+      // 已移除）。理由：只有这里刚读过 HEAD（v2 路径）或由调用方显式提供，
+      // 是当前最可信的分支名来源。仅在非空时写：空串代表 detached / 空仓库 / 路径失效，
+      // 缓存会让项目修复后永远拿不到分支名。
+      // ⚠️ v1 路径（调用方显式给 branch）也会写，那正是调用方的意图，可接受。
+      const settled = workingTrees.value[id]?.branch
+      if (settled) setBranch(id, settled)
+    }, { force: opts?.force })
+  }
+
+  /** ensure 模式是否可跳过（两域都已有成功结果） */
+  function statusAlreadyLoaded(id: string): boolean {
+    return has(id, "pushStatus") && has(id, "workingTree")
+  }
+
+  async function loadStatus(id: string, opts?: LoadProjectStatusOptions): Promise<void> {
+    const mode = opts?.mode ?? "refresh"
+    if (mode === "ensure" && statusAlreadyLoaded(id)) return
+    // 节流：refresh 时距上次成功过近则跳过（自动刷新与面板内操作的去重）
+    if (mode === "refresh" && opts?.minIntervalMs && isFresh(id, "workingTree", opts.minIntervalMs)) return
+
+    const project = findProject(projects, id)
+    if (!project) return
+
+    // ── 分支名来源（决定能否省掉一次 git 进程）──
+    // 目标：让 loadWorkingTree 走 WorktreeOps 的 v2 单调用路径（一次 git 同时返回
+    // 分支名与工作区），因此这里**尽量不预先 resolveBranch**（那会多付一次进程）。
+    //
+    // 关键区分（曾经的错误实现，勿回退）：
+    //   · `opts.branch` = 调用方**显式**传入，可信且新鲜（如 refreshRemote 刚 force 解析过）
+    //     ⇒ 直接透传给 loadWorkingTree 走 v1，省下这一次进程
+    //   · `workingTrees.value[id].branch` = **上一次查询的缓存** ⇒ **绝不能**透传！
+    //     若透传，WorktreeOps 会因 opts.branch 存在而走 v1 且不回查 HEAD，
+    //     于是「缓存里有值 ⇒ 永远 v1 ⇒ 永远不刷新分支名」形成死循环，
+    //     v2 合并只在每个项目首次加载时生效一次，之后全部退回旧路径（P0 收益归零）。
+    //     而且外部 checkout 后缓存不会失效，分支名会静默陈旧。
+    //   · 两者都没有 ⇒ 留空交给 v2 自取，取回后回填缓存。
+    const explicitBranch = opts?.branch || ""
+
+    const needPushStatus = !(mode === "ensure" && has(id, "pushStatus"))
+    const needWorkingTree = !(mode === "ensure" && has(id, "workingTree"))
+
+    // 工作区查询：仅在调用方显式给了分支名时透传（走 v1）；
+    // 否则**一律留空**交给 v2 刷新分支名 —— 即便缓存里已有值也不透传（见上方说明）。
+    const workingTreeTask = needWorkingTree
+      ? loadWorkingTree(id, { branch: explicitBranch || undefined, fastWhenClean: opts?.fastWhenClean })
+      : Promise.resolve()
+
+    /**
+     * pushStatus 需要一个分支名才能算 ahead/behind。
+     *
+     * 取法按「是否已经有可信分支名」分两种，**关键是绝不与 v2 重复解析**：
+     *   · 显式传入或有缓存 ⇒ 立即发起，与工作区查询重叠
+     *   · 都没有 ⇒ 等工作区查询的 v2 结果把 branch 写进 workingTrees，再从这里取。
+     *     此时**不能**再调 resolveBranch —— 那会额外发一次 rev-parse，
+     *     与 v2 的 status 构成「2 次进程」，把 P0 省下的那一次又赔回去。
+     *     只有在 v2 也没拿到分支（查询失败/空仓库/detached）时，才回退 resolveBranch 兜底。
+     */
+    const pushStatusTask = (async () => {
+      if (!needPushStatus) return
+
+      // pushStatus 用「显式 > 缓存 > 等 v2」三级取：缓存值对 pushStatus 是可接受的
+      // （它只需一个能对上 refs/remotes 的分支名，且下方 loadWorkingTree 会顺带刷新缓存）
+      let branch = explicitBranch || workingTrees.value[id]?.branch || ""
+      if (!branch) {
+        // 等 v2 结果落地（workingTreeTask 已完成 or 未发起），再从缓存读
+        await workingTreeTask
+        branch = workingTrees.value[id]?.branch || ""
+      }
+      if (!branch) {
+        // v2 未产出分支名（空仓库 / detached / 查询失败）：兜底走一次解析。
+        // 此路径下 v2 本就未多付进程（它已失败或确实无分支），故不算重复。
+        branch = await resolveBranch(id)
+      }
+      if (!branch) return
+      await loadPushStatus(id, { branch })
+    })()
+
+    await Promise.all([workingTreeTask, pushStatusTask])
+  }
+
+  /**
+   * 统一远程刷新管线。合并此前两条会各自 fetch 的入口
+   * （handleFetchAll 直调 fetchAllForProject 与 handleRefreshRemoteStatus 经 checkPushStatus 内部 fetch）：
+   * 单飞后同一项目同时触发两个 force 入口仍只产生一轮网络 fetch；
+   * 手动 force 会穿透后台非 force 探测（见 opts.force）。
+   * 本管线是全局唯一的「fetch 后重查状态」路径，checkPushStatus 不再承担 fetch 职责。
+   *
+   * @param opts.force `true` 时**强制重新解析分支名**（多付一次 rev-parse）；
+   *   同时让本次刷新穿透「非 force 的在飞刷新」，避免手动操作被后台探测的在飞查询复用。
+   *   （两个 force 刷新仍共享同一任务。）
+   *   何时需要：分支可能在面板外被切换，且接下来要拿新分支去比对 refs/remotes。
+   *   何时不需要：普通「拉取最新状态」——fetch 不会改 HEAD，复用工作区缓存的分支名即可，
+   *   省掉的这次进程在批量场景（N 个项目）下等于 N 次进程创建。
+   * @param opts.timeoutMs 单远程 fetch 超时（ms）。后台批量检测应传短超时，
+   *   避免不可达远程各自挂满默认 240s 造成「整批永久无结果」。
+   * @param opts.shortCircuit true 时用「按平台优先级短路 fetch」：
+   *   某平台确认**无需拉取**（behind===0）才停止；若**需拉取**（behind>0）则继续下一个平台
+   *   （镜像可能有独有提交）；fetch 失败视为未知继续。仅供「需拉取」检测使用——
+   *   完整刷新（用户点 Fetch/刷新）仍需更新全部远程。
+   * @returns 远程检查结果摘要（fetch 失败/无法判定的平台数），供调用方累计失败提示。
+   *          完整刷新路径返回 `null`（其语义是「更新全部远程」，不参与拉取检测的成败统计）。
+   */
+  async function refreshRemote(
+    id: string,
+    opts?: { force?: boolean, timeoutMs?: number, shortCircuit?: boolean },
+  ): Promise<{ failures: number, unknown: number } | null> {
+    return run(id, "remoteRefresh", async (isLatest) => {
+      const gen = generationOf(id)
+      const project = findProject(projects, id)
+      if (!project) return null
+      // 先刷新远程配置（本地 git remote -v），避免后续用陈旧远程名 fetch
+      const refreshed = await manager.refreshRemotes(id)
+      // store 已更新但 projects Ref 仍指向旧对象（卡片上的远程名会滞后）：
+      // 仅在远程配置确实变化时就地替换，保持列表顺序。
+      // 未变化时不替换数组：避免后台批量检查为每个项目触发一次全列表重算，
+      // 也避免覆盖并发产生的非远程字段编辑（如收藏）。
+      // 期间被 clearProject（编辑/删除）或被更新的刷新抢占则跳过。
+      if (refreshed && isLatest() && isCurrentGeneration(id, gen)) {
+        const idx = projects.value.findIndex((p) => p.id === id)
+        const current = idx === -1 ? undefined : projects.value[idx]
+        const remotesChanged = !!current
+          && PLATFORM_META.some((pm) => current[pm.remoteProp] !== refreshed[pm.remoteProp])
+        if (current && remotesChanged) {
+          projects.value[idx] = refreshed
+          projects.value = [...projects.value]
+        }
+      }
+      let outcome: { failures: number, unknown: number } | null = null
+      if (opts?.shortCircuit) {
+        // 短路 fetch：无需拉取即停（需拉取则继续下一个平台），并把失败/未知数带回给调用方
+        const result = await manager.fetchUntilMoved(id, { timeoutMs: opts.timeoutMs })
+        outcome = { failures: result.failures, unknown: result.unknown }
+      } else {
+        // 完整刷新：一次网络 fetch 更新全部跟踪分支（失败已在内部收集，此处不透出）
+        await manager.fetchAllForProject(id, { timeoutMs: opts?.timeoutMs })
+      }
+      // fetch 只会更新 refs/remotes，**不会改变 HEAD/当前分支名**，故无需在 fetch 后
+      // 强制 rev-parse（旧实现每次付一次进程，本机实测 0.6~1.3s）。这里复用
+      // 「显式入参 > 工作区缓存 > resolveBranch 兜底」三级取值：正常情况缓存已命中，
+      // 零进程；缓存缺失时才兜底解析一次。
+      // 期间被 clearProject 或被更新的刷新抢占：停止后续状态重查，避免旧任务派生新查询覆盖新结果。
+      if (!isLatest() || !isCurrentGeneration(id, gen)) return outcome
+      const branch = opts?.force
+        ? await resolveBranch(id, { force: true })
+        : workingTrees.value[id]?.branch || await resolveBranch(id)
+      // 分支解析期间同样可能被抢占：再验一次，避免旧 refresh 触发一次迟到的状态查询
+      if (!isLatest() || !isCurrentGeneration(id, gen)) return outcome
+      // 状态重查必须 force：若加入别处在飞的状态查询，会拿到 fetch 之前的旧 ahead/behind
+      if (branch) {
+        await loadPushStatus(id, {
+          branch,
+          force: true,
+        })
+      }
+      return outcome
+    }, opts?.force ? { force: true } : undefined)
+  }
+
+  // ── 缓存清理 ──
+
+  function clearProject(id: string): void {
+    delete pushStatuses.value[id]
+    delete workingTrees.value[id]
+    branchCache.delete(id)
+    dirty.delete(id)
+    // 递增代数：在飞查询完成时据此丢弃结果，避免旧路径状态回写
+    generations.set(id, generationOf(id) + 1)
+    const prefix = `${id}:`
+    for (const key of [...inflight.keys()]) {
+      if (key.startsWith(prefix)) inflight.delete(key)
+    }
+    for (const key of [...lastLoadedAt.keys()]) {
+      if (key.startsWith(prefix)) lastLoadedAt.delete(key)
+    }
+  }
+
+  return {
+    epoch,
+    pushStatuses,
+    workingTrees,
+    run,
+    has,
+    isFresh,
+    invalidate,
+    consumeDirty,
+    resolveBranch,
+    setBranch,
+    loadPushStatus,
+    loadWorkingTree,
+    loadStatus,
+    refreshRemote,
+    clearProject,
+  }
+}

@@ -1,0 +1,257 @@
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+.wt-panel {
+  margin-top: $s-1;
+  padding-top: $s-px2;
+}
+
+.wt-summary {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  padding: $s-1 0;
+  font-size: $t-xs;
+  opacity: 0.9;
+  user-select: none;
+}
+
+.wt-count {
+  display: flex;
+  gap: $s-1;
+  font-size: $t-2xs;
+  font-weight: $fw-bold;
+}
+
+.wt-staged {
+  color: var(--b3-theme-primary);
+}
+
+.wt-unstaged {
+  color: var(--b3-theme-warning);
+}
+
+.wt-untracked {
+  color: var(--b3-theme-error);
+  opacity: 0.7;
+}
+
+.wt-summary-text {
+  margin-left: $s-px2;
+}
+
+.wt-summary-actions {
+  display: flex;
+  gap: $s-px2;
+  margin-left: auto;
+  flex-shrink: 0; // 摘要文字过长时不允许压缩操作按钮
+}
+
+.wt-body {
+  max-height: 420px;
+  overflow-y: auto;
+  // 滚动条槽位常驻：提交表单/输出框随操作增删时不再「有滚动条 ↔ 无滚动条」来回切，
+  // 否则内容宽度会反复变化，卡片右侧控件（分类下拉、按钮组）跟着被挤压/回弹产生抖动
+  scrollbar-gutter: stable;
+}
+
+.wt-files {
+  max-height: 200px;
+  overflow-y: auto;
+  scrollbar-gutter: stable; // 同上：暂存/取消暂存导致列表高度变化时不抖动卡片宽度
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-sm;
+  margin-bottom: $s-px3;
+}
+
+.wt-file-row {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  // 紧凑纵向内边距：行高由右侧 20px 紧凑图标按钮主导，配合去掉行分隔线把列表压紧成纯悬停高亮样式
+  padding: $s-px2 $s-px6;
+  font-size: $t-xs;
+  // 刻意不加行分隔线（row-divider）：密集文件列表靠 hover 底色区分行，横线会让长列表显得割裂
+  cursor: pointer; // 整行可点击查看差异
+  transition: background 0.12s;
+
+  &:hover {
+    background: var(--b3-list-hover);
+  }
+
+  &.staged {
+    opacity: 0.5;
+  }
+
+  // 仍有未暂存改动（porcelain MM/AM）：文件尚未「处理完」，整行弱化会掩盖待办信号
+  &.staged.partially-staged {
+    opacity: 1;
+  }
+
+  // 当前查看差异的文件行：主色左边条 + 淡背景标记
+  &.diff-active {
+    background: var(--b3-theme-primary-lightest);
+    border-left: 2px solid var(--b3-theme-primary);
+    padding-left: $s-1;
+  }
+
+  // 键盘焦点可见环：整行是 role="button" 的可聚焦元素（Enter/Space 打开差异），
+  // 必须给出可见焦点指示，否则 Tab 到哪一行无从判断。
+  // 用 outline 而非 border-left，避免与 .diff-active 的左边条互相顶掉宽度。
+  &:focus-visible {
+    outline: 2px solid var(--b3-theme-primary);
+    outline-offset: -2px;
+  }
+}
+
+// 勾选框容器：只负责定位与拦截冒泡（复选框外观、勾选态与禁用态由共享 Checkbox 承担）
+.wt-checkbox {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.wt-file-status {
+  width: 18px;
+  flex-shrink: 0;
+  text-align: center;
+  font-size: $t-2xs;
+  font-weight: $fw-bold;
+  font-family: $ff-mono;
+  overflow: hidden;
+
+  &.wt-s-modified { color: var(--b3-theme-warning); }
+  &.wt-s-added    { color: var(--b3-theme-success); }
+  &.wt-s-deleted  { color: var(--b3-theme-error); }
+  &.wt-s-renamed  { color: var(--gp-file-renamed-color); }
+  &.wt-s-untracked { color: var(--b3-theme-error); opacity: 0.6; }
+  &.wt-s-copied   { color: var(--gp-file-renamed-color); }
+  &.wt-s-unmerged { color: var(--b3-theme-error); }
+}
+
+.wt-file-path {
+  flex: 1;
+  min-width: 0;
+  font-family: $ff-mono;
+  font-size: $t-2xs;
+  @include text-ellipsis;
+
+  .wt-file-row:hover & {
+    color: var(--b3-theme-primary);
+  }
+}
+
+// 已暂存后又改动（porcelain MM/AM）的行级标记：警告色实心 + 主色描边 = 暂存区与工作区各有一份
+.wt-partial-mark {
+  width: $s-px6;
+  height: $s-px6;
+  flex-shrink: 0;
+  border-radius: $r-full;
+  background: var(--b3-theme-warning);
+  box-shadow: 0 0 0 $s-px1 var(--b3-theme-primary);
+}
+
+// 丢弃更改按钮：危险色由 Button 的 severity=danger 承担，此处仅保留弱化与悬停增强
+.wt-discard-btn {
+  flex-shrink: 0;
+  opacity: 0.3;
+  transition: opacity 0.12s;
+
+  .wt-file-row:hover & {
+    opacity: 0.7;
+  }
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
+// Diff 弹窗样式已随组件拆分迁至 WorkingTreeDiffDialog.scss
+
+.wt-commit-form {
+  display: flex;
+  flex-direction: column;
+  gap: $s-px6;
+}
+
+// 提交类型按钮行（按钮文案为中文，写入信息的前缀是标准单词）
+.wt-commit-types {
+  display: flex;
+  align-items: center;
+  gap: $s-px3;
+  flex-wrap: wrap;
+}
+
+// 提交模板行：模板下拉 + 管理按钮（下拉占满剩余宽度）
+.wt-commit-template {
+  display: flex;
+  align-items: center;
+  gap: $s-px3;
+}
+
+.wt-commit-template .wt-template-select {
+  flex: 1;
+  min-width: 0;
+}
+
+// commit type 分段按钮：交互与 aria-pressed 由共享 Button 承担，此处仅保留等宽字体与选中态配色
+.wt-commit-types .wt-type-btn.si-button {
+  font-family: $ff-mono;
+  border: 1px solid var(--b3-border-color);
+  opacity: 0.5;
+  transition: opacity 0.12s, border-color 0.12s, background 0.12s;
+
+  &:hover {
+    opacity: 0.8;
+  }
+
+  &[aria-pressed="true"] {
+    opacity: 1;
+    border-color: var(--b3-theme-primary);
+    color: var(--b3-theme-primary);
+    background: var(--b3-theme-primary-lightest);
+  }
+}
+
+// 提交信息多行输入：外观由共享 Textarea 承担，此处仅保留等宽字体
+.wt-commit-form .wt-commit-msg.si-textarea {
+  font-family: $ff-mono;
+}
+
+.wt-commit-actions {
+  display: flex;
+  gap: $s-px6;
+  justify-content: flex-end;
+  // 三个按钮（常规生成 / 深度生成 / 提交）在窄卡片或浮动窗口下换行，避免文案被挤压或溢出
+  flex-wrap: wrap;
+}
+
+// 提交信息实时校验违规提示（与 CommitFixDialog 的 gp-fix-invalid 同风格）
+.wt-commit-invalid {
+  font-size: $t-2xs;
+  color: var(--b3-theme-error, $c-danger);
+}
+
+.wt-commit-output {
+  position: relative;
+  padding: $s-px6 $s-2;
+  padding-right: 28px;
+  max-height: 100px;
+  @include output-base;
+}
+
+// 输出区关闭按钮：外观由共享 Button 承担，此处仅保留绝对定位与弱化
+// ⚠️ 必须抬到 (0,4,0)：共享 Button 根类自带 position: relative（scoped (0,2,0)），
+// 单类选择器压不过它 ⇒ 按钮会退回正常流并撑高输出框
+.git-push-panel .wt-commit-output .wt-output-close.si-button {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  opacity: 0.4;
+
+  &:hover {
+    opacity: 1;
+  }
+}
+
+

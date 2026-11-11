@@ -1,0 +1,370 @@
+// gitPush 统计中心 · 项目状态分区（gps-）——三层信息架构：健康概览 / 待处理清单 / 平台矩阵。
+// 区块内部沿用共享 Tag / StatCardGrid 与 gps-table 表格；原 gps-bar-* 条形族与
+// gps-status-chip 双计数体系已随「概览/明细」分层重构移除（同源计数不再重复渲染）。
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// ── 面板基座（与其余分析类视图共用 panel-base：独立滚动 + 上下留白 + 右侧间距）──
+.gps-panel {
+  @include panel-base;
+}
+
+// ══ 健康概览 ══
+// 一条状态分布条 + 一行图例 + 一行精简 KPI：替代原「6 张 KPI 卡 + 4 个同源 chips」，
+// 同一批计数只出现一次，且分布条给出「问题占比」的即时观感。
+.gps-health {
+  margin-bottom: $s-3;
+}
+
+// 状态分布条：按各态项目数 flex-grow 分段（合计 = 项目总数，故天然满宽）
+.gps-health-bar {
+  display: flex;
+  gap: $s-px2; // 分段间留细缝，配色相近的相邻段仍可分辨
+  height: $s-2;
+  margin-bottom: $s-2;
+  border-radius: $r-px2;
+  overflow: hidden;
+  background: var(--b3-theme-surface);
+}
+
+.gps-health-seg {
+  min-width: 0;
+  transition: opacity 0.12s;
+}
+
+.gps-health-seg--ahead { background: var(--b3-theme-primary); }
+.gps-health-seg--behind { background: var(--b3-theme-warning); }
+.gps-health-seg--synced { background: var(--b3-theme-success); }
+.gps-health-seg--none { background: var(--b3-border-color); }
+
+// 四态图例：色点 + 状态名 + 计数（窄 Dock 下自动换行）
+.gps-health-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $s-1 $s-3;
+  margin-bottom: $s-2;
+}
+
+.gps-health-legend-item {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  font-size: $t-2xs;
+
+  // 计数为 0 的态弱化，视线自然落在有问题的态上
+  &--zero {
+    opacity: 0.35;
+  }
+}
+
+.gps-health-legend-label {
+  opacity: 0.7;
+}
+
+.gps-health-legend-value {
+  font-family: $ff-mono;
+  font-variant-numeric: tabular-nums;
+  font-weight: $fw-semibold;
+}
+
+.gps-health-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.gps-health-dot--ahead { background: var(--b3-theme-primary); }
+.gps-health-dot--behind { background: var(--b3-theme-warning); }
+.gps-health-dot--synced { background: var(--b3-theme-success); }
+.gps-health-dot--none { background: var(--b3-border-color); }
+
+// 精简 KPI 行：图标 + 数值 + 标签的行内组合（不再是等宽大卡片，避免与图例争夺视觉权重）
+.gps-health-kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $s-2;
+}
+
+.gps-health-kpi {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  padding: $s-1 $s-2;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-sm;
+  background: var(--b3-theme-surface);
+  font-size: $t-xs;
+}
+
+.gps-health-kpi-icon {
+  flex-shrink: 0;
+  opacity: 0.7;
+
+  &--accent { color: var(--gp-accent-color); }
+  &--star { color: var(--b3-theme-warning); }
+  &--muted { opacity: 0.4; }
+}
+
+.gps-health-kpi-value {
+  font-family: $ff-mono;
+  font-variant-numeric: tabular-nums;
+  font-weight: $fw-bold;
+  font-size: $t-xs;
+}
+
+.gps-health-kpi-label {
+  font-size: $t-2xs;
+  opacity: 0.5;
+}
+
+// ══ 区块 ══
+.gps-section {
+  margin-bottom: $s-3;
+}
+
+// 区块标题（与其余四个分析类视图共用 gp-section-title-base）
+.gps-section-title {
+  @include gp-section-title-base;
+}
+
+// 标题计数徽章（等宽数字沿用原统计徽章观感）
+.gps-section-count {
+  @include gp-section-count-base;
+}
+
+// 标题右侧操作（分支一致性分析入口）：推到行尾
+.gps-section-action {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+}
+
+// ══ 覆盖率行内汇总（平台区块表头上方）══
+// 原为独立条形区块，与紧随其后的矩阵表头重复表达同一份 PLATFORM_META；现压成一行紧凑统计。
+.gps-coverage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $s-1 $s-3;
+  margin-bottom: $s-2;
+}
+
+.gps-coverage-item {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  font-size: $t-2xs;
+}
+
+.gps-coverage-icon {
+  flex-shrink: 0;
+  opacity: 0.8;
+
+  &--gitee { color: #ee3f4d; }
+  &--gitea { color: #609926; }
+  &--cnb { color: #00a8e8; }
+  &--multi { color: #8b5cf6; }
+  // 注：github 无专属色，沿用图标自身配色
+}
+
+.gps-coverage-value {
+  font-family: $ff-mono;
+  font-variant-numeric: tabular-nums;
+  font-weight: $fw-semibold;
+}
+
+.gps-coverage-label {
+  opacity: 0.5;
+}
+
+// ══ 一致性问题汇总 chips（仅有问题时渲染）══
+.gps-status-bar {
+  display: flex;
+  flex-wrap: wrap; // 窄面板下多个 chip 自动换行防溢出
+  gap: $s-2;
+  margin-bottom: $s-2;
+}
+
+.gps-status-chip {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  padding: $s-1 $s-2;
+  border-radius: $r-sm;
+  background: var(--b3-theme-surface);
+  border: 1px solid var(--b3-border-color);
+  font-size: $t-xs;
+  font-weight: $fw-semibold;
+  color: var(--b3-theme-on-surface);
+
+  span {
+    font-family: $ff-mono;
+    font-size: $t-xs;
+  }
+
+  // 状态名：弱化展示（数值才是最需要一眼看到的）
+  .gps-status-chip-label {
+    font-family: inherit;
+    font-size: $t-2xs;
+    font-weight: $fw-normal;
+    opacity: 0.6;
+  }
+
+  &--ahead {
+    border-color: var(--b3-theme-primary-lighter);
+    color: var(--b3-theme-primary);
+    background: var(--b3-theme-primary-lightest);
+  }
+
+  &--behind {
+    border-color: var(--b3-theme-warning-lighter);
+    color: var(--b3-theme-warning);
+    background: var(--b3-theme-warning-lightest);
+  }
+
+  &--synced {
+    border-color: var(--b3-theme-success-lighter);
+    color: var(--b3-theme-success);
+    background: var(--b3-theme-success-lightest);
+  }
+
+  &--error {
+    border-color: var(--b3-theme-error-lighter);
+    color: var(--b3-theme-error);
+    background: var(--b3-theme-error-lightest);
+  }
+
+  &--none {
+    opacity: 0.35;
+  }
+}
+
+// ── "全部正常"空态（列表类区块无问题项时）──
+.gps-status-all-clear {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  padding: $s-2;
+  font-size: $t-xs;
+  opacity: 0.45;
+  font-style: italic;
+}
+
+// ── 表格（待处理项目明细 / 平台矩阵共用）──
+.gps-table-wrap {
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-sm;
+  max-height: 320px; // 表格滚动上限，超出内部滚动
+  overflow-y: auto;
+  contain: paint; // 长表格滚动时的重排范围不外溢到整个面板
+}
+
+.gps-table-row {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  padding: $s-1 $s-2;
+  font-size: $t-xs;
+  @include row-divider;
+
+  &--head {
+    // sticky 表头：滚动时常驻顶部（实色背景防透出下层行，整行 opacity 会透出下层）
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--b3-theme-surface);
+    color: var(--b3-theme-on-surface-light);
+    font-size: $t-2xs;
+    font-weight: $fw-bold;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  &--clickable {
+    cursor: pointer;
+    transition: background 0.12s ease;
+
+    &:hover {
+      background: var(--b3-theme-primary-lightest);
+    }
+  }
+}
+
+.gps-table-cell {
+  flex-shrink: 0;
+
+  &--name {
+    flex: 1;
+    min-width: 0;
+    @include text-ellipsis;
+  }
+
+  &--num {
+    width: 40px;
+    text-align: right; // 等宽字体右对齐，数值纵向可比
+    padding-right: $s-1;
+    font-family: $ff-mono;
+    font-size: $t-2xs;
+  }
+
+  &--act {
+    width: 24px;
+    text-align: center;
+  }
+
+  // 平台状态列（四列等宽居中）
+  &--platform-status {
+    width: 36px;
+    text-align: center;
+  }
+}
+
+// 计数徽章（待推送/已暂存等；警示与未跟踪变体各自覆盖配色）
+.gps-badge {
+  display: inline-block;
+  font-size: $t-2xs;
+  font-weight: $fw-bold;
+  font-family: $ff-mono;
+  padding: $s-px1 $s-px5;
+  border-radius: $r-sm;
+  background: var(--b3-theme-primary-lightest);
+  color: var(--b3-theme-primary);
+}
+
+.gps-badge--warn {
+  background: var(--b3-theme-warning-lightest);
+  color: var(--b3-theme-warning);
+}
+
+.gps-badge--untracked {
+  background: var(--gp-badge-untracked-bg);
+  color: var(--gp-badge-untracked-color);
+}
+
+// 空单元格占位符（-）
+.gps-cell-empty {
+  opacity: 0.2;
+}
+
+// 项目名后的错误标注（路径无效/检测失败）
+.gps-error-text {
+  margin-left: $s-1;
+  font-size: $t-2xs;
+  color: var(--b3-theme-error);
+  opacity: 0.8;
+}
+
+// ── 平台状态图标 ──
+.gps-platform-ok {
+  color: var(--b3-theme-success);
+}
+
+.gps-platform-missing {
+  opacity: 0.25;
+}
+
+// 单元格四态图标颜色（match 复用成功色，mismatch 错误色，linkOnly 警告色，remoteOnly 主题色）
+.gps-audit-match { color: var(--b3-theme-success); }
+.gps-audit-mismatch { color: var(--b3-theme-error); }
+.gps-audit-linkonly { color: var(--b3-theme-warning); }
+.gps-audit-remoteonly { color: var(--b3-theme-primary); }

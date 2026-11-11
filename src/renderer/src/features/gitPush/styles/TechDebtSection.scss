@@ -1,0 +1,172 @@
+// gitPush 代码统计报告：技术债务分区（汇总条 + 严重度分组行 + 可展开文件指标行）
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// 分组标题行（表内跨行分隔：色点 + 名称 + 计数；浅色底与数据行区分，不再单独起表格）
+.gpr-row--group {
+  background: var(--b3-list-hover);
+  color: var(--b3-theme-on-surface);
+}
+
+// 分组标题单元格（跨整行，内部 flex 排列色点/名称/计数）
+.gpr-cell--group {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  font-size: $t-xs;
+  font-weight: $fw-semibold;
+}
+
+// 严重度色点
+.gpr-debt-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+// 分组计数徽章
+.gpr-debt-count {
+  font-size: $t-2xs;
+  font-family: $ff-mono;
+  font-weight: $fw-bold;
+  padding: 0 $s-px5;
+  border-radius: $r-full;
+  background: var(--b3-theme-surface);
+  opacity: 0.6;
+  line-height: $lh-normal;
+}
+
+// 文件路径列图标（技术债务行）
+.gpr-file-icon {
+  flex-shrink: 0;
+  opacity: 0.5;
+}
+
+// 每个文件的整体块：块间用分割线区隔，悬停整块高亮便于扫描
+.gpr-debt-file {
+  @include row-divider;
+  transition: background 0.12s;
+
+  &:hover {
+    background: var(--b3-theme-surface);
+  }
+
+  // 展开态背景常驻（区别于悬停临时高亮）
+  &--open {
+    background: var(--b3-theme-surface);
+
+    &:hover {
+      background: var(--b3-theme-surface);
+    }
+  }
+
+  // 块内行关闭各自分割线（文件间区隔由块统一承担，避免双线）
+  .gpr-row {
+    border-bottom: none;
+  }
+}
+
+// 文件指标行（可点击展开）
+.gpr-debt-row {
+  cursor: pointer;
+  user-select: none;
+}
+
+// 文件路径（单行省略，完整路径悬停可见）
+.gpr-debt-path {
+  min-width: 0;
+  @include text-ellipsis;
+}
+
+// 趋势徽章（箭头 + 方向文案；颜色由趋势方向驱动，边框描边风格）
+.gpr-debt-trend-chip {
+  flex-shrink: 0;
+  margin-left: $s-1;
+  padding: 0 $s-px5;
+  font-size: $t-2xs;
+  font-weight: $fw-semibold;
+  border: 1px solid;
+  border-radius: $r-sm;
+  white-space: nowrap;
+  line-height: $lh-tight;
+}
+
+// 展开箭头（收起时右指，展开时下指并旋转；淡色）
+.gpr-debt-expand-icon {
+  flex-shrink: 0;
+  margin-left: $s-1;
+  opacity: 0.35;
+  transition: transform 0.12s;
+
+  &.open {
+    opacity: 0.7;
+    transform: rotate(180deg);
+  }
+}
+
+// 最后修改列（相对时间文本）
+// 96px 而非 72px：列内还有 $s-1 右内边距，可用宽度约 84px 才能完整容纳
+// 中文「3 个月前」与英文「3 months ago」等较长文案（72px 时会被省略号截断）
+.gpr-cell--date {
+  width: 96px;
+  text-align: right;
+  padding-right: $s-1;
+  font-size: $t-2xs;
+  opacity: 0.75;
+  @include text-ellipsis;
+}
+
+// ── 过滤 chips + 排序切换工具条（对齐 GitHub Insights 的 summary header 交互）──
+.gpr-debt-toolbar {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  flex-wrap: wrap;
+  margin-bottom: $s-2;
+}
+
+.gpr-debt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: $s-px2;
+  padding: $s-px1 $s-2;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-full;
+  background: transparent;
+  color: var(--b3-theme-on-surface-light);
+  font-size: $t-2xs;
+  cursor: pointer;
+  transition: border-color 0.12s ease, color 0.12s ease;
+
+  &:hover {
+    border-color: var(--b3-theme-primary);
+    color: var(--b3-theme-on-surface);
+  }
+
+  // 零计数分组不可点（点击只会得到空表且无空状态）
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    border-color: var(--b3-border-color);
+    color: var(--b3-theme-on-surface-light);
+  }
+
+  &.is-active {
+    border-color: var(--b3-theme-primary);
+    color: var(--b3-theme-primary);
+  }
+}
+
+.gpr-debt-chip-count {
+  font-family: $ff-mono;
+  opacity: 0.7;
+}
+
+.gpr-debt-sort {
+  display: inline-flex;
+  gap: $s-1;
+  margin-left: auto;
+}

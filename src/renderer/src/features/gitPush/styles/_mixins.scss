@@ -1,0 +1,285 @@
+// gitPush 共享 mixin 混入（focus 发光、按钮重置等）
+@use "@/variables.scss" as *;
+
+// 输入框/选择框 focus 发光效果（Codex 风格规范，用 outline 避免 box-shadow）
+@mixin focus-ring {
+  border-color: var(--b3-theme-primary);
+  outline: 2px solid var(--b3-theme-primary-lightest);
+  outline-offset: 0;
+}
+
+// 输出区通用样式（推送输出、提交输出等共享）
+@mixin output-base {
+  background: var(--b3-theme-surface);
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-sm;
+  padding: $s-2;
+  overflow: auto;
+
+  pre {
+    margin: 0;
+    font-size: $t-2xs;
+    font-family: $ff-mono;
+    white-space: pre-wrap;
+    color: var(--b3-theme-on-surface);
+  }
+}
+
+// ── 弹窗三段结构（header / footer，各弹窗共用）──
+// 原 GitConfigDialog / MarkdownPreviewDialog / LogDetailDialog / FileDetailModal 四处
+// 各自手写同一段声明（仅 background 有无之差，由调用方按需追加）。
+@mixin dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $s-2;
+  padding: $s-2 $s-3;
+  border-bottom: 1px solid var(--b3-border-color);
+  flex-shrink: 0;
+}
+
+@mixin dialog-footer {
+  display: flex;
+  align-items: center;
+  gap: $s-2;
+  padding: $s-2 $s-3;
+  border-top: 1px solid var(--b3-border-color);
+  flex-shrink: 0;
+}
+
+// ── 只读代码/原文块（提交信息修正 / 删除提交 / 打 Tag 三个弹窗共用）──
+// 三处原为逐字相同的 13 行声明（.gp-fix-original / .gp-drop-original / .gp-tagc-message），
+// 此处收敛为单点。等宽 + pre-wrap + break-all 保证长 hash / 长信息不撑破弹窗。
+@mixin code-block {
+  margin: 0;
+  padding: $s-2;
+  font-family: $ff-mono;
+  font-size: $t-2xs;
+  line-height: $lh-normal;
+  white-space: pre-wrap;
+  word-break: break-all;
+  background: var(--b3-theme-surface);
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-base;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.7;
+}
+
+// ── 全屏遮罩基座（Dialog / LogDetailDialog / FileDetailModal / ConsistencyAuditDialog 共用）──
+// 收敛三个此前各写各的维度（见 AGENTS_STYLE §强制规则：背景与过渡对齐 gitPush 范式）：
+//   1. 底色统一 rgba(0,0,0,0.5) —— 原为 0.4 / 0.45 / 0.5 三档并存
+//   2. z-index 统一 10000 —— 原为 9999 / 10000 / 99999 三档并存，叠弹窗时层级不可预测
+//   3. 禁止 backdrop-filter —— blur/saturate 在 Electron 下有滚动性能开销
+// 基准字号 12px：弹窗内未显式声明字号的描述/提示文字继承内容级字号
+@mixin overlay-base {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+  font-size: $t-xs;
+
+  &:focus { outline: none; }
+}
+
+// 大写标签样式（.gp-label / .gp-tag-label 共享）
+@mixin gp-label-base {
+  font-size: $t-2xs;
+  font-weight: $fw-bold;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.45;
+}
+
+// ── 视图面板基座（列表 / 统计 / 日志 / 清理各视图共用）──
+// 各视图根容器原本逐字重复同一段声明，此处收敛为单点，改一处即全视图生效。
+// 右侧留白 8px：滚动内容不紧贴 Dock 侧边栏（规则见 AGENTS_STYLE §Dock 面板侧边栏间距）
+@mixin panel-base {
+  flex: 1;
+  overflow-y: auto;
+  padding: $s-1 $s-2 $s-1 0;
+}
+
+// ── 统计/报告区块标题与计数徽章（StatsPanel / CommitAnalysis / LineStats / CommitRuleCheck
+// 的 .*-section-title 与 CodeReport 的 .gpr-section-* 共用，原五处逐字重复）──
+@mixin gp-section-title-base {
+  @include gp-label-base;
+  font-size: $t-xs;
+  margin-bottom: $s-2;
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+}
+
+@mixin gp-section-count-base {
+  font-size: $t-2xs;
+  font-family: $ff-mono;
+  padding: 0 $s-px6;
+  border-radius: $r-sm;
+  background: var(--b3-theme-primary-lightest);
+  color: var(--b3-theme-primary);
+  font-weight: $fw-semibold;
+  letter-spacing: 0;
+}
+
+// 按钮重置样式
+@mixin btn-reset {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+}
+
+// 单行文本截断省略号
+@mixin text-ellipsis {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// ── Markdown 徽章基础（.gp-md-badge 与折叠按钮 .gp-md-more 共享）──
+@mixin md-badge-base {
+  display: inline-flex;
+  align-items: center;
+  padding: $s-px1 $s-px6; // 徽章微内边距：垂直 1px 保持行高紧凑，水平 6px 已收敛为全局 Token
+  font-size: $t-2xs;
+  font-family: $ff-mono;
+  font-weight: $fw-semibold;
+  letter-spacing: 0.03em;
+  line-height: $lh-normal;
+  border: 1px solid transparent;
+  border-radius: $r-sm;
+  background: none;
+  cursor: pointer;
+  color: var(--b3-theme-on-surface);
+  white-space: nowrap;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+// 隐藏水平滚动条（keep vertical scroll functional）
+@mixin hide-h-scrollbar {
+  &::-webkit-scrollbar { height: 0; }
+}
+
+// ── 弹出层容器（.gp-ide-popover / .gp-platform-popover / .gp-add-popover 共享）──
+// 定位属性（top/left/right/margin-top/min-width/transform）留在各调用点自行设置
+@mixin popover-base {
+  position: absolute;
+  background: var(--b3-theme-surface);
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-base;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  padding: $s-1;
+  white-space: nowrap;
+}
+
+// ── 弹出菜单项按钮（.gp-ide-item / .gp-platform-item / .gp-add-item 共享）──
+@mixin popover-item {
+  display: flex;
+  align-items: center;
+  gap: $s-2;
+  padding: $s-px6 $s-px10;
+  font-size: $t-xs;
+  color: var(--b3-theme-on-surface);
+  background: none;
+  border: none;
+  border-radius: $r-sm;
+  cursor: pointer;
+  transition: background 0.12s;
+  text-align: left;
+
+  &:hover {
+    background: var(--b3-list-hover);
+  }
+}
+
+// ── 统计卡片（团队总览 KPI 卡与提交趋势摘要卡同构，避免两处逐行重复定义）──
+// 数值文本省略需由调用方按需追加：仅团队总览的「最活跃贡献者」是长文本，
+// 提交趋势的数值（如 "14:00-16:00"）在窄卡片下应换行而非截断。
+@mixin stat-card {
+  text-align: center;
+  padding: $s-2 $s-1;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-base;
+  background: var(--b3-theme-surface);
+  transition: border-color 0.12s;
+
+  &:hover {
+    border-color: var(--b3-theme-primary);
+  }
+}
+
+// 卡片数值（等宽大号突出展示）
+@mixin stat-card-value {
+  font-size: $t-lg; // 数据突出展示：统计数值大号字体
+  font-weight: $fw-bold;
+  font-family: $ff-mono;
+  font-variant-numeric: tabular-nums; // 等宽数字：数值变化时列宽不抖动（原仅行数统计汇总卡独有，回灌为共享口径）
+  line-height: $lh-tight;
+  margin-bottom: $s-px1; // 数值与标签的最小视觉间隔（小于 $s-px2，刻意紧贴）
+  color: var(--b3-theme-on-surface);
+}
+
+// ── 分析视图工具条状态文案（提交分析/规则检查/行数统计共用；占满剩余空间并超长省略）──
+@mixin analysis-status {
+  min-width: 0;
+  @include text-ellipsis;
+  font-size: $t-xs;
+  opacity: 0.6;
+}
+
+// 卡片标签（两级字号制：辅助标签）
+@mixin stat-card-label {
+  font-size: $t-2xs;
+  opacity: 0.5;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+// ── 列表行底部边框分割（最后一项无边框）──
+@mixin row-divider {
+  border-bottom: 1px solid var(--b3-border-color);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+// ── diff 着色 CSS 变量 ──
+// .git-push-panel 与 Teleport 到 body 的 .wt-diff-overlay 共用：
+// 弹窗脱离面板 DOM 后取不到面板上的变量定义，必须在两处分别注入
+@mixin gp-diff-color-vars {
+  // 浅色主题：GitHub Light 调色板
+  --gp-diff-add-color: #1a7f37;
+  --gp-diff-del-color: #cf222e;
+  --gp-diff-hunk-color: #0969da;
+  --gp-diff-add-bg: #e6ffec;
+  --gp-diff-del-bg: #ffebe9;
+  // 词级差异变化片段的强调背景（比整行背景更深一档）
+  --gp-diff-add-emph-bg: #abf2bc;
+  --gp-diff-del-emph-bg: #ffcecb;
+
+  // 提示气泡内的增删着色：气泡底色恒与内容底色相反（见 components/styles/Tooltip.scss），
+  // 浅色主题下气泡是深底，故此处取与 diff 相反的一套（深色主题下互换）
+  --gp-tip-add-color: #3fb950;
+  --gp-tip-del-color: #f85149;
+
+  // 暗色主题：GitHub Dark 调色板——背景改半透明深色，避免浅底浅字；前景提亮保证对比度
+  :root[data-theme-mode="dark"] & {
+    --gp-diff-add-color: #3fb950;
+    --gp-diff-del-color: #f85149;
+    --gp-diff-hunk-color: #58a6ff;
+    --gp-diff-add-bg: rgba(46, 160, 67, 0.18);
+    --gp-diff-del-bg: rgba(248, 81, 73, 0.18);
+    --gp-diff-add-emph-bg: rgba(46, 160, 67, 0.4);
+    --gp-diff-del-emph-bg: rgba(248, 81, 73, 0.4);
+    --gp-tip-add-color: #1a7f37;
+    --gp-tip-del-color: #cf222e;
+  }
+}

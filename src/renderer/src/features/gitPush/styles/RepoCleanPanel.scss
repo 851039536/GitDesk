@@ -1,0 +1,361 @@
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// ── 仓库清理视图（RepoCleanPanel + CleanWizardDialog，前缀 grcp-）──
+
+// 面板根容器（各视图共用 panel-base：滚动 + 右侧留白）
+.grcp-panel {
+  @include panel-base;
+}
+
+// 顶部工具条（两行：第一行控件，第二行状态文案）
+.grcp-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: $s-1;
+  margin-bottom: $s-3;
+}
+
+.grcp-toolbar-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: $s-1;
+}
+
+// 项目选择下拉（xsmall 紧凑；下拉面板放宽容纳长项目名）
+.grcp-project-select {
+  flex: 0 1 210px;
+  min-width: 0;
+
+  .si-select__dropdown {
+    min-width: 260px;
+  }
+
+  .si-select__option {
+    @include text-ellipsis;
+  }
+}
+
+// 阈值选择下拉（窄宽度）
+.grcp-threshold-select {
+  flex: 0 0 auto;
+}
+
+// 状态文案（满宽第二行，超长省略）
+.grcp-status {
+  min-width: 0;
+  @include text-ellipsis;
+  font-size: $t-xs;
+  opacity: 0.6;
+}
+
+// 总览卡片与向导结果对比卡：已收敛至共享 styles/StatCardGrid.scss
+// （原 .grcp-cards/.grcp-card/.grcp-card-value/.grcp-card-label 与 .grcp-result-cards/.grcp-result-card
+//   两套手写卡片与 .gp-statgrid-* 逐字同构 —— 而 StatCardGrid 正是为消灭这类重复而建的共享组件）。
+// 收益不止去重：手写的 repeat(3, 1fr) 在窄 Dock 下会把卡片挤变形，共享版用 auto-fit + minmax 自动降列。
+
+// 扫描失败错误条（替代原 alert：Electron 下原生 alert 会阻塞渲染进程，且与插件对话框体系脱节）
+.grcp-error {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  margin-bottom: $s-2;
+  padding: $s-1 $s-2;
+  border: 1px solid var(--b3-theme-error, $c-danger);
+  border-radius: $r-sm;
+  font-size: $t-2xs;
+  color: var(--b3-theme-error, $c-danger);
+  word-break: break-all;
+}
+
+// 大文件区块（标题 + 列表 + 分页）
+.grcp-section {
+  margin-bottom: $s-3;
+}
+
+.grcp-section-title {
+  @include gp-section-title-base;
+  margin-bottom: $s-2;
+}
+
+.grcp-section-count {
+  font-family: $ff-mono;
+  font-variant-numeric: tabular-nums;
+  font-size: $t-2xs;
+  opacity: 0.6;
+}
+
+// 大文件列表（条目：体积 + 路径行 + 占比条形行）
+.grcp-list {
+  display: flex;
+  flex-direction: column;
+  gap: $s-2;
+}
+
+.grcp-item {
+  padding: $s-1 $s-2;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-base;
+  background: var(--b3-theme-surface);
+}
+
+.grcp-item-head {
+  display: flex;
+  align-items: baseline;
+  gap: $s-2;
+  min-width: 0;
+}
+
+// 体积（mono 数值，不收缩）
+.grcp-item-size {
+  flex: 0 0 auto;
+  font-family: $ff-mono;
+  font-variant-numeric: tabular-nums;
+  font-size: $t-xs;
+  font-weight: $fw-semibold;
+  color: var(--b3-theme-on-surface);
+}
+
+// 占打包体积百分比（等宽小字，条形已改为量级口径，故此处承担绝对占比）
+.grcp-item-share {
+  flex: 0 0 auto;
+  font-family: $ff-mono;
+  font-variant-numeric: tabular-nums;
+  font-size: $t-2xs;
+  opacity: 0.5;
+}
+
+// 锚定来源徽章（三态：本地可达 / 远程引用 / 其他引用）
+// 配色语义：本地可达=中性（正常态，无需动作）；远程引用=警示色（远端仍是旧历史，需强推/删远程分支）；
+// 其他引用=次要强调（stash 等，清理后可能残留）
+.grcp-item-anchor {
+  flex: 0 0 auto;
+  padding: 0 $s-1;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-sm;
+  font-size: $t-2xs;
+  line-height: $lh-tight;
+  color: var(--b3-theme-on-surface-light, var(--b3-theme-on-surface));
+  opacity: 0.8;
+  cursor: help;
+  white-space: nowrap;
+
+  &--local {
+    opacity: 0.5; // 正常态进一步弱化，让异常态在列表中凸显
+  }
+
+  &--remote {
+    border-color: var(--b3-theme-warning, $c-warning);
+    color: var(--b3-theme-warning, $c-warning);
+  }
+
+  &--other {
+    border-color: var(--b3-theme-primary-lighter, var(--b3-theme-primary));
+    color: var(--b3-theme-primary);
+  }
+}
+
+// 文件路径（超长省略，title 保留全文）
+.grcp-item-path {
+  min-width: 0;
+  @include text-ellipsis;
+  font-size: $t-xs;
+  color: var(--b3-theme-on-surface-light, var(--b3-theme-on-surface));
+  opacity: 0.8;
+}
+
+// 占比条形（细条，随 size/packSize 宽度变化）
+.grcp-item-bar-wrap {
+  margin-top: $s-1;
+  height: 3px;
+  border-radius: $r-px2;
+  background: var(--b3-theme-background-light, var(--b3-border-color));
+  overflow: hidden;
+}
+
+.grcp-item-bar {
+  height: 100%;
+  border-radius: $r-px2;
+  background: var(--b3-theme-primary-lighter, var(--b3-theme-primary));
+  transition: width 0.12s ease;
+}
+
+// 历史清理入口行
+.grcp-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: $s-2;
+}
+
+// ── BFG 清理向导弹窗（复用 gp-mask / gp-dialog 基座；组合选择器提优先级：单类会被基础 .gp-dialog 的 420px 同优先级后置覆盖）──
+
+.gp-dialog.grcp-wizard {
+  width: 520px;
+  max-width: calc(100vw - #{$s-4 * 2});
+}
+
+// 项目信息行（向导顶部）
+.grcp-wizard-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: $s-3;
+  padding-bottom: $s-1;
+  border-bottom: 1px solid var(--b3-border-color);
+  color: var(--b3-theme-on-surface-light, var(--b3-theme-on-surface));
+}
+
+.grcp-wizard-project {
+  font-size: $t-xs;
+  font-weight: $fw-semibold;
+  color: var(--b3-theme-on-surface);
+}
+
+// 表单区块
+.grcp-wizard-block {
+  margin-bottom: $s-3;
+}
+
+// 单个字段（标签 + 控件纵向排列）
+.grcp-wizard-field {
+  display: flex;
+  flex-direction: column;
+  gap: $s-1;
+  margin-top: $s-2;
+}
+
+.grcp-wizard-field-label {
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface-light, var(--b3-theme-on-surface));
+  opacity: 0.8;
+}
+
+.grcp-wizard-select {
+  width: 180px;
+}
+
+// 替换规则多行文本域
+.grcp-wizard-textarea {
+  width: 100%;
+  padding: $s-1;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-sm;
+  background: var(--b3-theme-background);
+  color: var(--b3-theme-on-surface);
+  font-family: $ff-mono;
+  font-size: $t-2xs;
+  line-height: $lh-normal;
+  resize: vertical;
+
+  &:focus {
+    outline: none;
+    border-color: var(--b3-theme-primary);
+  }
+}
+
+// 警告条（普通 / 危险两态，与 .gp-fix-warning 同范式：图标 + 文案 + flex-wrap）
+.grcp-wizard-warning {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: $s-1;
+  margin-bottom: $s-2;
+  padding: $s-1 $s-2;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-sm;
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface-light, var(--b3-theme-on-surface));
+
+  &--danger {
+    border-color: var(--b3-theme-error, $c-danger);
+    color: var(--b3-theme-error, $c-danger);
+  }
+}
+
+// 中性信息条（如备份路径：属"已安全备份"的正面信息，不应套危险色边框让人误以为出错）
+.grcp-wizard-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: $s-1;
+  margin-bottom: $s-2;
+  padding: $s-1 $s-2;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-sm;
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface-light, var(--b3-theme-on-surface));
+}
+
+.grcp-backup-path {
+  min-width: 0;
+  word-break: break-all;
+}
+
+// 前置检查清单
+.grcp-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: $s-1;
+}
+
+.grcp-check-item {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  font-size: $t-xs;
+  color: var(--b3-theme-on-surface);
+}
+
+.grcp-check-ok {
+  color: var(--b3-theme-primary);
+}
+
+.grcp-check-fail {
+  color: var(--b3-theme-error, $c-danger);
+}
+
+.grcp-check-progress {
+  font-family: $ff-mono;
+  font-variant-numeric: tabular-nums;
+  font-size: $t-2xs;
+  opacity: 0.7;
+}
+
+// 六步步骤条
+.grcp-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $s-1 $s-2;
+  margin-bottom: $s-2;
+}
+
+.grcp-step {
+  display: flex;
+  align-items: center;
+  gap: $s-px3;
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface-light, var(--b3-theme-on-surface));
+  opacity: 0.6;
+
+  &.is-active {
+    opacity: 1;
+    color: var(--b3-theme-primary);
+    font-weight: $fw-semibold;
+  }
+
+  &.is-done {
+    opacity: 1;
+    color: var(--b3-theme-primary);
+  }
+}
+
+// 结果对比卡片：已收敛至共享 StatCardGrid（见上方说明）
+
+// 底部提示（耗时/错误/备份说明，超长省略）
+.grcp-wizard-hint {
+  min-width: 0;
+  @include text-ellipsis;
+  font-size: $t-2xs;
+  color: var(--b3-theme-error, $c-danger);
+}

@@ -1,0 +1,297 @@
+// gitPush 卡片顶栏信息区样式（操作按钮区 → CardHeaderActions.scss）
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+.gp-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: $s-1;
+}
+
+.gp-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.gp-card-name {
+  // 名称是顶栏唯一可伸缩项：长名省略而不是挤压右侧操作区
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: $t-xs;
+  font-weight: $fw-semibold;
+  margin-bottom: $s-px1;
+  border-radius: $r-sm;
+  padding: $s-px1 $s-1;
+  @include text-ellipsis;
+
+  // 搜索关键词高亮片段
+  .gp-hl {
+    background: var(--b3-theme-primary-lightest);
+    color: var(--b3-theme-primary);
+    border-radius: $r-sm;
+  }
+}
+
+.gp-card-note {
+  display: flex;
+  align-items: flex-start;
+  gap: $s-1;
+  margin-top: $s-px3;
+  padding: $s-px3 $s-px6;
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.55;
+  background: var(--b3-theme-surface);
+  border-radius: $r-sm;
+  line-height: $lh-normal;
+  @include text-ellipsis;
+
+  span {
+    @include text-ellipsis;
+  }
+}
+
+// Markdown 文件标识行（位于路径行下方、分支行上方）
+.gp-md-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $s-px3;
+  margin-top: $s-px3;
+}
+
+// Markdown 文件徽章（按文件类型着色，readme/agents/claude/codebuddy/other 五档）
+.gp-md-badge {
+  @include md-badge-base;
+
+  &:hover {
+    background: var(--b3-list-hover);
+  }
+
+  &--readme {
+    color: var(--b3-theme-primary);
+    border-color: var(--b3-theme-primary-lightest);
+
+    &:hover {
+      border-color: var(--b3-theme-primary);
+      background: var(--b3-theme-primary-lightest);
+    }
+  }
+
+  &--agents {
+    color: var(--gp-badge-agents, #ea580c);
+    border-color: color-mix(in srgb, var(--gp-badge-agents, #ea580c) 30%, transparent);
+
+    &:hover {
+      background: color-mix(in srgb, var(--gp-badge-agents, #ea580c) 10%, transparent);
+      border-color: var(--gp-badge-agents, #ea580c);
+    }
+  }
+
+  &--claude {
+    color: var(--gp-badge-claude, #7c3aed);
+    border-color: color-mix(in srgb, var(--gp-badge-claude, #7c3aed) 30%, transparent);
+
+    &:hover {
+      background: color-mix(in srgb, var(--gp-badge-claude, #7c3aed) 10%, transparent);
+      border-color: var(--gp-badge-claude, #7c3aed);
+    }
+  }
+
+  &--codebuddy {
+    color: var(--gp-badge-codebuddy, #0891b2);
+    border-color: color-mix(in srgb, var(--gp-badge-codebuddy, #0891b2) 30%, transparent);
+
+    &:hover {
+      background: color-mix(in srgb, var(--gp-badge-codebuddy, #0891b2) 10%, transparent);
+      border-color: var(--gp-badge-codebuddy, #0891b2);
+    }
+  }
+
+  &--other {
+    opacity: 0.6;
+
+    &:hover {
+      opacity: 1;
+    }
+  }
+}
+
+// Markdown 徽章折叠按钮（文件过多时 "+N" 展开/收起，虚线边框区分可交互）
+.gp-md-more {
+  @include md-badge-base;
+  border-style: dashed;
+  opacity: 0.55;
+  transition: opacity 0.12s, background 0.12s;
+
+  &:hover {
+    opacity: 1;
+    background: var(--b3-list-hover);
+  }
+
+  // 展开态：实线描边 + 主色（配合 opacity 提升，与折叠态虚线形成可辨差异）
+  &.expanded {
+    opacity: 1;
+    border-style: solid;
+    border-color: var(--b3-theme-primary-lightest);
+    color: var(--b3-theme-primary);
+  }
+}
+
+.gp-card-path {
+  display: flex;
+  align-items: center;
+  gap: $s-px3;
+  font-size: $t-2xs;
+  font-family: $ff-mono;
+  opacity: 0.5;
+  // 卡片宽度已由列表约束，这里不再叠加固定上限（旧 280px 会让宽卡里的路径过早省略）
+  max-width: 100%;
+
+  .gp-path-icon {
+    flex-shrink: 0;
+    opacity: 0.55;
+  }
+
+  .gp-path-text {
+    @include text-ellipsis;
+    min-width: 0;
+  }
+}
+
+.gp-branch-row {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  margin-top: $s-px3;
+  flex-wrap: wrap;
+}
+
+// 分支标签：交互与几何由共享 Button 承担，此处仅保留等宽字体与「当前分支」选中态
+.git-push-panel .gp-branch-row .gp-branch-tag.si-button {
+  font-family: $ff-mono;
+  font-weight: $fw-semibold;
+  border: 1px solid var(--b3-border-color);
+  opacity: 0.5;
+  transition: opacity 0.12s, border-color 0.12s;
+
+  &:hover {
+    opacity: 0.8;
+    border-color: var(--b3-theme-primary);
+  }
+
+  &.current {
+    opacity: 1;
+    border-color: var(--b3-theme-primary);
+    color: var(--b3-theme-primary);
+    background: var(--b3-theme-primary-lightest);
+  }
+}
+
+// 分支列表未就绪时的当前分支占位：与 .gp-branch-tag.current 同观感，但只读
+.gp-branch-current {
+  font-family: $ff-mono;
+  font-size: $t-2xs;
+  font-weight: $fw-semibold;
+  padding: $s-px1 $s-1;
+  border: 1px solid var(--b3-theme-primary);
+  border-radius: $r-sm;
+  color: var(--b3-theme-primary);
+  background: var(--b3-theme-primary-lightest);
+}
+
+// 分支折叠按钮（"+N" / "−"）：几何由共享 Button 承担，此处只做弱化
+.gp-branch-row .gp-branch-more.si-button {
+  opacity: 0.6;
+
+  &:hover { opacity: 1; }
+}
+
+// ========== 卡片增强（顶栏信息区专属） ==========
+// 项目标签行（与分支行同构：图标 + 可换行 chips）
+.gp-card-tags {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: $s-px3;
+  margin-top: $s-px3;
+  opacity: 0.75;
+
+  > svg {
+    flex-shrink: 0;
+    opacity: 0.55;
+  }
+}
+
+// 标签折叠按钮（"+N" / "−"）：几何由共享 Button 承担，此处只做弱化
+.gp-card-tags .gp-tag-more.si-button {
+  opacity: 0.6;
+
+  &:hover { opacity: 1; }
+}
+
+.gp-card-name-row {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  margin-bottom: $s-px2;
+}
+
+// 收起按钮（手风琴展开态）：与星标同档弱化
+.git-push-panel .gp-card-name-row .gp-collapse-btn.si-button {
+  opacity: 0.35;
+  transition: opacity 0.12s;
+
+  &:hover { opacity: 0.85; }
+}
+
+// 收藏星标：text 外观由共享 Button 承担，此处仅保留弱化与按压反馈
+.git-push-panel .gp-card-name-row .gp-star-btn.si-button {
+  opacity: 0.3;
+  transition: opacity 0.12s, transform 0.12s;
+
+  &:hover { opacity: 0.7; }
+  &:active { transform: scale(0.9); }
+}
+
+// 已收藏星标：主色强调（(0,4,0) 覆盖共享 Button 的 text 取色）
+.git-push-panel .gp-card-name-row .gp-star-btn--active.si-button {
+  opacity: 1;
+  color: var(--b3-theme-warning);
+}
+
+// 归档角标：配色与内边距由共享 Tag 的 contrast + fill 承担，此处仅保留弱化
+.git-push-panel .gp-card-name-row .gp-archived-tag.si-tag {
+  opacity: 0.5;
+}
+
+.gp-activity {
+  display: inline-flex;
+  align-items: center;
+  gap: $s-px2;
+  font-size: $t-2xs;
+  font-family: $ff-mono;
+  white-space: nowrap;
+
+  &.gp-act-fresh { color: var(--b3-theme-success); opacity: 0.8; }
+  &.gp-act-recent { opacity: 0.55; }
+  &.gp-act-stale { opacity: 0.4; }
+  &.gp-act-dead { opacity: 0.3; color: var(--b3-theme-warning); }
+}
+
+// 卡片上的多路径标记
+.gp-multi-path-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: $s-px6;
+  padding: 0 $s-px5;
+  font-size: $t-2xs;
+  font-weight: $fw-medium;
+  line-height: $lh-tight;
+  border-radius: $r-sm;
+  background: var(--b3-theme-primary-lightest);
+  color: var(--b3-theme-primary);
+  opacity: 0.7;
+  white-space: nowrap;
+  cursor: default;
+}

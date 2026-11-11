@@ -1,0 +1,324 @@
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// ── 远程与本地一致性分析弹窗（gca- 前缀自包含，不依赖 StatsPanel 的 gp-* 基类）──
+// 遮罩几何/底色/z-index 收敛到 overlay-base（原为 z-index 99999 + rgba 0.45，
+// 会盖住一切弹窗，使叠弹窗层级不可预测）
+.gca-mask {
+  @include overlay-base;
+}
+
+.gca-dialog {
+  width: 560px;
+  max-width: 92vw;
+  max-height: 72vh;
+  background: var(--b3-theme-background);
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-lg;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+// 标题栏
+.gca-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: $s-3 $s-4;
+  font-weight: $fw-semibold;
+  font-size: $t-xs;
+  color: var(--b3-theme-on-background);
+  border-bottom: 1px solid var(--b3-border-color);
+  background: var(--b3-theme-surface);
+}
+
+.gca-title {
+  line-height: $lh-tight;
+}
+
+.gca-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  width: 20px;
+  height: 20px;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.6;
+  background: transparent;
+  border: none;
+  border-radius: $r-sm;
+  cursor: pointer;
+  font-size: $t-sm;
+
+  &:hover {
+    opacity: 1;
+    background: var(--b3-theme-surface);
+  }
+}
+
+// 工具栏：开关 + 分析按钮
+.gca-toolbar {
+  display: flex;
+  align-items: center;
+  gap: $s-3;
+  padding: $s-2 $s-4;
+  border-bottom: 1px solid var(--b3-border-color);
+  flex-wrap: wrap;
+}
+
+.gca-switch-item {
+  display: inline-flex;
+  align-items: center;
+  gap: $s-1;
+  color: var(--b3-theme-on-surface);
+  font-size: $t-2xs;
+  line-height: $lh-normal;
+  cursor: pointer;
+  user-select: none;
+}
+
+.gca-run-btn {
+  margin-left: auto;
+}
+
+// 项目数量选择框（全部项目/10/20/30/50/100）；共享 Select 自带 disabled 样式，此处仅保留等宽字号
+.gca-limit-select-field {
+  font-family: $ff-mono;
+
+  .si-select__value,
+  .si-select__placeholder {
+    font-size: $t-2xs;
+  }
+}
+
+// 未分析/进度提示
+.gca-hint {
+  padding: $s-4;
+  color: var(--b3-theme-on-surface);
+  font-size: $t-xs;
+  line-height: $lh-relaxed;
+}
+
+// 上次分析时间行（相对时间，悬停显示绝对时间）
+.gca-analyzed-at {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  padding: $s-1 $s-4 0;
+  color: var(--b3-theme-on-surface);
+  font-size: $t-2xs;
+  line-height: $lh-normal;
+}
+
+.gca-progress {
+  display: flex;
+  align-items: center;
+  gap: $s-2;
+  padding: $s-4;
+  color: var(--b3-theme-on-surface);
+  font-size: $t-xs;
+  line-height: $lh-normal;
+}
+
+// 全部一致空态
+.gca-all-clear {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: $s-1;
+  padding: $s-6 $s-4;
+  color: var(--b3-theme-on-surface);
+  font-size: $t-xs;
+  line-height: $lh-normal;
+}
+
+// 七态汇总 chips
+.gca-summary {
+  display: flex;
+  align-items: center;
+  gap: $s-2;
+  padding: $s-2 $s-4;
+  border-bottom: 1px solid var(--b3-border-color);
+  flex-wrap: wrap;
+}
+
+.gca-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: $s-px2;
+  padding: $s-px2 $s-1;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-full;
+  font-size: $t-2xs;
+  font-weight: $fw-medium;
+  line-height: $lh-tight;
+  color: var(--b3-theme-on-surface);
+}
+
+.gca-state--synced,
+.gca-chip--synced { color: $c-success; }
+
+.gca-state--ahead,
+.gca-chip--ahead { color: $c-info; }
+
+.gca-state--behind,
+.gca-chip--behind { color: $c-warning; }
+
+.gca-state--diverged,
+.gca-chip--diverged { color: $c-danger; }
+
+.gca-state--localOnly,
+.gca-chip--localOnly { color: $c-muted; }
+
+.gca-state--remoteOnly,
+.gca-chip--remoteOnly { color: $c-accent; }
+
+.gca-state--error,
+.gca-chip--error { color: $c-danger-bright; }
+
+// 结果滚动区
+.gca-results {
+  flex: 1;
+  overflow-y: auto;
+  padding: $s-2 $s-4 $s-3;
+  // 滚动内容与右边缘预留间距
+  padding-right: $s-3;
+}
+
+// 项目分组
+.gca-project {
+  margin-bottom: $s-3;
+}
+
+.gca-project-head {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  padding: $s-1 0;
+  color: var(--b3-theme-on-background);
+  font-weight: $fw-medium;
+  font-size: $t-xs;
+  line-height: $lh-tight;
+  cursor: pointer;
+  border-radius: $r-sm;
+
+  &:hover {
+    color: $c-accent;
+  }
+}
+
+.gca-project-name {
+  @include text-ellipsis;
+}
+
+// 项目级问题徽章
+.gca-badge {
+  flex-shrink: 0;
+  padding: 0 $s-1;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-full;
+  font-size: $t-2xs;
+  font-weight: $fw-normal;
+  line-height: $lh-tight;
+  color: var(--b3-theme-on-surface);
+}
+
+.gca-badge--error {
+  color: $c-danger;
+  border-color: $c-danger;
+}
+
+.gca-badge--warn {
+  color: $c-warning;
+  border-color: $c-warning;
+}
+
+// 分支比对表
+.gca-table {
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-sm;
+  overflow: hidden;
+}
+
+.gca-tr {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1.6fr);
+  align-items: center;
+
+  &:not(:last-child) {
+    border-bottom: 1px solid var(--b3-border-color);
+  }
+
+  &--head {
+    background: var(--b3-theme-surface);
+    font-weight: $fw-medium;
+    color: var(--b3-theme-on-surface);
+  }
+}
+
+.gca-td {
+  padding: $s-px2 $s-2;
+  font-size: $t-2xs;
+  line-height: $lh-normal;
+  @include text-ellipsis;
+  display: inline-flex;
+  align-items: center;
+  gap: $s-px2;
+
+  &--branch {
+    color: var(--b3-theme-on-background);
+    font-family: $ff-mono;
+  }
+
+  &--remote {
+    color: var(--b3-theme-on-surface);
+  }
+
+  &--state {
+    gap: $s-1;
+  }
+
+  &--diff {
+    color: var(--b3-theme-on-surface);
+  }
+}
+
+// 当前分支圆点标记
+.gca-current-dot {
+  color: $c-accent;
+  flex-shrink: 0;
+}
+
+// 底部操作栏
+.gca-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: $s-2;
+  padding: $s-2 $s-4;
+  border-top: 1px solid var(--b3-border-color);
+  background: var(--b3-theme-surface);
+}
+
+// 旋转动画（分析中图标）
+.gca-spin {
+  animation: gca-rotate 1s linear infinite;
+}
+
+@keyframes gca-rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+// 窄屏适配
+@media (max-width: $bp-mobile) {
+  .gca-dialog {
+    width: 96vw;
+    max-height: 80vh;
+  }
+
+  .gca-tr {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  }
+}

@@ -1,0 +1,169 @@
+# AGENTS.md
+
+面向在本仓库工作的 AI 编码代理。先读这一页，再动手。
+
+## 这是什么
+
+GitDesk：Windows 桌面版 Git 客户端（Electron + Vue 3 + TypeScript）。
+功能是思源笔记插件 `gitPush` 模块的独立化复刻：项目映射、变更审阅、提交与推送、
+提交统计、代码报告、仓库清理（BFG）。
+
+业务代码整体搬运自插件，靠一层「宿主垫片」抹平差异 —— **看到 `import { showMessage } from "siyuan"`
+不要以为是漏改**，那是 vite 别名指向的垫片。
+
+## 一句话架构
+
+```
+main（窗口 / IPC / 数据目录）
+  └─ preload（挂 window.desktop + window.nodeRequire）
+       └─ renderer（Vue 应用 = 宿主层 host/ + 业务层 features/gitPush/）
+```
+
+渲染进程开 `nodeIntegration`、关 `contextIsolation`，所以 git 子进程、`node:fs`、
+`node:sqlite`、`fs.watch` 都是**渲染侧直连**，不走 IPC。这是「只加载本地内容」前提下的
+有意取舍，配套兜底在 `src/main/index.ts`（CSP + 导航/弹窗拦截）。**不要引入远程页面。**
+
+启动链路：`main.ts` 依次 `loadAppPaths()` → `loadSettings()` → `setLocale/applyTheme` → 挂载 `App.vue`；
+`App.vue` 构造 `GitPushManager` 并 `await init()` 完成后才挂 `GitPushPanel`（顺序不能提前）。
+门禁靠三个全局量取结果：`window.__gitdeskSelfCheck`（smoke）、`window.__gitDeskManager`（it）、
+`window.__uiProbe`（ui-probe，排查空白/透明）。
+
+## 常用命令
+
+```bash
+pnpm dev            # 开发（HMR）
+pnpm typecheck      # tsc(node) + vue-tsc(web)，提交前必跑
+pnpm test           # vitest run，覆盖 src/renderer/src/**/*.spec.ts
+pnpm build          # 三段产物 → out/
+pnpm build:win      # 打包 NSIS + portable → release/
+
+pnpm smoke:app      # 自检门禁：preload 桥接 + Node 能力 + 面板渲染（需先 build）
+pnpm gate:it        # 集成门禁：临时仓库跑 加项目→暂存→diff→提交→历史→Stash→切分支→行数→索引
+```
+
+两个门禁都是无窗口运行、30 秒超时、退出码即判据，对 `release/win-unpacked/GitDesk.exe`
+同样可用（`--smoke` / `--it`）。改完涉及启动链路或核心 Git 流程的代码后，跑门禁比看日志快。
+
+包管理固定 pnpm（`pnpm-lock.yaml` + `pnpm-workspace.yaml`）。无 ESLint 配置，风格靠本文约定。
+
+## 目录导航
+
+| 位置 | 职责 |
+| --- | --- |
+| `src/main/` | 窗口、IPC 注册、数据目录解析、两个自动化门禁的驱动 |
+| `src/preload/index.ts` | 桥接对象，**唯一**往全局挂东西的地方 |
+| `src/shared/` | 主/渲染共享的常量（IPC 通道名）与类型（`DesktopBridge`、`AppPaths`） |
+| `src/renderer/src/host/` | 宿主层：`siyuan` 垫片、Plugin 门面、设置、i18n、JSON 槽、SQLite 适配 |
+| `src/renderer/src/features/gitPush/` | 业务主体（manager / composables / components / styles） |
+| `src/renderer/src/components/` | 通用组件库 + `kit/`（设计 Token 与默认主题真源） |
+
+两层组件别搞混：`src/renderer/src/components/` 是与业务无关的可复用 UI 件（Dialog / Select /
+Tabs 等，可整目录复制到别的 Vue 项目）；`features/gitPush/components/` 是 gitPush 业务组件。
+通用件缺了才往 `components/` 加，业务专用的一律放 `features/gitPush/components/`。
+
+别名（`electron.vite.config.ts`、`vitest.config.ts`、`tsconfig.web.json` 三处必须一致）：
+
+`@` → `src/renderer/src` · `@host` → `src/renderer/src/host` · `@shared` → `src/shared` · `siyuan` → `host/siyuanShim.ts`
+
+## 硬性约定
+
+**1. Node 能力必须经 `requireNode` 拿。**
+禁止 `import fs from "node:fs"`，也禁止字面量 `require("node:fs")` —— Vite 在浏览器目标下会把
+可静态分析的 `require` 替换成垫片，打包后直接抛错（已实测踩过）。统一入口是
+`@/utils/nodeModules` 的 `getNodeModules()` / `getNodeProcessModules()` / `getNodeCrypto()` 等，
+它们返回 `null` 表示当前环境无此能力，调用方必须处理。
+
+**2. 路径统一走 `@host/appPaths`。**
+`getAppPaths()` 返回 `dataRoot / storageDir / settingsFile / dbFile / indexDir / binDir / backupDir`。
+不要在业务代码里自己拼 `userData`，便携版判定在主进程 `paths.ts` 里做。
+
+**3. 扩展 IPC 是四步，不是一步。**
+`src/shared/constants.ts` 加通道名 → `src/shared/types.ts` 补 `DesktopBridge` 签名 →
+`src/preload/index.ts` 挂到 `bridge` → `src/main/ipc.ts` 实现。
+渲染侧只准读 `window.desktop.*`；主进程侧对入参做校验（参考 `openExternal` 的协议白名单）。
+
+**4. 存储分三层，别混。**
+
+| 用途 | 方案 | 位置 |
+| --- | --- | --- |
+| 配置 / 项目列表 / 小结构 | `PluginStorage` / `TypedStorage` | `storage/<key>.json` |
+| 行数统计等体量较大的缓存 | SQLite，表名带 `gp_` 前缀，统一走 `@/utils/sqliteDb` | `gitdesk.db` |
+| 提交索引 | NDJSON 分片，读写封装在 `managers/indexIo.ts` | `git-push-index/` |
+
+敏感字段（AI Key）落盘前必过 `settingsCrypto`，内存保持明文（见 `host/settings.ts`）。
+
+**5. `GitPushManager` 是门面，不是实现。**
+领域逻辑放 `managers/*`（`RemoteOps` / `RepoOps` / `WorktreeOps` / `CommitIndex` / `ReportOps` …），
+门面只做组合、只读缓存与薄转发。新增能力 = 加一个 manager + 在门面暴露少量方法。
+**不要把新逻辑堆回 `GitPushManager.ts`**，它已经 1000+ 行了。
+
+**6. git 写操作必须过 `ProjectWriteLock`。**
+本地写与 push/pull 按项目路径串行，否则并发会撞 `index.lock`。只读命令不受此限。
+
+**7. 索引正确性是红线。**
+`git-push-index/` 只是缓存，增量扫描结果必须与直接跑 `git log` **逐字段等价** ——
+这正是 `managers/*.git.spec.ts` 在断言的东西。任何索引优化都要保住这条。
+
+**8. i18n 不引入 vue-i18n。**
+组件通过 props 拿 `i18n`（`@host/i18n` 导出的响应式对象，`setLocale` 就地覆盖）。新增文案
+同时加 `i18n/zh_CN.json` 与 `en_US.json` 的 `gitPush` 分组，缺一个就露馅。
+
+**9. 样式与逻辑分离。**
+`.vue` 底部的 `<style lang="scss">` 里**不写规则**，只 `@use` 样式文件：
+
+```scss
+<style lang="scss">
+@use "../../styles/LineStatsPanel.scss";
+@use "../../styles/index.scss";   // gitPush 的共享基座（Buttons/Shared/Dialog/Form + 面板根）
+</style>
+```
+
+真实规则按组件拆在 `features/gitPush/styles/<组件名>.scss`，类名统一 `gp-` 前缀。
+新增组件 = 加一个 scss 文件 + 在组件 style 块 `@use` 它，**不需要**改 `styles/index.scss`
+（那里只放跨组件共享的东西）。每个 scss 文件首部 `@use "@/variables.scss" as *;`，
+颜色一律取 `--b3-*` CSS 变量（`kit/theme.ts` 注入明暗两套），不要硬编码色值。
+
+**10. 设计 Token / 图标的真源在 `components/kit/`。**
+`src/_variables.scss`、`src/config/icons.ts` 都只是转发壳，改它们等于白改 ——
+见 `components/kit/README.md` 的约束清单。
+
+## 代码风格
+
+照现有代码来，别按通用偏好改写：
+
+- 无分号、2 空格缩进、双引号、多行字面量带尾逗号；`strict` 开启，尽量别用 `any`
+  （现存的少数几处基本是 `catch` 与第三方类型的兜底，别照抄）。
+- 注释写**为什么**，不是写**是什么**；中文注释，允许长注释解释取舍与踩过的坑。
+- 每个模块顶部一段 JSDoc 说明职责；对外函数带参数/返回值注释。
+- 类型导入用 `import type`，并且**只作类型引用**。这是硬要求：`siyuan` 包在 Node 条件下
+  无法被值导入，否则单测加载整条模块图会挂（`utils/pluginStorage.ts` 有说明）。
+- 纯函数抽到 `utils/*.ts` 并配同名 `.spec.ts`，组件只做渲染与编排。
+
+## 测试
+
+- 单测与源码同目录，命名 `*.spec.ts`，跑在 Node 环境（无 DOM，无 Electron）。
+- 需要真实 git 的用例命名 `*.git.spec.ts`，自己建临时仓库，并**隔离全局 git 配置**
+  （`GIT_CONFIG_GLOBAL` 等，见 `incrementalScan.git.spec.ts`），否则结果随开发机而变。
+- `vitest.setup.ts` 给 Node 环境补了 `globalThis.nodeRequire`，所以测试里也能走
+  `@/utils/nodeModules` 那条路。
+- 主进程（`src/main`）目前无单测，靠 `smoke:app` / `gate:it` 兜。
+
+## 常见改动路线
+
+| 想做的事 | 改哪里 |
+| --- | --- |
+| 加一个 Git 操作 | `managers/` 内实现 → 写操作包 `writeLock` → 门面转发 → composable 调 → 组件渲染 |
+| 加一个统计视图 | `reportMetrics/` 算 → `ReportOps` 出数据 → `components/...Section.vue` + `styles/*.scss` |
+| 加 gitPush 业务设置 | `components/common/SettingsDialog.vue` + `common/settings/*` 分区，数据走 `manager.storage` |
+| 加应用级设置（语言 / 主题 / AI Key） | `host/settings.ts` 的 `AppSettings` + `DEFAULT_SETTINGS`；注意 `gitPath` / `javaPath` 只是预留字段，**尚未接线**（git 固定从 PATH 调 `"git"`，java 走 `BfgPrefs`） |
+| 加主进程能力 | 见「硬性约定 3」四步 |
+| 换主题色 | `components/kit/theme.ts` 的 `LIGHT_VARS` / `DARK_VARS`，或全局覆盖 `--b3-theme-*` |
+
+## 容易踩的坑
+
+- 改完渲染侧代码忘了 `pnpm typecheck`，`vue-tsc` 才查模板里的 props 不匹配。
+- `smoke:app` / `gate:it` 读的是 `out/`，不先 `pnpm build` 跑的是旧代码。
+- 新增公共组件忘了 `import "./kit/theme"` 副作用，样式在无宿主注入时全裸。
+- 往 `src/_variables.scss` 加 Token —— 那是转发壳，加在 `kit/variables.scss`。
+- 在渲染进程 `import` 远程资源或 `file://` 之外的页面，会被 CSP 与导航拦截挡掉。
+- 手改 `out/` 或 `release/` 里的东西 —— 都是构建产物（已 gitignore），改了下次构建就没了。

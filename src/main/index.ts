@@ -7,7 +7,7 @@
  */
 import { join } from "node:path"
 import { pathToFileURL } from "node:url"
-import { BrowserWindow, app, nativeTheme, session, shell } from "electron"
+import { BrowserWindow, Menu, app, nativeTheme, session, shell } from "electron"
 import { APP_NAME } from "../shared/constants"
 import { registerIpcHandlers } from "./ipc"
 import { IT_SCENARIO } from "./it-scenario"
@@ -41,6 +41,36 @@ const IT_MODE = process.env.GITDESK_IT === "1" || process.argv.includes("--it")
 const UI_PROBE_MODE = process.env.GITDESK_UI_PROBE === "1" || process.argv.includes("--ui-probe")
 /** 门禁模式都不需要显示窗口 */
 const HEADLESS_MODE = SMOKE_MODE || IT_MODE || UI_PROBE_MODE
+
+/**
+ * 移除 Electron 默认应用菜单（文件 / 编辑 / 视图 / 窗口 / 帮助）。
+ *
+ * 应用自带完整 UI，默认菜单里的项（新建窗口、页面缩放、切换全屏…）几乎都用不上，
+ * 留着只白占一行标题栏。Windows 下传 null 会连菜单栏一起不渲染。
+ * 副作用是菜单加速键一并失效——F12 / Ctrl+Shift+I 原挂在「切换开发者工具」上，
+ * 所以开发态另补快捷键（见 registerDevShortcuts），打包后不再注册。
+ */
+function installApplicationMenu(): void {
+  Menu.setApplicationMenu(null)
+}
+
+/** 开发态快捷键：菜单移除后 F12 / Ctrl+Shift+I / Ctrl+R 需要自己接回来 */
+function registerDevShortcuts(window: BrowserWindow): void {
+  if (app.isPackaged) return
+  window.webContents.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown") return
+    const key = input.key.toLowerCase()
+    if (key === "f12" || (input.control && input.shift && key === "i")) {
+      event.preventDefault()
+      window.webContents.toggleDevTools()
+      return
+    }
+    if (input.control && !input.shift && key === "r") {
+      event.preventDefault()
+      window.webContents.reload()
+    }
+  })
+}
 
 /** 创建主窗口 */
 function createMainWindow(): BrowserWindow {
@@ -98,6 +128,8 @@ function createMainWindow(): BrowserWindow {
   window.on("closed", () => {
     mainWindow = null
   })
+
+  registerDevShortcuts(window)
 
   const devUrl = process.env.ELECTRON_RENDERER_URL
   if (devUrl) {
@@ -200,6 +232,7 @@ if (!hasSingleInstanceLock) {
 
   app.whenReady().then(() => {
     ensureAppDirs()
+    installApplicationMenu()
     registerIpcHandlers()
     applyContentSecurityPolicy()
     mainWindow = createMainWindow()

@@ -1,0 +1,65 @@
+// gitPush 设置弹窗「AI」分区样式
+// 字段布局：标签在上、控件在中、说明在下（设置项文案较长，横向排布会把控件挤窄）
+@use "@/variables.scss" as *;
+
+.gp-ai-section {
+  display: flex;
+  flex-direction: column;
+  gap: $s-4;
+}
+
+.gp-ai-field {
+  display: flex;
+  flex-direction: column;
+  gap: $s-2;
+  min-width: 0;
+}
+
+// 字段标签：与分区说明拉开层级，弱化但不至于看不见
+.gp-ai-label {
+  font-size: $t-2xs;
+  font-weight: $fw-semibold;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.45;
+}
+
+// 字段说明：补充「这个值填什么、从哪拿」，比标签更弱
+.gp-ai-desc {
+  font-size: $t-2xs;
+  line-height: 1.5;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.6;
+}
+
+// 下拉撑满字段宽度（共享 Select 根默认按内容宽度）
+.gp-ai-select.si-select {
+  width: 100%;
+}
+
+// 密钥行：输入框吃满剩余宽度，眼睛按钮贴右
+.gp-ai-key-row {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  min-width: 0;
+
+  .si-input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+// 开关行：开关 + 状态文案同一基线
+.gp-ai-inline {
+  display: flex;
+  align-items: center;
+  gap: $s-2;
+}
+
+.gp-ai-inline-text {
+  font-size: $t-xs;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.75;
+}

@@ -378,6 +378,26 @@ function parseStreamByProvider(
 /**
  * 统一 POST JSON 请求并校验响应状态
  */
+/**
+ * 从错误响应体里提取可读信息。
+ * 优先取服务端 `error.message`，其次纯文本，最后截断原文。
+ * 直接把整个 JSON 拼进错误消息会让提示框变成一屏乱码 —— 401 的响应体带缩进有 8 行，
+ * 用户要的是「Invalid API Key」这一句。
+ */
+export function extractApiErrorDetail(raw: string): string {
+  const text = raw.trim()
+  if (!text) return ""
+  try {
+    const parsed = JSON.parse(text) as { error?: { message?: string } | string, message?: string }
+    const nested = typeof parsed.error === "string" ? parsed.error : parsed.error?.message
+    const message = nested || parsed.message
+    if (message) return String(message).slice(0, 200)
+  } catch {
+    // 非 JSON（网关 HTML / 纯文本），落到下面的截断
+  }
+  return text.slice(0, 200)
+}
+
 async function postJson(
   apiUrl: string,
   headers: Record<string, string>,
@@ -393,7 +413,8 @@ async function postJson(
 
   if (!response.ok) {
     const errorText = await response.text()
-    throw new Error(`API请求失败: ${response.status} ${errorText}`)
+    const detail = extractApiErrorDetail(errorText)
+    throw new Error(`API请求失败: ${response.status}${detail ? ` ${detail}` : ""}`)
   }
 
   return response

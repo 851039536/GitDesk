@@ -117,6 +117,12 @@
             :manager="manager"
           />
 
+          <!-- ── AI 分区：供应商 / 模型 / 密钥 / 端点（自包含，直接读写应用设置）── -->
+          <AiSettingsSection
+            v-else-if="activeSection === 'ai'"
+            :i18n="i18n"
+          />
+
           <!-- ── Git 配置分区：全局 Git 配置管理（自包含，直接写入 ~/.gitconfig）── -->
           <GitConfigSection
             v-else
@@ -146,6 +152,7 @@ import { useDialogKeyboard } from "../../composables/useDialogKeyboard"
 import AnalysisSettingsForm from "../CommitAnalysis/AnalysisSettingsForm.vue"
 import GitConfigSection from "./GitConfigSection.vue"
 import PushProfilesSection from "./PushProfilesSection.vue"
+import AiSettingsSection from "./settings/AiSettingsSection.vue"
 import CategorySettingsSection from "./settings/CategorySettingsSection.vue"
 import IndexSettingsSection from "./settings/IndexSettingsSection.vue"
 import PerformanceSettingsSection from "./settings/PerformanceSettingsSection.vue"
@@ -153,7 +160,7 @@ import ProbeSettingsSection from "./settings/ProbeSettingsSection.vue"
 import PushLinkSettingsSection from "./settings/PushLinkSettingsSection.vue"
 import RuleCheckSettingsSection from "./settings/RuleCheckSettingsSection.vue"
 
-type SettingsSection = "general" | "categories" | "display" | "accounts" | "gitconfig"
+type SettingsSection = "general" | "categories" | "display" | "accounts" | "ai" | "gitconfig"
 
 defineProps<{
   i18n: Record<string, any>
@@ -235,6 +242,11 @@ const sections: { id: SettingsSection, icon: string, labelKey: string }[] = [
     id: "accounts",
     icon: "mdi:account-key-outline",
     labelKey: "settingsSectionAccounts",
+  },
+  {
+    id: "ai",
+    icon: "mdi:robot-outline",
+    labelKey: "settingsSectionAi",
   },
   {
     id: "gitconfig",

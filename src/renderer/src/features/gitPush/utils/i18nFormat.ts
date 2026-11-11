@@ -15,3 +15,30 @@ export function fmtTemplate(template: string, ...args: (string | number)[]): str
   })
   return s
 }
+
+/**
+ * 把 AI 降级原因转成用户可读提示。
+ *
+ * 只接收结构化字段而不是 CommitMsgResult 类型，是为了让本模块继续当叶子模块
+ * （不引入 managers 层的运行时依赖，Node 单测可直接加载）。
+ * 生成提交与修正提交必须共用这一套口径：否则「没配密钥」在一边被说成「调用失败」，
+ * 用户排查方向会被带偏。
+ */
+export function describeAiFallback(
+  result: { fallback?: string, detail?: string },
+  t: (key: string, ...args: (string | number)[]) => string,
+): string {
+  switch (result.fallback) {
+    case "no-key":
+      return t("aiFallbackNoKey")
+    case "no-diff":
+      return t("aiFallbackNoDiff")
+    case "api-error":
+      return t("aiFallbackApiError", result.detail || "-")
+    case "invalid-format":
+      return t("aiFallbackInvalidFormat")
+    default:
+      // 老调用点没有 fallback 字段时的兜底文案（保留原文案，行为不退化）
+      return t("aiHeuristic")
+  }
+}

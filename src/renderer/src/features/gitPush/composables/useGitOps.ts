@@ -6,6 +6,7 @@ import type {
   LoadStatusOptions,
   ProjectQueryKind,
 } from "../types"
+import type { CommitMsgResult } from "../managers/CommitMsgGenerator"
 import { onUnmounted, ref } from "vue"
 import {
   findProject,
@@ -153,16 +154,16 @@ export function useGitOps(manager: GitPushManager, projects: Ref<GitProject[]>, 
     }
   }
 
-  async function generateCommitMsg(id: string): Promise<{ message: string, source: "ai" | "heuristic" }> {
+  async function generateCommitMsg(id: string): Promise<CommitMsgResult> {
     const project = findProject(projects, id)
-    if (!project) { return { message: "chore: update files", source: "heuristic" } }
+    if (!project) { return { message: "chore: update files", source: "heuristic", fallback: "no-diff" } }
     return manager.generateCommitMessage(resolveValidPath(project))
   }
 
   /** 深度生成提交信息（读取暂存区完整 diff，输出标题行 + 改动要点） */
-  async function deepGenerateCommitMsg(id: string): Promise<{ message: string, source: "ai" | "heuristic" }> {
+  async function deepGenerateCommitMsg(id: string): Promise<CommitMsgResult> {
     const project = findProject(projects, id)
-    if (!project) { return { message: "chore: update files", source: "heuristic" } }
+    if (!project) { return { message: "chore: update files", source: "heuristic", fallback: "no-diff" } }
     return manager.generateCommitMessageDeep(resolveValidPath(project))
   }
 

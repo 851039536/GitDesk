@@ -36,6 +36,3 @@ defineProps<{
   count?: number
 }>()
 </script>
-
-<style lang="scss">
-</style>

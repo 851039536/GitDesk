@@ -63,6 +63,3 @@ const hintText = computed(() => {
   return `${base}${String(props.i18n.ruleCheckHintOptional || "").replace("{0}", enabled.join(separator))}`
 })
 </script>
-
-<style lang="scss">
-</style>

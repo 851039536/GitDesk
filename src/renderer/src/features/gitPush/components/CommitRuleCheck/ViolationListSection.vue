@@ -220,6 +220,3 @@ watch(pagedSource, () => {
   selectedKeys.value = new Set()
 })
 </script>
-
-<style lang="scss">
-</style>

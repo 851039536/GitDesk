@@ -13,7 +13,15 @@ import type {
 } from "./types/meta"
 import type { ProbeConfig } from "./types/probeConfig"
 import type { PushProfileInput, PushProfileView } from "./types/pushProfile"
-import { GIT_CONFIG_ENV_MIN_MAJOR, GIT_CONFIG_ENV_MIN_MINOR } from "./types/pushProfile"
+import { GIT_CONFIG_ENV_MIN_MAJOR, GIT_CONFIG_ENV_MIN_MINOR, PUSH_PROFILE_SYSTEM_ID } from "./types/pushProfile"
+import type {
+  ImportApplyResult,
+  ImportPlan,
+  ImportProgress,
+  PreviewTransferResult,
+  ProjectExportPayload,
+  ProjectExportScope,
+} from "./types/projectTransfer"
 import type {
   BranchInfo,
   CommitLogEntry,
@@ -44,6 +52,7 @@ import {
   openLineStatsStore,
 } from "./managers/LineStatsStore"
 import { ProjectStore } from "./managers/ProjectStore"
+import { ProjectTransferOps } from "./managers/ProjectTransferOps"
 import { ProjectWriteLock } from "./managers/ProjectWriteLock"
 import { PushProfileStore } from "./managers/PushProfileStore"
 import { RemoteOps } from "./managers/RemoteOps"
@@ -96,6 +105,8 @@ export class GitPushManager {
   private bfgOps: BfgOps
   /** 仓库清理编排（体检扫描 + BFG 六步工作流） */
   private repoCleanOps: RepoCleanOps
+  /** 项目配置导出/导入编排（解析与合并规则在 utils/projectTransfer，文件 IO 在 composable） */
+  private transferOps: ProjectTransferOps
   /** 项目级写锁：git 写操作（本地写 + push/pull）按项目路径串行，防 index.lock 竞争 */
   private writeLock = new ProjectWriteLock()
   /**
@@ -144,6 +155,32 @@ export class GitPushManager {
     this.reportOps = new ReportOps(this.executor)
     this.bfgOps = new BfgOps(plugin, { load: () => this.storage.bfgPrefs.loadOrDefault() })
     this.repoCleanOps = new RepoCleanOps(this.executor, this.bfgOps, this.worktreeOps, plugin.name)
+    this.transferOps = new ProjectTransferOps({
+      store: this.store,
+      getProjects: () => this.store.getProjects(),
+      getCategories: () => this.store.getCategories(),
+      getTags: () => this.store.getAllTags(),
+      // 模板真源在提交信息生成器（含内置模板），不走 storage 直读，避免漏掉未落盘的内置项
+      getTemplates: () => this.commitMsgGen.getCommitTemplates(),
+      pathIsDirectory: (path) => {
+        const fs = getNodeFsPathOs()?.fs
+        if (!fs) return false
+        try {
+          return fs.existsSync(path) && fs.statSync(path).isDirectory()
+        } catch {
+          return false
+        }
+      },
+      checkIsGitRepo: (path) => this.worktreeOps.checkIsGitRepo(path),
+      detectRemotes: (path) => this.store.detectRemotes(path),
+      // 悬空账号判定用：本机已知账号 id（含系统账号），导入时不保留指向别台机器的绑定
+      getProfileIds: async () => {
+        await this.pushProfiles.load()
+        const ids = new Set(this.pushProfiles.getViews().map((view) => view.id))
+        ids.add(PUSH_PROFILE_SYSTEM_ID)
+        return ids
+      },
+    })
   }
 
   // ── 本地提交索引（跨会话增量刷新的核心；不可用时全部路径自动回退直接跑 git）──
@@ -659,6 +696,63 @@ export class GitPushManager {
   async deleteCategory(id: string): Promise<void> { return this.store.deleteCategory(id) }
 
   async moveProject(projectId: string, categoryId: string): Promise<void> { return this.store.moveProject(projectId, categoryId) }
+
+  // ── 项目配置导出/导入（ProjectTransferOps；文件读写与对话框在 composables/useProjectTransfer）──
+
+  /**
+   * 构造导出载荷。
+   * 形状与思源插件 `storageManager` 的 `ModuleExportPayload` v1 一致，
+   * 插件侧「数据管理 → 导入」可直接读取（slots 只含插件已注册的 4 个 gitPush 键）。
+   */
+  async buildProjectExport(scope: ProjectExportScope): Promise<ProjectExportPayload> {
+    return this.transferOps.buildExport(scope)
+  }
+
+  /** 解析并预览导入（只读：校验本机路径、合并分类、给每行打状态，不写任何存储） */
+  async previewProjectImport(text: string, onProgress?: (progress: ImportProgress) => void): Promise<PreviewTransferResult> {
+    return this.transferOps.previewImport(text, onProgress)
+  }
+
+  /**
+   * 落盘用户勾选的导入行（合并，绝不删除本地项目），随后失效相关缓存。
+   * 缓存必须失效：`*Remote`/推送状态/gitdir/Markdown 扫描都是按路径算出来的，导入改了映射就不能复用。
+   */
+  async applyProjectImport(
+    plan: ImportPlan,
+    selectedKeys: string[],
+    onProgress?: (progress: ImportProgress) => void,
+  ): Promise<ImportApplyResult> {
+    const result = await this.transferOps.applyImport({ plan, selectedKeys, onProgress })
+    if (result.added > 0 || result.updated > 0) {
+      const selected = new Set(selectedKeys)
+      const touched = plan.rows.filter((row) => selected.has(row.key))
+      const ids = touched
+        .map((row) => row.existingId)
+        .filter((id): id is string => !!id)
+      const paths = touched
+        .flatMap((row) => [row.project.path, row.resolvedPath, ...(row.project.localPaths ?? [])])
+        .filter((path): path is string => !!path)
+      this.invalidateAfterImport(ids, paths)
+    }
+    return result
+  }
+
+  /**
+   * 导入后缓存失效。
+   * - 逐 id 清推送状态（旧 ahead/behind 属于旧远程映射）；
+   * - 逐路径清 gitdir 缓存与 Markdown 扫描结果（覆盖项目可能换了路径）；
+   * - 最后全量清一次 gitdir：新增项目/被删路径未必出现在 touchedPaths 里，5 分钟 TTL 等不起。
+   */
+  invalidateAfterImport(ids: string[], paths: string[]): void {
+    for (const id of ids) {
+      this.remoteOps.invalidatePushStatusCache(id)
+    }
+    for (const path of paths) {
+      this.invalidateGitDirCache(path)
+      clearMarkdownScanCacheFor(path)
+    }
+    this.invalidateGitDirCache()
+  }
 
   // ── 远程网络操作（RemoteOps）──
 

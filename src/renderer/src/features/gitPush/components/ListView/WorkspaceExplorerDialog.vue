@@ -293,6 +293,3 @@ onMounted(() => {
   void refresh()
 })
 </script>
-
-<style lang="scss">
-</style>

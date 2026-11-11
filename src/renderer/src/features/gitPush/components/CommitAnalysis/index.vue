@@ -634,6 +634,3 @@ function handleBatchSaved(projectIds: string[]) {
   emit("runAnalysis", projectIds)
 }
 </script>
-
-<style lang="scss">
-</style>

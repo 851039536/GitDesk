@@ -141,6 +141,32 @@
             />
             <span>{{ i18n.importProject }}</span>
           </button>
+          <!-- 分隔线：项目配置的导出/导入是「整份配置」操作，与单个项目的新增/扫描导入区分开 -->
+          <span class="gp-add-sep" />
+          <!-- 菜单项："导出项目配置" -->
+          <button
+            class="gp-add-item"
+            role="menuitem"
+            @click="showAddMenu = false; emit('openTransfer', 'export')"
+          >
+            <Icon
+              icon="mdi:file-export-outline"
+              height="12"
+            />
+            <span>{{ i18n.exportProjectConfig }}</span>
+          </button>
+          <!-- 菜单项："导入项目配置" -->
+          <button
+            class="gp-add-item"
+            role="menuitem"
+            @click="showAddMenu = false; emit('openTransfer', 'import')"
+          >
+            <Icon
+              icon="mdi:file-import-outline"
+              height="12"
+            />
+            <span>{{ i18n.importProjectConfig }}</span>
+          </button>
         </MenuPopover>
       </div>
 
@@ -187,6 +213,7 @@ const emit = defineEmits<{
   openSettings: []
   openAddProject: []
   openScan: []
+  openTransfer: [tab: "export" | "import"]
   openWeb: [url: string]
 }>()
 

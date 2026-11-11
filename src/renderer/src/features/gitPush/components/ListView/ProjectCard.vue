@@ -577,6 +577,3 @@ const {
   },
 })
 </script>
-
-<style lang="scss">
-</style>

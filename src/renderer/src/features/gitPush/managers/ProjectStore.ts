@@ -1,5 +1,6 @@
 // 项目/分类/标签的持久化 CRUD 与内存缓存
 import type {
+  CommitTemplate,
   GitProject,
   GitPushStorage,
   GitRemoteInfo,
@@ -19,6 +20,44 @@ import {
 
 /** 递增计数器（与时间戳组合成唯一 ID，避免同毫秒碰撞） */
 let idCounter = 0
+
+/**
+ * 生成项目/分类的本地唯一标识。
+ * 规则与 `addProject` / `addCategory` 内联的生成式一致；`used` 命中时自增重试，
+ * 供「批量导入」这类一次写入多个实体的场景避免组内/与存量撞车。
+ */
+export function mintLocalId(used?: Set<string>): string {
+  let id = ""
+  do {
+    idCounter++
+    id = `${Date.now().toString(36)}-${idCounter}`
+  } while (used?.has(id))
+  return id
+}
+
+/** 批量导入的写入载荷（所有 id / 分类映射 / 远程名都已在锁外算好，锁内不跑 git） */
+export interface ImportProjectsInput {
+  /** 新增项目（id 可为空或与存量撞车，本方法负责重铸） */
+  adds: GitProject[]
+  /** 覆盖已有项目：按 id 原地替换，保留原 id 与 addedAt */
+  overwrites: Array<{ id: string, project: GitProject }>
+  /** 待新建分类（id 已分配；已存在的 id 会被跳过） */
+  newCategories?: ProjectCategory[]
+  /** 导入文件里的全局标签（与本地取并集） */
+  extraTags?: string[]
+  /** 导入文件里的提交模板（按 id 合并，入参优先） */
+  templates?: CommitTemplate[]
+}
+
+/** 批量导入的写入结果 */
+export interface ImportProjectsResult {
+  added: number
+  updated: number
+  /** 因 id 冲突被重新分配标识的数量 */
+  reminted: number
+  projects: GitProject[]
+  categories: ProjectCategory[]
+}
 
 export class ProjectStore {
   private storage: GitPushStorage
@@ -145,6 +184,100 @@ export class ProjectStore {
       this.invalidateProjectCache()
       if (tags && tags.length > 0) await this.syncGlobalTags()
       return project
+    })
+  }
+
+  /**
+   * 批量导入项目配置（项目配置导出/导入的唯一落盘入口）。
+   *
+   * 为什么不是「循环 addProject/updateProjectMeta」：
+   * 1. 写放大：每次 addProject 都会全量序列化整份项目 JSON，N 个项目 = N 次全量写；
+   * 2. addedAt 会全部变成 now，打乱「最近添加」语义；
+   * 3. id 全变会让 reportCache / indexMeta / 脚本会话等按 id 建立的键全部失配；
+   * 4. updateProjectMeta 的 patch 白名单写不了 `*Remote`，无法一次写对远程映射。
+   *
+   * 全程在项目写锁内只做「读改写 + 一次保存」，**不执行任何 git 命令**——
+   * 远程检测由调用方在锁外完成，否则 N 个 `git remote -v` 会把所有项目写操作串行堵住。
+   */
+  async importProjects(input: ImportProjectsInput): Promise<ImportProjectsResult> {
+    return this.serializeWrite(async () => {
+      const projects = await this.getProjectsForWrite()
+      const usedIds = new Set(projects.map((p) => p.id))
+      let reminted = 0
+      const additions: GitProject[] = []
+
+      for (const candidate of input.adds) {
+        let id = candidate.id
+        if (!id || usedIds.has(id)) {
+          id = mintLocalId(usedIds)
+          reminted++
+        }
+        usedIds.add(id)
+        additions.push({ ...candidate, id })
+      }
+
+      let updated = 0
+      for (const item of input.overwrites) {
+        const index = projects.findIndex((p) => p.id === item.id)
+        if (index === -1) {
+          // 预览与确认之间本地项目被删：按新增处理，不静默丢弃用户已勾选的行
+          const id = mintLocalId(usedIds)
+          usedIds.add(id)
+          additions.push({ ...item.project, id })
+          reminted++
+          continue
+        }
+        // 保留身份（id）与添加时间：路径才是身份，导入不该改写「何时添加」
+        projects[index] = { ...item.project, id: projects[index].id, addedAt: projects[index].addedAt }
+        updated++
+      }
+      projects.push(...additions)
+
+      const categories = await this.getCategories()
+      if (input.newCategories && input.newCategories.length > 0) {
+        const known = new Set(categories.map((category) => category.id))
+        let changed = false
+        for (const category of input.newCategories) {
+          if (known.has(category.id)) {
+            continue
+          }
+          known.add(category.id)
+          categories.push(category)
+          changed = true
+        }
+        // 分类先落盘：避免项目写入后短暂引用一个不存在的分类
+        if (changed && !(await this.storage.categories.save(categories))) {
+          throw new Error("保存分类失败")
+        }
+      }
+
+      // PluginStorage.save 失败只返回 false 不抛错，必须显式检查，否则静默丢数据
+      if (!(await this.storage.projects.save(projects))) {
+        throw new Error("保存项目失败")
+      }
+      this.invalidateProjectCache()
+
+      await this.syncGlobalTags()
+      if (input.extraTags && input.extraTags.length > 0) {
+        const current = await this.storage.tags.loadOrDefault()
+        await this.storage.tags.save([...new Set([...current, ...input.extraTags])].sort())
+      }
+      if (input.templates && input.templates.length > 0) {
+        const current = await this.storage.commitTemplates.loadOrDefault()
+        const byId = new Map(current.map((template) => [template.id, template]))
+        for (const template of input.templates) {
+          byId.set(template.id, template)
+        }
+        await this.storage.commitTemplates.save([...byId.values()])
+      }
+
+      return {
+        added: additions.length,
+        updated,
+        reminted,
+        projects,
+        categories,
+      }
     })
   }
 

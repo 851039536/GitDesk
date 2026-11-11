@@ -204,6 +204,3 @@ function indentStyle(depth: number): Record<string, string> {
   return { "--we-depth": String(depth) }
 }
 </script>
-
-<style lang="scss">
-</style>

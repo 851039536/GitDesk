@@ -118,6 +118,3 @@ const truncatedHint = computed(() => {
     .replace("{1}", String(total))
 })
 </script>
-
-<style lang="scss">
-</style>

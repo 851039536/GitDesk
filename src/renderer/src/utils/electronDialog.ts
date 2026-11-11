@@ -28,10 +28,14 @@ export async function pickDirectory(title: string): Promise<string | null> {
   }
 }
 
-/** 多选文件（取消返回 null） */
-export async function pickFiles(title: string): Promise<string[] | null> {
+/** 选择文件（取消返回 null；`multi=false` 时单选，用于「导入配置文件」这类单文件场景） */
+export async function pickFiles(
+  title: string,
+  filters?: SaveDialogFilter[],
+  multi = true,
+): Promise<string[] | null> {
   try {
-    return await window.desktop.pickFiles({ title, multi: true })
+    return await window.desktop.pickFiles({ title, filters, multi })
   } catch (error) {
     console.error("[dialog] 选择文件失败:", error)
     return null

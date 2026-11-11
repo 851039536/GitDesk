@@ -121,6 +121,3 @@ const emit = defineEmits<{
   refresh: []
 }>()
 </script>
-
-<style lang="scss">
-</style>

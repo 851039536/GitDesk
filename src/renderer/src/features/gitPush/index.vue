@@ -17,6 +17,7 @@
       @open-settings="openSettings"
       @open-add-project="showAddDialog = true"
       @open-scan="handleOpenScan"
+      @open-transfer="handleOpenTransfer"
       @open-web="openRepoWebUrl"
     />
 
@@ -214,6 +215,18 @@
       />
     </Transition>
     <Transition name="gp-dialog-fade">
+      <ProjectTransferDialog
+        v-if="showTransferDialog"
+        :i18n="i18n"
+        :manager="manager"
+        :project-count="projects.length"
+        :category-count="categories.length"
+        :initial-tab="transferTab"
+        :refresh-projects="handleTransferApplied"
+        @close="showTransferDialog = false"
+      />
+    </Transition>
+    <Transition name="gp-dialog-fade">
       <EditProjectDialog
         v-if="editDialogProjectId"
         :project-id="editDialogProjectId"
@@ -288,6 +301,7 @@ import IdeManagementDialog from "./components/common/IdeManagementDialog.vue"
 import ListView from "./components/ListView/index.vue"
 import MarkdownPreviewDialog from "./components/common/MarkdownPreviewDialog.vue"
 import PanelHeader from "./components/common/PanelHeader.vue"
+import ProjectTransferDialog from "./components/common/ProjectTransferDialog.vue"
 import ScanImportDialog from "./components/common/ScanImportDialog.vue"
 import SectionTabs from "./components/common/SectionTabs.vue"
 import SettingsDialog from "./components/common/SettingsDialog.vue"
@@ -308,6 +322,7 @@ import { useCardCompact } from "./composables/useCardCompact"
 import { useCardLayout } from "./composables/useCardLayout"
 import { useCompareBaseBranch } from "./composables/useCompareBaseBranch"
 import { useScanImport } from "./composables/useScanImport"
+import type { TransferTab } from "./composables/useProjectTransfer"
 import { useGitConfigDialog } from "./composables/useGitConfigDialog"
 import { useGitHandlers } from "./composables/useGitHandlers"
 import { useRefreshOps } from "./composables/useRefreshOps"
@@ -441,6 +456,27 @@ async function recordCommitActivity(id: string, isoTime: string) {
 
 const showAddDialog = ref(false)
 const showSettings = ref(false)
+
+/** 项目配置导出/导入弹窗（两个入口共用，仅初始页签不同） */
+const showTransferDialog = ref(false)
+const transferTab = ref<TransferTab>("export")
+
+function handleOpenTransfer(tab: TransferTab) {
+  transferTab.value = tab
+  showTransferDialog.value = true
+}
+
+/**
+ * 导入后的收尾：清调度器缓存（旧 ahead/behind 属于旧远程映射）→ 重读项目/分类/标签/模板。
+ * 不清调度器会让卡片继续展示导入前的推送状态，最长等一个新鲜度周期。
+ */
+async function handleTransferApplied() {
+  await loadProjects()
+  for (const project of projects.value) {
+    scheduler.clearProject(project.id)
+  }
+  await loadCommitTemplates()
+}
 
 /** 打开设置汇总弹窗：先预载显示设置，防止未进分析视图时以默认值覆盖已保存设置 */
 function openSettings() {
@@ -1755,6 +1791,3 @@ provide(CARD_SERVICES_KEY, {
   },
 })
 </script>
-
-<style lang="scss">
-</style>

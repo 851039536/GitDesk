@@ -70,6 +70,3 @@ defineEmits<{
   abortMerge: []
 }>()
 </script>
-
-<style lang="scss">
-</style>

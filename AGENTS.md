@@ -17,10 +17,12 @@ GitDesk：Windows 桌面版 Git 客户端（Electron + Vue 3 + TypeScript）。
 | --- | --- |
 | 本仓库（桌面客户端） | `src/renderer/src/features/gitPush/` |
 | 上游（思源插件） | `E:\programDevelopment\plugin\siyuanPluginVueSN\src\features\gitPush` |
-| 上游样式规范 | 同目录 `AGENTS_STYLE.md` / `AGENTS_BUILD.md` |
+| 上游样式规范 | 插件**仓库根目录** `AGENTS_STYLE.md` / `AGENTS_BUILD.md`（不在 `features/gitPush/` 内） |
 
 两边同源：`features/gitPush/styles/*.scss` 曾经逐文件字节一致，一处改动通常对另一边同样成立。
-但**跨仓库改动一律先问后做**，不允许单方面"顺手同步"。硬性流程：
+但两侧已有结构性分叉（见下方清单），**完全字节一致不再是目标**；血缘管理口径是
+「共享样式与纯逻辑同步，宿主适配各自保留」。
+**跨仓库改动一律先问后做**，不允许单方面"顺手同步"。硬性流程：
 
 1. **改完先对账**：`diff -rq` 两侧 `styles/`（组件 `.vue` 的 style 块同理），得出本次动了哪几个文件。
 2. **必须主动提醒并询问**，每次都要，不能因为"上次没同步"就跳过。提问要带三样东西：
@@ -37,6 +39,19 @@ GitDesk：Windows 桌面版 Git 客户端（Electron + Vue 3 + TypeScript）。
    本仓库的 `.app-shell { font-size }`、整页缩放都属于桌面端适配，**不要反向搬回插件**。
 2. 上游 `AGENTS_BUILD.md` 规定 AI 不执行 `pnpm vite build` / `pnpm lint`，那边改完只能交人工构建验证。
 3. 插件侧组件不能假设「面板根一定挂载过」，除非该组件确实只由 `gitPush/index.vue` 渲染。
+
+已确认的合理分叉（对账时**不要**当成漏同步）：
+
+| 差异 | 归属 | 原因 |
+| --- | --- | --- |
+| `bootstrap.ts`、AI 设置分区、`@shared` 别名、图标子集 | 仅桌面端 | 脱离思源宿主后的启动 / 设置 / 打包适配 |
+| `PanelHeader.vue` 的「在独立窗口打开」按钮与 `openFloating` | 仅插件侧 | 思源 Dock 特有能力，桌面端无浮动窗口 |
+| `README.md` | 仅插件侧 | 上游说明文档 |
+| `index.vue` / `GitPushManager.ts` 结构 | 两侧各自演进 | 桌面端 P1 已把领域逻辑下沉到 `managers/*Ops.ts`，插件侧保留原形态 |
+| 组件末尾空 `<style lang="scss"></style>` | 2026-11-11 已清理 | 桌面端 CSS 去重残留，插件侧早已删除 |
+
+对账口径：先 `diff -rq` 两侧 `styles/`，再对 `components/**/*.vue` 的 style 块做同样比对；
+以「同名文件内容差异数」衡量分叉，别用目录条目数（空壳、注释会虚增计数）。
 
 ## 一句话架构
 

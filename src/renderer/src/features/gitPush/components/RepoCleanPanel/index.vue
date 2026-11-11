@@ -233,6 +233,3 @@ async function runScan() {
   }
 }
 </script>
-
-<style lang="scss">
-</style>

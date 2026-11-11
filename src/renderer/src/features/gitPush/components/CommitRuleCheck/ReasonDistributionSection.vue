@@ -31,6 +31,3 @@ defineProps<{
   stats: CommitRuleCheckStats
 }>()
 </script>
-
-<style lang="scss">
-</style>

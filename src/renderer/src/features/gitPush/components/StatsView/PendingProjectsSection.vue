@@ -129,6 +129,3 @@ function remoteTitle(byRemote: { key: string, ahead?: number, behind?: number }[
     .join(" · ")
 }
 </script>
-
-<style lang="scss">
-</style>

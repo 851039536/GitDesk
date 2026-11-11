@@ -161,6 +161,3 @@ const statusText = computed(() => {
   })
 })
 </script>
-
-<style lang="scss">
-</style>

@@ -148,6 +148,3 @@ watch(pagedSource, () => {
   pagedReset()
 })
 </script>
-
-<style lang="scss">
-</style>

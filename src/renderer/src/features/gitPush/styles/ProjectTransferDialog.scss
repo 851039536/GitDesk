@@ -1,0 +1,233 @@
+@use "@/variables.scss" as *;
+
+// ========== 项目配置导出/导入弹窗 ==========
+// 只放本弹窗独有规则；遮罩、弹窗壳、header/body/footer 由 styles/index.scss 的共享基座提供
+.gp-dialog--transfer {
+  width: 720px;
+
+  // 共享 vp-btn 没有 :disabled 视觉态（全应用如此），但这里「导出为 JSON / 导入选中」
+  // 在条件不满足时会被禁用，不改就看起来仍可点 —— 只在本弹窗内补一层，避免全局改样式
+  .vp-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+// ── 页签 ──
+.gp-transfer-tabs {
+  display: flex;
+  gap: $s-1;
+  padding: $s-2 $s-4 0;
+  border-bottom: 1px solid var(--b3-border-color);
+}
+
+.gp-transfer-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: $s-px6;
+  padding: $s-px6 $s-3;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--b3-theme-on-surface-light);
+  font-size: $t-2xs;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    color: var(--b3-theme-on-surface);
+  }
+
+  &.is-active {
+    border-bottom-color: var(--b3-theme-primary);
+    color: var(--b3-theme-primary);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+// ── 导出范围 ──
+.gp-transfer-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $s-3;
+}
+
+.gp-transfer-check {
+  display: inline-flex;
+  align-items: center;
+  gap: $s-px6;
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface);
+  cursor: pointer;
+
+  &.is-locked {
+    cursor: default;
+    opacity: 0.7;
+  }
+}
+
+// ── 汇总 / 提示 ──
+.gp-transfer-summary {
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface);
+}
+
+.gp-transfer-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: $s-px6;
+  padding: $s-2 $s-3;
+  border-radius: $r-sm;
+  background: var(--b3-theme-surface);
+  color: var(--b3-theme-on-surface-light);
+  font-size: $t-2xs;
+  line-height: 1.5;
+
+  &.is-warn {
+    color: var(--b3-theme-warning);
+  }
+}
+
+.gp-transfer-warn {
+  font-size: $t-2xs;
+  color: var(--b3-theme-warning);
+}
+
+// ── 文件行 ──
+.gp-transfer-file-row {
+  display: flex;
+  align-items: center;
+  gap: $s-2;
+  min-width: 0;
+}
+
+.gp-transfer-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface);
+}
+
+.gp-transfer-file-size {
+  flex: none;
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface-light);
+}
+
+// ── 预览表 ──
+.gp-transfer-table-wrap {
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-sm;
+}
+
+.gp-transfer-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: $t-2xs;
+
+  th,
+  td {
+    padding: $s-px6 $s-2;
+    text-align: left;
+    vertical-align: middle;
+    border-bottom: 1px solid var(--b3-border-color);
+  }
+
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--b3-theme-surface);
+    color: var(--b3-theme-on-surface-light);
+    font-weight: $fw-medium;
+    white-space: nowrap;
+  }
+
+  tr:last-child td {
+    border-bottom: none;
+  }
+
+  .is-check {
+    width: 28px;
+    text-align: center;
+  }
+}
+
+.gp-transfer-name {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--b3-theme-on-surface);
+}
+
+.gp-transfer-path {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--b3-theme-on-surface-light);
+}
+
+.gp-transfer-alt {
+  margin-left: $s-px5;
+  color: var(--b3-theme-primary);
+}
+
+.gp-transfer-diff {
+  max-width: 160px;
+  color: var(--b3-theme-warning);
+}
+
+// ── 状态徽章 ──
+.gp-transfer-badge {
+  display: inline-block;
+  padding: 0 $s-px5;
+  border-radius: $r-px3;
+  white-space: nowrap;
+  font-size: $t-2xs;
+  line-height: 1.6;
+
+  &.is-new {
+    background: var(--b3-theme-success-lightest);
+    color: var(--b3-theme-success);
+  }
+
+  &.is-changed {
+    background: var(--b3-theme-warning-lightest);
+    color: var(--b3-theme-warning);
+  }
+
+  &.is-same {
+    background: var(--b3-theme-surface);
+    color: var(--b3-theme-on-surface-light);
+  }
+
+  &.is-invalid {
+    background: var(--b3-theme-error-lightest);
+    color: var(--b3-theme-error);
+  }
+
+  &.is-duplicate {
+    background: var(--b3-theme-surface);
+    color: var(--b3-theme-on-surface-light);
+  }
+}
+
+.gp-transfer-legend,
+.gp-transfer-progress {
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface-light);
+}
+
+.gp-transfer-progress {
+  color: var(--b3-theme-primary);
+}

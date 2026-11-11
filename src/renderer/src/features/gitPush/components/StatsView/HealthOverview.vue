@@ -120,6 +120,3 @@ const kpis = computed(() => [
   },
 ])
 </script>
-
-<style lang="scss">
-</style>

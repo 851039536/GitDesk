@@ -77,6 +77,7 @@
           :project-path="projectPath"
           :file-path="selectedPath"
           :reload-key="reloadKey"
+          @navigate="emit('navigate', $event)"
         />
       </SplitterPanel>
     </Splitter>
@@ -121,6 +122,8 @@ const emit = defineEmits<{
   select: [path: string]
   toggleDir: [path: string]
   openChanges: [path: string]
+  /** Markdown 内点站内相对链接：切到该文件预览（由上层改 selectedPath） */
+  navigate: [path: string]
   refresh: []
 }>()
 </script>

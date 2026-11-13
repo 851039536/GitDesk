@@ -121,18 +121,9 @@
           >
             <div class="we-main">
               <WorkspaceExplorerMain
-                :i18n="i18n"
-                :project-path="projectPath"
-                :files="files"
-                :loading="loading"
-                :error="error"
-                :rows="rows"
-                :expanded-dirs="expandedDirs"
-                :selected-path="selectedPath"
-                :reload-key="reloadKey"
-                :query="query"
-                :change-map="changeMap"
+                v-bind="mainProps"
                 @select="selectedPath = $event"
+                @navigate="selectedPath = $event"
                 @toggle-dir="toggleDir"
                 @open-changes="(path) => emit('openChanges', path)"
                 @refresh="refresh"
@@ -155,18 +146,9 @@
       <template v-else>
         <div class="we-main">
           <WorkspaceExplorerMain
-            :i18n="i18n"
-            :project-path="projectPath"
-            :files="files"
-            :loading="loading"
-            :error="error"
-            :rows="rows"
-            :expanded-dirs="expandedDirs"
-            :selected-path="selectedPath"
-            :reload-key="reloadKey"
-            :query="query"
-            :change-map="changeMap"
+            v-bind="mainProps"
             @select="selectedPath = $event"
+            @navigate="selectedPath = $event"
             @toggle-dir="toggleDir"
             @open-changes="(path) => emit('openChanges', path)"
             @refresh="refresh"
@@ -299,6 +281,24 @@ const rows = computed(() => {
     : expandedDirs.value
   return buildPathTreeRows(shownFiles.value, expanded)
 })
+
+/**
+ * 主区 props：模板里两处渲染 `<WorkspaceExplorerMain>`（脚本面板展开 / 收起两条分支），
+ * 用同一份对象传入，避免 12 个属性重复两遍（改一个忘另一个）。
+ */
+const mainProps = computed(() => ({
+  i18n,
+  projectPath: projectPath.value,
+  files: files.value,
+  loading: loading.value,
+  error: error.value,
+  rows: rows.value,
+  expandedDirs: expandedDirs.value,
+  selectedPath: selectedPath.value,
+  reloadKey: reloadKey.value,
+  query: query.value,
+  changeMap: changeMap.value,
+}))
 
 /** 展开/收起目录（替换式更新保证 Set 变更可被响应式追踪） */
 function toggleDir(path: string) {

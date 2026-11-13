@@ -388,6 +388,17 @@
   padding: $s-2 $s-3;
 }
 
+// Markdown 内联图片读不到时的占位（避免浏览器破图图标；文本为原始引用路径）
+.we-md-asset-missing {
+  display: inline-block;
+  padding: 0 $s-px6;
+  border: 1px dashed var(--b3-border-color);
+  border-radius: $r-sm;
+  font-family: $ff-mono;
+  font-size: $t-2xs;
+  opacity: 0.65;
+}
+
 .we-preview-foot {
   display: flex;
   flex-shrink: 0;

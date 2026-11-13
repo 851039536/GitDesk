@@ -16,6 +16,7 @@ export {
   resolveValidPath,
   resolveValidPathFromPaths,
   resolveValidPathWithSource,
+  revealLocalPath,
   sortProjects,
 } from "./project"
 

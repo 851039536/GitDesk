@@ -123,6 +123,7 @@ import {
   openLocalPath,
   readWorkspaceFilePreview,
   resolveWorkspacePath,
+  revealLocalPath,
   workspaceFileIcon,
 } from "../../utils"
 import { useCopyFeedback } from "../../composables/useCopyFeedback"
@@ -135,6 +136,8 @@ const props = defineProps<{
   projectPath: string
   /** 当前选中文件（相对仓库根；空串 = 未选中） */
   filePath: string
+  /** 外部刷新序号（「刷新文件列表」后递增，用于重读当前文件的磁盘内容） */
+  reloadKey?: number
 }>()
 
 /** 当前文件的预览结果（同步读盘，256 KB 以内） */
@@ -146,7 +149,8 @@ function loadPreview() {
     : null
 }
 
-watch(() => [props.projectPath, props.filePath], loadPreview, { immediate: true })
+// reloadKey：树刷新后磁盘内容可能已变（编辑器保存、分支切换），选中路径不变也要重读
+watch(() => [props.projectPath, props.filePath, props.reloadKey ?? 0], loadPreview, { immediate: true })
 
 /** Markdown 渲染（仅在选中 .md 时执行） */
 const markdownHtml = computed(() => {
@@ -188,12 +192,14 @@ function openDefault() {
   if (abs) openLocalPath(abs)
 }
 
-/** 在文件管理器中显示（打开所在目录；根级文件打开项目根） */
+/** 在文件管理器中显示并选中该文件（无 shell 能力时降级为打开所在目录） */
 function revealInFolder() {
+  const absFile = props.projectPath ? resolveWorkspacePath(props.projectPath, props.filePath) : null
+  if (absFile && revealLocalPath(absFile)) return
   const idx = props.filePath.lastIndexOf("/")
   const dirRel = idx === -1 ? "." : props.filePath.slice(0, idx)
-  const abs = props.projectPath ? resolveWorkspacePath(props.projectPath, dirRel) : null
-  if (abs) openLocalPath(abs)
+  const absDir = props.projectPath ? resolveWorkspacePath(props.projectPath, dirRel) : null
+  if (absDir) openLocalPath(absDir)
 }
 </script>
 

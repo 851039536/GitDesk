@@ -67,8 +67,10 @@
   flex-shrink: 0;
 }
 
+// 搜索框限宽：不限宽时 flex:1 会把输入框拉到上千 px（整行留白又难看），
+// 计数紧跟搜索框（.we-toolbar-count 的 auto 外边距把刷新/收起顶到最右）
 .we-search {
-  flex: 1;
+  flex: 0 1 360px;
   min-width: 0;
 }
 
@@ -76,6 +78,7 @@
   @include gp-section-count-base;
 
   flex-shrink: 0;
+  margin-right: auto;
 }
 
 // 文件数超出上限提示

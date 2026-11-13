@@ -272,10 +272,10 @@ export function collectDirectoryPaths(paths: readonly string[]): string[] {
   return [...dirs]
 }
 
-/** 按关键词过滤路径（大小写不敏感的子串匹配；空词原样返回） */
-export function filterPathsByQuery(paths: readonly string[], query: string): string[] {
+/** 按关键词过滤路径（大小写不敏感的子串匹配；空词原样返回同一引用，避免大仓库无谓复制） */
+export function filterPathsByQuery(paths: readonly string[], query: string): readonly string[] {
   const q = query.trim().toLowerCase()
-  if (!q) return [...paths]
+  if (!q) return paths
   return paths.filter((p) => p.toLowerCase().includes(q))
 }
 

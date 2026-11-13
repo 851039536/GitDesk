@@ -97,7 +97,8 @@ describe("工作区状态单次读取语义", () => {
     writeFileSync(join(repo, "sub", "b.txt"), "two\n")
     git(repo, ["add", "."])
     git(repo, ["commit", "-q", "-m", "chore: init"])
-  })
+    // 放宽建仓超时：全量 `pnpm test` 并发 50+ worker 各自 spawn git，默认 10s 在 Windows 上会偶发超时
+  }, 30_000)
 
   afterAll(() => {
     try {

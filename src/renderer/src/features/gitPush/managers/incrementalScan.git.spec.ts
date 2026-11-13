@@ -163,7 +163,8 @@ describe("增量扫描与全量扫描等价（真实 git 仓库）", () => {
     // 仓库级固定：不转换换行、关闭签名，保证 numstat 增删行数与平台无关
     git(repo, ["config", "core.autocrlf", "false"])
     git(repo, ["config", "commit.gpgsign", "false"])
-  })
+    // 放宽建仓超时：全量 `pnpm test` 并发 50+ worker 各自 spawn git，默认 10s 在 Windows 上会偶发超时
+  }, 30_000)
 
   afterAll(() => {
     try {

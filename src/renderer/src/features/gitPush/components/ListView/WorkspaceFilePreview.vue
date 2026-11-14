@@ -306,7 +306,3 @@ function revealInFolder() {
   if (absDir) openLocalPath(absDir)
 }
 </script>
-
-<style lang="scss">
-@use "../../styles/MarkdownPreviewDialog.scss";
-</style>

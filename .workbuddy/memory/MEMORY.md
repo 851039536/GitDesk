@@ -36,16 +36,25 @@
 
 ## 当前未同步项
 
-截至 2026-11-11（最新一轮）：差异已从「纯样式」扩到少量逻辑文件，插件侧均未回灌。
+截至 2026-11-14：**推送修复那一轮已双向同步完毕**，剩余差异均为历史合理分叉。
 
+- 已同步（2026-11-14，勿重复搬）：`managers/RemoteOps.ts`、`composables/useRemoteProgress.ts`、
+  `components/ListView/OutputPanel.vue`、`components/ListView/CardActionBar.vue`、
+  `composables/useGitOps.ts`、`composables/useGitPush.ts`、`types/storage.ts`、
+  `types/cardServices.ts`、`GitPushManager.ts`（仅 import 与两个单推方法返回类型）、
+  `managers/cancelWhileQueued.git.spec.ts`（新增）、两侧 `i18n/zh_CN.json` 的
+  `canceled` / `opResultCanceled` 两键。
+- 刻意保留的分叉：`useRemoteProgress.getPushStatus` 参数 `PlatformKey`（插件）vs `string`（桌面）；
+  `useGitOps` 的 `CommitMsgResult`（桌面有 AI fallback 增强）；`GitPushManager.ts` 整体结构
+  （桌面已下沉 `managers/*Ops`）。
 - 样式：`PanelHeader.scss`（搜索框布局依赖桌面端 1200px 宽头部，需单独定值；另有 `.gp-add-sep`）、
   `index.scss`（仅「2~8 次 vs 3~8 次」实测值注释差异）、`AiSettingsSection.scss`（仅桌面端，合理分叉）。
 - 桌面端独有：`managers/ProjectStore.ts` 的 `mintLocalId` / `importProjects`（纯数据合并，可直接搬）、
   `types/projectTransfer.ts`、`utils/projectTransfer.ts`、`managers/ProjectTransferOps.ts`、
   `components/common/ProjectTransferDialog.vue`、`composables/useProjectTransfer.ts`、
   `styles/ProjectTransferDialog.scss`。
-- 插件独有（本轮新增，属设计如此）：`utils/projectTransferExport.ts`、
+- 插件独有（属设计如此）：`utils/projectTransferExport.ts`、
   `composables/useProjectTransferExport.ts`。
-- `diff -rq` 两侧 `features/gitPush` 当前 82 行差异（含历史合理分叉）。
+- `diff -rq` 两侧 `features/gitPush` 当前 85 行差异（含历史合理分叉）。
 
 插件侧改动需用户逐次确认，未获同意不得动。

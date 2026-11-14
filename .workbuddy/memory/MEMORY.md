@@ -38,6 +38,11 @@
 
 截至 2026-11-14：**推送修复那一轮已双向同步完毕**，剩余差异均为历史合理分叉。
 
+- 已同步（2026-11-14 第二轮，推送前预检）：`managers/RemoteOps.ts`（`preflightPush`）、
+  `composables/useRemoteProgress.ts`、`composables/useGitOps.ts`、`composables/useGitPush.ts`、
+  `GitPushManager.ts`、`index.vue`（handlePushToAll / pullThenPush）、两侧 i18n 的 3 个
+  `preflight*` 键、`managers/pushPreflight.git.spec.ts`（新增）。`vitest.config.ts` 桌面端
+  testTimeout 改 45s，**不回灌**插件侧（其 20s 下测试仍全绿）。
 - 已同步（2026-11-14，勿重复搬）：`managers/RemoteOps.ts`、`composables/useRemoteProgress.ts`、
   `components/ListView/OutputPanel.vue`、`components/ListView/CardActionBar.vue`、
   `composables/useGitOps.ts`、`composables/useGitPush.ts`、`types/storage.ts`、

@@ -175,6 +175,7 @@ import {
   buildPathTreeRows,
   collectDirectoryPaths,
   filterPathsByQuery,
+  pickInitialWorkspaceFile,
   resolveValidPath,
 } from "../../utils"
 import { useCardServices } from "../../composables/useCardServices"
@@ -299,6 +300,38 @@ const mainProps = computed(() => ({
   query: query.value,
   changeMap: changeMap.value,
 }))
+
+// ── 打开时的默认预览目标（右侧不留空白）──
+const LAST_FILE_KEY = "gitpush-workspace-explorer-last-file"
+
+/** 上次看过的文件（会话内记忆；不存在于本仓库时由 pickInitialWorkspaceFile 自动回落） */
+function readLastFile(): string {
+  try {
+    return sessionStorage.getItem(LAST_FILE_KEY) ?? ""
+  } catch {
+    return ""
+  }
+}
+
+/** 有文件后落一个预览目标：上次看过 > 根级 README > 保持空态；已有选中则完全不打扰 */
+watch(files, (list) => {
+  if (selectedPath.value || list.length === 0) return
+  const pick = pickInitialWorkspaceFile(list, readLastFile())
+  if (!pick) return
+  selectedPath.value = pick
+  // 目标在深层目录时展开父链，否则树上根本看不到选中项
+  const dirs = collectDirectoryPaths([pick])
+  if (dirs.length > 0) expandedDirs.value = new Set(dirs)
+}, { immediate: true })
+
+watch(selectedPath, (path) => {
+  if (!path) return
+  try {
+    sessionStorage.setItem(LAST_FILE_KEY, path)
+  } catch {
+    // 无存储能力（隐私模式）：仅本次打开生效
+  }
+})
 
 /** 展开/收起目录（替换式更新保证 Set 变更可被响应式追踪） */
 function toggleDir(path: string) {

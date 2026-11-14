@@ -96,7 +96,7 @@
     <!-- 刷新失败但仍有缓存内容：横幅提示，不清空已展示的树（"读取文件列表失败"） -->
     <div
       v-if="error && files.length > 0"
-      class="we-notice"
+      class="we-notice we-notice--error"
     >
       <Icon
         icon="mdi:alert-circle-outline"
@@ -113,7 +113,7 @@
           layout="vertical"
           :gutter-size="8"
           state-key="gitpush-workspace-explorer-vertical"
-          state-storage="session"
+          state-storage="local"
         >
           <SplitterPanel
             :size="72"
@@ -263,10 +263,13 @@ const truncatedNotice = computed(() => (
     : ""
 ))
 
-/** 计数文案：有筛选词时为命中数，否则为总数 */
-const countText = computed(() => (
-  i18n.workspaceFilesCount.replace("{0}", String(filteredFiles.value.length))
-))
+/** 计数文案：无筛选时为总数；有筛选时为「命中 / 总数」，避免「共 12 个文件」分不清是命中还是全库 */
+const countText = computed(() => {
+  const total = files.value.length
+  const matched = filteredFiles.value.length
+  const value = query.value.trim() ? `${matched} / ${total}` : String(matched)
+  return i18n.workspaceFilesCount.replace("{0}", value)
+})
 
 /** 变更映射（相对路径 → 变更条目；角标数据源） */
 const changeMap = computed(() => new Map(props.changes.map((f) => [f.path, f])))

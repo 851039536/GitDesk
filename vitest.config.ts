@@ -22,6 +22,8 @@ export default defineConfig({
     environment: "node",
     include: ["src/renderer/src/**/*.spec.ts"],
     setupFiles: ["./vitest.setup.ts"],
-    testTimeout: 20000,
+    // 真实 git 用例（managers/*.git.spec.ts）在并发跑时会同时 spawn 多个 git 进程，
+    // Windows 上进程启动 + 磁盘竞争可让单个用例突破 20s；45s 给足余量，仍能发现真正挂起
+    testTimeout: 45000,
   },
 })

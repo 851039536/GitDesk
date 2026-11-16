@@ -1,0 +1,24 @@
+schema_version: 1
+module_path: renderer/git_push_feature/view_components/list_view
+title: GitPush 项目卡片列表视图
+scope:
+    - src/renderer/src/features/gitPush/components/ListView/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer/git_push_feature/managers
+      reason: ListView 视图组件通过 GitPushManager 门面间接调用 RepoOps/PushProfileStore/ProjectStore 等后端管理器完成拉取、推送、仓库操作
+kk_module_id: 4b7db618-32bf-40bc-bc6f-a7ffcc995e62
+kk_cards:
+    architecture_design:
+        id: 4c0e73f5-0005-44c8-89dd-3e2280c0babf
+        title: GitPush 项目卡片列表视图
+    coding_conventions:
+        id: 0a37b726-ffe1-4503-b94e-445ac04a8095
+        title: GitPush 项目卡片列表视图
+    overview:
+        id: 907daa27-458c-49e5-9e3d-4c0780f8d2f3
+        title: GitPush 项目卡片列表视图
+    tech_stack:
+        id: af35b31c-385c-4d10-b980-95bd3f74ca8c
+        title: GitPush 项目卡片列表视图

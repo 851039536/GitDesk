@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: renderer/git_push_feature/report_metrics
+title: Git Push 报告指标引擎
+scope:
+    - src/renderer/src/features/gitPush/reportMetrics/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer/git_push_feature/types_and_utils
+      reason: reportMetrics 模块产出的 NumstatCommit / CodeReportData 类型定义集中在 types_and_utils 中，被 managers 与 view 共同消费
+    - path: renderer/git_push_feature/view_components/code_report
+      reason: CodeReport 视图消费 reportMetrics 产出的 CodeReportData，并调用 html_report_generator 将报告渲染为单文件 HTML
+kk_module_id: 55d833b7-5c08-41ca-9e5b-70eb4c03b643
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 34c1f6f6-1df4-463e-8973-e1fbb246a7a7
+        title: Git Push 报告指标引擎
+    coding_conventions:
+        id: 73f92f34-9eba-4e8f-9223-d6acad5da350
+        title: Git Push 报告指标引擎
+    overview:
+        id: f8fa2929-1a8f-4011-b20f-854465fa3b3b
+        title: Git Push 报告指标引擎
+    tech_stack:
+        id: 9fbad9cc-3ed7-49ab-8bda-71b91fef5093
+        title: Git Push 报告指标引擎

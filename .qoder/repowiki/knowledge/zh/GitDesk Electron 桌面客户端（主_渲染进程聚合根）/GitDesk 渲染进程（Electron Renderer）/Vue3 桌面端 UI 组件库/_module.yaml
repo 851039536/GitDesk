@@ -1,0 +1,22 @@
+schema_version: 1
+module_path: renderer/ui_components
+title: Vue3 桌面端 UI 组件库
+scope:
+    - src/renderer/src/components/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: c0ea87dc-4fca-42f6-8307-450627fed8df
+kk_cards:
+    architecture_design:
+        id: 401db3b9-fc82-4105-9112-4768fc30b31a
+        title: Vue3 桌面端 UI 组件库
+    coding_conventions:
+        id: 27fa09b5-0272-4a9b-b31b-8b3452755647
+        title: Vue3 桌面端 UI 组件库
+    overview:
+        id: 589f6846-83fb-41a2-b96c-0a55baaf4910
+        title: Vue3 桌面端 UI 组件库
+    tech_stack:
+        id: 29bb280a-bd2c-44ce-b766-26e6abd4d4ca
+        title: Vue3 桌面端 UI 组件库

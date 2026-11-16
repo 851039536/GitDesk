@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: renderer/git_push_feature
+title: Git Push 特性聚合层
+scope:
+    - src/renderer/src/features/gitPush/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: f31de378-6236-4d25-b8a6-4f7425d78960
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 639efe53-a964-4282-8b0d-997fd0779771
+        title: Git Push 特性聚合层
+    coding_conventions:
+        id: 24ac9ada-5647-4d46-9bb0-2441c4fc848f
+        title: Git Push 特性聚合层
+    overview:
+        id: 207e6351-814f-4045-85c3-b9272b248105
+        title: Git Push 特性聚合层
+    tech_stack:
+        id: e9bd346f-120a-49ce-a607-7ccb298dfc65
+        title: Git Push 特性聚合层

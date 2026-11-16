@@ -1,0 +1,283 @@
+# 知识卡导出索引文件
+schema_version: 1
+locale: zh-CN
+commit: bdf3d19dfb2b90d9a1df3bce094d24867fa789d1
+branch: master
+exported_at: "2026-11-16T03:52:29Z"
+modules:
+    main_process:
+        dir_name: Electron 主进程与 IPC 桥接
+        title: Electron 主进程与 IPC 桥接
+        scope:
+            - src/main/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: scripts_and_docs
+              reason: scripts/it.cjs 集成门禁通过 GITDESK_IT 模式驱动 main_process 的 runIntegrationGate 执行真实 Git 链路，smoke 模式由 scripts 触发并读取 __gitdeskSelfCheck
+            - path: renderer
+              reason: 主进程通过 IPC 暴露 getPaths / getInfo / pickDirectory 等通道，渲染进程经 window.desktop 调用（src/main/ipc.ts 与 src/renderer/src/host/appPaths.ts 双向协作）
+    renderer:
+        dir_name: GitDesk 渲染进程（Electron Renderer）
+        title: GitDesk 渲染进程（Electron Renderer）
+        scope:
+            - src/renderer/
+        source_files: []
+        children:
+            - renderer/app_shell
+            - renderer/git_push_feature
+            - renderer/host_bridge
+            - renderer/ui_components
+        depends_on: []
+        related_to: []
+    renderer/app_shell:
+        dir_name: 渲染进程应用外壳（App Shell）
+        title: 渲染进程应用外壳（App Shell）
+        scope:
+            - src/renderer/src/main.ts
+            - src/renderer/src/App.vue
+            - src/renderer/index.html
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer/ui_components
+              reason: main.ts 启动时 import @/components/kit/iconify 与 applyDefaultTheme，App.vue 使用 Dialog、HostToaster 等 ui_components 基础控件
+            - path: renderer/git_push_feature
+              reason: App.vue 在 onMounted 中调用 bootstrapGitPush() 构造 GitPushManager 并挂载 GitPushPanel，是 gitPush 特性的唯一启动入口
+    renderer/git_push_feature:
+        dir_name: Git Push 特性聚合层
+        title: Git Push 特性聚合层
+        scope:
+            - src/renderer/src/features/gitPush/
+        source_files: []
+        children:
+            - renderer/git_push_feature/composables
+            - renderer/git_push_feature/feature_bootstrap
+            - renderer/git_push_feature/html_report_generator
+            - renderer/git_push_feature/managers
+            - renderer/git_push_feature/report_metrics
+            - renderer/git_push_feature/types_and_utils
+            - renderer/git_push_feature/view_components
+        depends_on: []
+        related_to: []
+    renderer/git_push_feature/composables:
+        dir_name: Git Push 特性组合式函数集
+        title: Git Push 特性组合式函数集
+        scope:
+            - src/renderer/src/features/gitPush/composables/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    renderer/git_push_feature/feature_bootstrap:
+        dir_name: Git 推送功能引导与门面
+        title: Git 推送功能引导与门面
+        scope:
+            - src/renderer/src/features/gitPush/GitPushManager.ts
+            - src/renderer/src/features/gitPush/bootstrap.ts
+            - src/renderer/src/features/gitPush/index.vue
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    renderer/git_push_feature/html_report_generator:
+        dir_name: Git Push HTML 报告导出渲染器
+        title: Git Push HTML 报告导出渲染器
+        scope:
+            - src/renderer/src/features/gitPush/htmlReport/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer/git_push_feature/report_metrics
+              reason: html_report_generator 将 report_metrics 产出的 CodeReportData 纯函数式渲染为 HTML，两者共享同一份数据契约
+            - path: renderer/git_push_feature/view_components/code_report
+              reason: CodeReport 视图直接调用 htmlReport 模块的 renderHtmlReport 函数导出单文件 HTML 报告
+    renderer/git_push_feature/managers:
+        dir_name: Git 推送功能后端管理器层
+        title: Git 推送功能后端管理器层
+        scope:
+            - src/renderer/src/features/gitPush/managers/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    renderer/git_push_feature/report_metrics:
+        dir_name: Git Push 报告指标引擎
+        title: Git Push 报告指标引擎
+        scope:
+            - src/renderer/src/features/gitPush/reportMetrics/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer/git_push_feature/types_and_utils
+              reason: reportMetrics 模块产出的 NumstatCommit / CodeReportData 类型定义集中在 types_and_utils 中，被 managers 与 view 共同消费
+            - path: renderer/git_push_feature/view_components/code_report
+              reason: CodeReport 视图消费 reportMetrics 产出的 CodeReportData，并调用 html_report_generator 将报告渲染为单文件 HTML
+    renderer/git_push_feature/types_and_utils:
+        dir_name: Git Push 特性类型与工具库
+        title: Git Push 特性类型与工具库
+        scope:
+            - src/renderer/src/features/gitPush/types/
+            - src/renderer/src/features/gitPush/utils/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer/git_push_feature/managers
+              reason: GitPushManager 组合 RepoCleanOps/ReportOps/ProjectTransferOps 等 managers，对外暴露统一 API 供所有视图组件消费
+    renderer/git_push_feature/view_components:
+        dir_name: GitPush 特性视图组件聚合层
+        title: GitPush 特性视图组件聚合层
+        scope:
+            - src/renderer/src/features/gitPush/components/
+        source_files: []
+        children:
+            - renderer/git_push_feature/view_components/code_report
+            - renderer/git_push_feature/view_components/commit_analysis
+            - renderer/git_push_feature/view_components/commit_rule_check
+            - renderer/git_push_feature/view_components/line_stats
+            - renderer/git_push_feature/view_components/list_view
+            - renderer/git_push_feature/view_components/repo_clean_panel
+            - renderer/git_push_feature/view_components/shared_common
+            - renderer/git_push_feature/view_components/stats_view
+        depends_on: []
+        related_to: []
+    renderer/git_push_feature/view_components/code_report:
+        dir_name: GitPush 代码统计报告面板
+        title: GitPush 代码统计报告面板
+        scope:
+            - src/renderer/src/features/gitPush/components/CodeReport/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    renderer/git_push_feature/view_components/commit_analysis:
+        dir_name: Git 提交分析视图（CommitAnalysis）
+        title: Git 提交分析视图（CommitAnalysis）
+        scope:
+            - src/renderer/src/features/gitPush/components/CommitAnalysis/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer/git_push_feature/view_components/line_stats
+              reason: CommitAnalysis 视图聚合 LineStats 子组件展示行数排行、扩展名过滤与抓取失败明细
+    renderer/git_push_feature/view_components/commit_rule_check:
+        dir_name: 提交规则检查可视化区块
+        title: 提交规则检查可视化区块
+        scope:
+            - src/renderer/src/features/gitPush/components/CommitRuleCheck/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer/git_push_feature/view_components/commit_analysis
+              reason: CommitAnalysis 视图聚合 CommitRuleCheck 与 LineStats 子组件，构成「提交概览 / 规则检查 / 行数排行」三 Tab 业务流
+    renderer/git_push_feature/view_components/line_stats:
+        dir_name: Git Push 行数统计详情与过滤弹窗组件
+        title: Git Push 行数统计详情与过滤弹窗组件
+        scope:
+            - src/renderer/src/features/gitPush/components/LineStats/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    renderer/git_push_feature/view_components/list_view:
+        dir_name: GitPush 项目卡片列表视图
+        title: GitPush 项目卡片列表视图
+        scope:
+            - src/renderer/src/features/gitPush/components/ListView/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer/git_push_feature/managers
+              reason: ListView 视图组件通过 GitPushManager 门面间接调用 RepoOps/PushProfileStore/ProjectStore 等后端管理器完成拉取、推送、仓库操作
+    renderer/git_push_feature/view_components/repo_clean_panel:
+        dir_name: Git 仓库清理面板（体检扫描与 BFG 清理向导）
+        title: Git 仓库清理面板（体检扫描与 BFG 清理向导）
+        scope:
+            - src/renderer/src/features/gitPush/components/RepoCleanPanel/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer/git_push_feature/managers
+              reason: RepoCleanPanel 通过 GitPushManager 门面调用 RepoCleanOps/BfgOps 完成体检扫描与大文件清理向导流程
+    renderer/git_push_feature/view_components/shared_common:
+        dir_name: Git Push 功能共享 UI 组件库
+        title: Git Push 功能共享 UI 组件库
+        scope:
+            - src/renderer/src/features/gitPush/components/common/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    renderer/git_push_feature/view_components/stats_view:
+        dir_name: GitPush 项目状态统计视图
+        title: GitPush 项目状态统计视图
+        scope:
+            - src/renderer/src/features/gitPush/components/StatsView/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to:
+            - path: renderer/git_push_feature/managers
+              reason: StatsView 视图通过 GitPushManager 门面读取推送状态、变更计数与平台配置，聚合健康概览→待处理清单→平台矩阵三层信息
+    renderer/host_bridge:
+        dir_name: 渲染进程宿主桥接层
+        title: 渲染进程宿主桥接层
+        scope:
+            - src/renderer/src/host/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    renderer/ui_components:
+        dir_name: Vue3 桌面端 UI 组件库
+        title: Vue3 桌面端 UI 组件库
+        scope:
+            - src/renderer/src/components/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []
+    root:
+        dir_name: GitDesk Electron 桌面客户端（主_渲染进程聚合根）
+        title: GitDesk Electron 桌面客户端（主/渲染进程聚合根）
+        scope:
+            - .gitignore
+            - .npmrc
+            - AGENTS.md
+            - electron-builder.yml
+            - electron.vite.config.ts
+            - package.json
+            - pnpm-lock.yaml
+            - pnpm-workspace.yaml
+            - tsconfig.json
+            - tsconfig.node.json
+            - tsconfig.web.json
+            - vitest.config.ts
+            - vitest.setup.ts
+        source_files: []
+        children:
+            - main_process
+            - renderer
+            - scripts_and_docs
+        depends_on: []
+        related_to: []
+    scripts_and_docs:
+        dir_name: 构建脚本、性能审查文档与工作记忆
+        title: 构建脚本、性能审查文档与工作记忆
+        scope:
+            - scripts/
+            - docs/
+            - .workbuddy/
+        source_files: []
+        children: []
+        depends_on: []
+        related_to: []

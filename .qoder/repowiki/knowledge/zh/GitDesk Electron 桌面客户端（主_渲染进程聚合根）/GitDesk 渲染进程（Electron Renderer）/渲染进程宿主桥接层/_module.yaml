@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: renderer/host_bridge
+title: 渲染进程宿主桥接层
+scope:
+    - src/renderer/src/host/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: ac36098e-2b63-4f87-af46-ba294db9064b
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: b3cf70f1-c63a-4f40-8d7a-d21e0ec8bce2
+        title: 渲染进程宿主桥接层
+    coding_conventions:
+        id: 4cf020d1-911e-4d5f-9d72-5921fc428a2a
+        title: 渲染进程宿主桥接层
+    overview:
+        id: bfaf779c-501f-4f3b-b99a-01edda8007a2
+        title: 渲染进程宿主桥接层
+    tech_stack:
+        id: 6e575720-ea20-4f86-b47f-48bf4c872c36
+        title: 渲染进程宿主桥接层
+    unique_setup_and_commands:
+        id: 8cbc6d1c-7f6b-4809-b037-6d71e14633db
+        title: 渲染进程宿主桥接层

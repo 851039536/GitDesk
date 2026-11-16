@@ -1,0 +1,62 @@
+schema_version: 1
+module_path: root
+title: GitDesk Electron 桌面客户端（主/渲染进程聚合根）
+scope:
+    - .gitignore
+    - .npmrc
+    - AGENTS.md
+    - electron-builder.yml
+    - electron.vite.config.ts
+    - package.json
+    - pnpm-lock.yaml
+    - pnpm-workspace.yaml
+    - tsconfig.json
+    - tsconfig.node.json
+    - tsconfig.web.json
+    - vitest.config.ts
+    - vitest.setup.ts
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 87fdf644-2c59-4e26-8fe7-167f1a6502e2
+kk_cards:
+    architecture_design:
+        id: d8aaf2b8-e65f-4f92-8bdc-169b353f20f1
+        title: GitDesk Electron 桌面客户端（主/渲染进程聚合根）
+    coding_conventions:
+        id: 0d369e16-a04f-448b-9cb1-691ad8695b55
+        title: GitDesk Electron 桌面客户端（主/渲染进程聚合根）
+    overview:
+        id: 3f970e54-6da8-45f4-8bec-84fb9e1fe942
+        title: GitDesk Electron 桌面客户端（主/渲染进程聚合根）
+    tech_stack:
+        id: b07791a3-1a81-4e30-a274-ae8495a1b07b
+        title: GitDesk Electron 桌面客户端（主/渲染进程聚合根）
+    unique_setup_and_commands:
+        id: 4fd0690a-3301-4c89-be46-32d2de0413c1
+        title: GitDesk Electron 桌面客户端（主/渲染进程聚合根）
+    build_system:
+        id: 712b040e-8b80-4bc2-9c2d-3350d6d04a06
+        title: Electron-Vite + Electron-Builder 桌面应用构建与打包体系
+    configuration_system:
+        id: 99159394-0744-40cf-b35b-fa993213ab74
+        title: GitDesk 应用配置系统：settings.json + JSON 槽存储 + 环境变量模式开关
+    dependency_management:
+        id: 307afccb-7469-40f1-86fa-948b99372cb5
+        title: pnpm + npmrc 镜像源依赖管理
+    error_handling:
+        id: e1e00782-18e5-4559-97ab-f40ab55702f9
+        title: GitDesk 桌面端错误处理体系：专用错误类型 + GitExecutor 双池限流 + 启动兜底
+    frontend_style:
+        id: 617996a1-a818-4844-95b3-8061133ca578
+        title: SCSS + B3 主题变量的 Vue 组件库样式体系
+    logging_system:
+        id: eac9ee46-aea3-4f68-8fce-cd3f7583eee7
+        title: 基于 console 的原生日志输出（无结构化日志框架）
+kk_repo_cards:
+    - build_system
+    - configuration_system
+    - dependency_management
+    - error_handling
+    - frontend_style
+    - logging_system

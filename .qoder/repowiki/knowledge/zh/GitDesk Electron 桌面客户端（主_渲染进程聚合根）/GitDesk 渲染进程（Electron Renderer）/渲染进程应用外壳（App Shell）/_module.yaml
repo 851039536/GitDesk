@@ -1,0 +1,32 @@
+schema_version: 1
+module_path: renderer/app_shell
+title: 渲染进程应用外壳（App Shell）
+scope:
+    - src/renderer/src/main.ts
+    - src/renderer/src/App.vue
+    - src/renderer/index.html
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer/ui_components
+      reason: main.ts 启动时 import @/components/kit/iconify 与 applyDefaultTheme，App.vue 使用 Dialog、HostToaster 等 ui_components 基础控件
+    - path: renderer/git_push_feature
+      reason: App.vue 在 onMounted 中调用 bootstrapGitPush() 构造 GitPushManager 并挂载 GitPushPanel，是 gitPush 特性的唯一启动入口
+kk_module_id: 9097d2f7-f442-4afc-bbe3-b087cfec5817
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: 73edff51-a25f-4ae8-be4e-d24fb59811ba
+        title: 渲染进程应用外壳（App Shell）
+    coding_conventions:
+        id: 1435d0b7-e93e-4738-925c-0bb3d22839d4
+        title: 渲染进程应用外壳（App Shell）
+    overview:
+        id: cb39f5f1-1911-4bf2-97f8-b0bc6a97127f
+        title: 渲染进程应用外壳（App Shell）
+    tech_stack:
+        id: 4d471873-414a-4c69-adc7-1d345dea34ad
+        title: 渲染进程应用外壳（App Shell）
+    unique_setup_and_commands:
+        id: 559d08ad-ff20-46da-9bfd-6c5e8e9b1744
+        title: 渲染进程应用外壳（App Shell）

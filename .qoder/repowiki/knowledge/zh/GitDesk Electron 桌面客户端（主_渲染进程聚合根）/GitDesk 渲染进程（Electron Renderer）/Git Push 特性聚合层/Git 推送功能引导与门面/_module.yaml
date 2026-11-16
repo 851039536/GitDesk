@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: renderer/git_push_feature/feature_bootstrap
+title: Git 推送功能引导与门面
+scope:
+    - src/renderer/src/features/gitPush/GitPushManager.ts
+    - src/renderer/src/features/gitPush/bootstrap.ts
+    - src/renderer/src/features/gitPush/index.vue
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 25760008-1b78-4881-8b5d-9ea2df5247a5
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: 3f47d16a-0b28-4a76-8338-dc6d1954b83f
+        title: Git 推送功能引导与门面
+    coding_conventions:
+        id: d50ae607-3bd0-4de1-affc-6f16c92014c7
+        title: Git 推送功能引导与门面
+    overview:
+        id: ca6e434d-ccc3-40e7-b26e-89307dfa6aff
+        title: Git 推送功能引导与门面
+    tech_stack:
+        id: 52975947-f504-4a56-aea7-6868167ce020
+        title: Git 推送功能引导与门面

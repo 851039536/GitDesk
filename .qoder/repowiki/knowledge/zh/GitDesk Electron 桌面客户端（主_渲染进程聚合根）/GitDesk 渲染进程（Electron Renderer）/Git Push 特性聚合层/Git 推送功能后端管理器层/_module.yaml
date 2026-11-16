@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: renderer/git_push_feature/managers
+title: Git 推送功能后端管理器层
+scope:
+    - src/renderer/src/features/gitPush/managers/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: a420fb67-59ad-40c3-bcac-01d0fc296716
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 2fd73623-434d-434b-8b09-d8df8e7b4439
+        title: Git 推送功能后端管理器层
+    coding_conventions:
+        id: 67744e7d-41e5-4d6f-8fbf-6cedf3680182
+        title: Git 推送功能后端管理器层
+    overview:
+        id: 74cae365-0189-444d-bd79-c29c97a151cf
+        title: Git 推送功能后端管理器层
+    tech_stack:
+        id: 6c9331c6-1e8a-4807-9159-2a072bc50404
+        title: Git 推送功能后端管理器层
+    unique_setup_and_commands:
+        id: b6918e83-6a7c-4ce2-afd3-ae9ab463f698
+        title: Git 推送功能后端管理器层

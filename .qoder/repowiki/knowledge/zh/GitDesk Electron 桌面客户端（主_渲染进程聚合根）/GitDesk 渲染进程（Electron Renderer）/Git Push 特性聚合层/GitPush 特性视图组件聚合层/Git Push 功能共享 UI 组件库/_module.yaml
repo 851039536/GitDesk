@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: renderer/git_push_feature/view_components/shared_common
+title: Git Push 功能共享 UI 组件库
+scope:
+    - src/renderer/src/features/gitPush/components/common/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: a8658d10-0904-4be3-ae6a-c0a63839f86e
+kk_ordinal: 7
+kk_cards:
+    architecture_design:
+        id: 11e7426e-6814-40a8-95dc-16b9dcbe6807
+        title: Git Push 功能共享 UI 组件库
+    coding_conventions:
+        id: c1c1d8b8-bdba-4e9a-bce8-875569cf87aa
+        title: Git Push 功能共享 UI 组件库
+    overview:
+        id: e298bdd1-4c9b-42e2-98cb-1fdac754e878
+        title: Git Push 功能共享 UI 组件库
+    tech_stack:
+        id: b169d35c-cb27-44fd-8146-977fc5087186
+        title: Git Push 功能共享 UI 组件库

@@ -1,0 +1,26 @@
+schema_version: 1
+module_path: renderer/git_push_feature/types_and_utils
+title: Git Push 特性类型与工具库
+scope:
+    - src/renderer/src/features/gitPush/types/
+    - src/renderer/src/features/gitPush/utils/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer/git_push_feature/managers
+      reason: GitPushManager 组合 RepoCleanOps/ReportOps/ProjectTransferOps 等 managers，对外暴露统一 API 供所有视图组件消费
+kk_module_id: 65f1709d-4621-48b4-aec0-e7a3437ca932
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 1e9ae1bf-7e2e-4e2e-8313-d35c610bb6ef
+        title: Git Push 特性类型与工具库
+    coding_conventions:
+        id: f51331b1-135f-4052-bc46-e4888c96f3e1
+        title: Git Push 特性类型与工具库
+    overview:
+        id: d6ad680a-faeb-4ca0-8d79-15af80a2d35b
+        title: Git Push 特性类型与工具库
+    tech_stack:
+        id: ca05b2bd-c685-4b97-a58d-866dda461aea
+        title: Git Push 特性类型与工具库

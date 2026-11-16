@@ -1,0 +1,28 @@
+schema_version: 1
+module_path: scripts_and_docs
+title: 构建脚本、性能审查文档与工作记忆
+scope:
+    - scripts/
+    - docs/
+    - .workbuddy/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 70706df5-05ff-455a-a1cd-387cf66e8883
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: aafe6791-2d80-4a3d-bb48-eb8f4b7d4731
+        title: 构建脚本、性能审查文档与工作记忆
+    coding_conventions:
+        id: 42c99aca-eb8f-4546-9bc6-b8c5755b9e4b
+        title: 构建脚本、性能审查文档与工作记忆
+    overview:
+        id: 54d2b615-4e65-4ba6-a7a3-59f620063844
+        title: 构建脚本、性能审查文档与工作记忆
+    tech_stack:
+        id: 880982cb-c2a2-4d76-932c-22787f8a2c4a
+        title: 构建脚本、性能审查文档与工作记忆
+    unique_setup_and_commands:
+        id: 6bae0f2f-85f4-4b42-a552-2519249c96cd
+        title: 构建脚本、性能审查文档与工作记忆

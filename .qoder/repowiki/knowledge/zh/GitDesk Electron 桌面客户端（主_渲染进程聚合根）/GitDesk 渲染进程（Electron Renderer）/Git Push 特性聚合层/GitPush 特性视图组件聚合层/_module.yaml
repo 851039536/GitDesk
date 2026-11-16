@@ -1,0 +1,19 @@
+schema_version: 1
+module_path: renderer/git_push_feature/view_components
+title: GitPush 特性视图组件聚合层
+scope:
+    - src/renderer/src/features/gitPush/components/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 7dc9b6f6-c517-4ee5-9171-c173980d61f0
+kk_cards:
+    architecture_design:
+        id: db849d53-3d3f-4591-bda0-d751d7fe9480
+        title: GitPush 特性视图组件聚合层
+    coding_conventions:
+        id: c6f97d3a-8df7-44d8-87bb-10b5b6499ced
+        title: GitPush 特性视图组件聚合层
+    overview:
+        id: c122c823-dd66-43f3-8de9-28effaacd67b
+        title: GitPush 特性视图组件聚合层

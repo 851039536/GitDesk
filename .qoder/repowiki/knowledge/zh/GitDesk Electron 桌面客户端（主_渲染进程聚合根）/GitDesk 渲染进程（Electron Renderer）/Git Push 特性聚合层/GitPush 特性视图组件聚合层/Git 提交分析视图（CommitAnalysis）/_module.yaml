@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: renderer/git_push_feature/view_components/commit_analysis
+title: Git 提交分析视图（CommitAnalysis）
+scope:
+    - src/renderer/src/features/gitPush/components/CommitAnalysis/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer/git_push_feature/view_components/line_stats
+      reason: CommitAnalysis 视图聚合 LineStats 子组件展示行数排行、扩展名过滤与抓取失败明细
+kk_module_id: 67556e44-4390-4707-bb19-8c7509e116db
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: 3b1b43f5-02f0-4162-8519-da2b25fdd94a
+        title: Git 提交分析视图（CommitAnalysis）
+    coding_conventions:
+        id: ee35614b-aedd-4b04-8422-ef2c69df6cb5
+        title: Git 提交分析视图（CommitAnalysis）
+    overview:
+        id: 92561923-f643-4086-ab04-e2d6c4821b5e
+        title: Git 提交分析视图（CommitAnalysis）
+    tech_stack:
+        id: 90ca5a1e-d894-4457-9b96-daf3a7970757
+        title: Git 提交分析视图（CommitAnalysis）

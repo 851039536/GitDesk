@@ -1,0 +1,27 @@
+schema_version: 1
+module_path: renderer/git_push_feature/html_report_generator
+title: Git Push HTML 报告导出渲染器
+scope:
+    - src/renderer/src/features/gitPush/htmlReport/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer/git_push_feature/report_metrics
+      reason: html_report_generator 将 report_metrics 产出的 CodeReportData 纯函数式渲染为 HTML，两者共享同一份数据契约
+    - path: renderer/git_push_feature/view_components/code_report
+      reason: CodeReport 视图直接调用 htmlReport 模块的 renderHtmlReport 函数导出单文件 HTML 报告
+kk_module_id: 4e41308b-74e3-4a79-b2f3-4db33748a885
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 4542189a-93a5-481f-9b69-90424fb622c4
+        title: Git Push HTML 报告导出渲染器
+    coding_conventions:
+        id: 5e60ec6c-a238-4a14-bfad-b565c85ae78a
+        title: Git Push HTML 报告导出渲染器
+    overview:
+        id: 2d2fcf0c-3a83-4399-bc4f-c296e6e499f9
+        title: Git Push HTML 报告导出渲染器
+    tech_stack:
+        id: 2dd3836d-8dd4-45e1-9cc7-45deaf454226
+        title: Git Push HTML 报告导出渲染器

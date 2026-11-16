@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: renderer/git_push_feature/view_components/repo_clean_panel
+title: Git 仓库清理面板（体检扫描与 BFG 清理向导）
+scope:
+    - src/renderer/src/features/gitPush/components/RepoCleanPanel/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer/git_push_feature/managers
+      reason: RepoCleanPanel 通过 GitPushManager 门面调用 RepoCleanOps/BfgOps 完成体检扫描与大文件清理向导流程
+kk_module_id: 41667ead-1650-4916-9646-2b38fe226bcf
+kk_ordinal: 5
+kk_cards:
+    architecture_design:
+        id: 5bec571c-1eff-4dcc-91b1-7ef0027387f4
+        title: Git 仓库清理面板（体检扫描与 BFG 清理向导）
+    coding_conventions:
+        id: 64e7b6a7-c0a8-4734-954a-7649aea77487
+        title: Git 仓库清理面板（体检扫描与 BFG 清理向导）
+    overview:
+        id: db165b91-8633-4b19-bde2-898aa4b7392c
+        title: Git 仓库清理面板（体检扫描与 BFG 清理向导）
+    tech_stack:
+        id: 3f040ba7-0315-4053-8384-65aab3ca9c45
+        title: Git 仓库清理面板（体检扫描与 BFG 清理向导）

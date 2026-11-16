@@ -1,0 +1,29 @@
+schema_version: 1
+module_path: main_process
+title: Electron 主进程与 IPC 桥接
+scope:
+    - src/main/
+source_files: []
+depends_on: []
+related_to:
+    - path: scripts_and_docs
+      reason: scripts/it.cjs 集成门禁通过 GITDESK_IT 模式驱动 main_process 的 runIntegrationGate 执行真实 Git 链路，smoke 模式由 scripts 触发并读取 __gitdeskSelfCheck
+    - path: renderer
+      reason: 主进程通过 IPC 暴露 getPaths / getInfo / pickDirectory 等通道，渲染进程经 window.desktop 调用（src/main/ipc.ts 与 src/renderer/src/host/appPaths.ts 双向协作）
+kk_module_id: 023ccbc3-2e5c-41f9-a9cc-865633e82a5c
+kk_cards:
+    architecture_design:
+        id: e70a60a2-0027-47c1-b1dd-d1b21e73b06d
+        title: Electron 主进程与 IPC 桥接
+    coding_conventions:
+        id: 857c750d-d239-4c3e-a50a-2e0d8d7b5850
+        title: Electron 主进程与 IPC 桥接
+    overview:
+        id: 2deef766-05d9-4d33-95a3-637cab2eff2d
+        title: Electron 主进程与 IPC 桥接
+    tech_stack:
+        id: 477adfe5-4c31-4981-b468-d8f7afe16324
+        title: Electron 主进程与 IPC 桥接
+    unique_setup_and_commands:
+        id: 617138e5-58d3-478d-a9c2-975812cecf20
+        title: Electron 主进程与 IPC 桥接

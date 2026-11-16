@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: renderer/git_push_feature/composables
+title: Git Push 特性组合式函数集
+scope:
+    - src/renderer/src/features/gitPush/composables/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 0f35ff55-4f79-454b-89b6-ea8085b20df9
+kk_ordinal: 2
+kk_cards:
+    architecture_design:
+        id: e07d5245-6895-43e5-8fae-aa3c2a0c60f9
+        title: Git Push 特性组合式函数集
+    coding_conventions:
+        id: 4f69455e-0e8e-4574-96be-5e9ca10d055e
+        title: Git Push 特性组合式函数集
+    overview:
+        id: a3eb31da-7f79-41f0-a741-163274293a95
+        title: Git Push 特性组合式函数集
+    tech_stack:
+        id: 97b77727-cd6c-4a57-ae4e-3c0ebecee307
+        title: Git Push 特性组合式函数集

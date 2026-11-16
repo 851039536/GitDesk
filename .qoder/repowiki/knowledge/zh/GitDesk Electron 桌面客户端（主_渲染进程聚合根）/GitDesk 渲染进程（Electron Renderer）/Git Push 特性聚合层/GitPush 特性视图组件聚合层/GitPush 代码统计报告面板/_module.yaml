@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: renderer/git_push_feature/view_components/code_report
+title: GitPush 代码统计报告面板
+scope:
+    - src/renderer/src/features/gitPush/components/CodeReport/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: ddc8267e-cb1b-42cd-995c-a8265a9a8308
+kk_ordinal: 1
+kk_cards:
+    architecture_design:
+        id: 8b226ef2-3ca0-4583-9d70-2715b4ecb804
+        title: GitPush 代码统计报告面板
+    coding_conventions:
+        id: 9c3c0a3c-dac3-44fd-9a78-77237b3fe43e
+        title: GitPush 代码统计报告面板
+    overview:
+        id: a600f9d4-bfe9-485e-a47d-98c88d65c857
+        title: GitPush 代码统计报告面板
+    tech_stack:
+        id: fe7e2db3-73de-433b-8cf5-2b35c8b96021
+        title: GitPush 代码统计报告面板

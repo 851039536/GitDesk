@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: renderer/git_push_feature/view_components/commit_rule_check
+title: 提交规则检查可视化区块
+scope:
+    - src/renderer/src/features/gitPush/components/CommitRuleCheck/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer/git_push_feature/view_components/commit_analysis
+      reason: CommitAnalysis 视图聚合 CommitRuleCheck 与 LineStats 子组件，构成「提交概览 / 规则检查 / 行数排行」三 Tab 业务流
+kk_module_id: 0c5b346e-bbf6-4af4-8609-fc9f98839b85
+kk_ordinal: 3
+kk_cards:
+    architecture_design:
+        id: bc90b105-6ba1-4191-8b56-6a14374b6333
+        title: 提交规则检查可视化区块
+    coding_conventions:
+        id: 1fb02620-6a36-41b5-8ec5-922011a420b6
+        title: 提交规则检查可视化区块
+    overview:
+        id: 350413e3-1ce2-441d-a053-a2ac74c3b130
+        title: 提交规则检查可视化区块
+    tech_stack:
+        id: 1f5c865b-dc9a-4ab5-abef-389c25ea6bd2
+        title: 提交规则检查可视化区块

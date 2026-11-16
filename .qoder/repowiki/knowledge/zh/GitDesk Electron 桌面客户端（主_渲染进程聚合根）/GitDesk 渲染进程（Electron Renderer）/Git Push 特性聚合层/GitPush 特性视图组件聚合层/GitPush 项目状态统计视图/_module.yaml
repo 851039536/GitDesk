@@ -1,0 +1,25 @@
+schema_version: 1
+module_path: renderer/git_push_feature/view_components/stats_view
+title: GitPush 项目状态统计视图
+scope:
+    - src/renderer/src/features/gitPush/components/StatsView/
+source_files: []
+depends_on: []
+related_to:
+    - path: renderer/git_push_feature/managers
+      reason: StatsView 视图通过 GitPushManager 门面读取推送状态、变更计数与平台配置，聚合健康概览→待处理清单→平台矩阵三层信息
+kk_module_id: 99251663-5a25-47fb-a711-e599a83cfa3b
+kk_ordinal: 6
+kk_cards:
+    architecture_design:
+        id: f45057ec-26fc-472b-af5d-62a02cdc7858
+        title: GitPush 项目状态统计视图
+    coding_conventions:
+        id: a60c7c79-5d67-4a8b-9865-9ebbf0d4671a
+        title: GitPush 项目状态统计视图
+    overview:
+        id: 2d9b8dc1-9ed3-4289-9c55-4fe5428e1576
+        title: GitPush 项目状态统计视图
+    tech_stack:
+        id: 049cbd30-33d1-464d-b243-d141a73e854c
+        title: GitPush 项目状态统计视图

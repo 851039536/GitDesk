@@ -1,0 +1,23 @@
+schema_version: 1
+module_path: renderer/git_push_feature/view_components/line_stats
+title: Git Push 行数统计详情与过滤弹窗组件
+scope:
+    - src/renderer/src/features/gitPush/components/LineStats/
+source_files: []
+depends_on: []
+related_to: []
+kk_module_id: 6d3ff41e-f083-4962-80ee-03db9a14d218
+kk_ordinal: 4
+kk_cards:
+    architecture_design:
+        id: 1087105a-7f00-48cb-91bf-a55026f4d822
+        title: Git Push 行数统计详情与过滤弹窗组件
+    coding_conventions:
+        id: 2a72fcb9-0a73-4702-b3fd-25013caf3134
+        title: Git Push 行数统计详情与过滤弹窗组件
+    overview:
+        id: b1063af8-3491-4a23-8c91-3871be0a715e
+        title: Git Push 行数统计详情与过滤弹窗组件
+    tech_stack:
+        id: ffe06edd-fa43-48f6-87ea-0084afc2d49a
+        title: Git Push 行数统计详情与过滤弹窗组件

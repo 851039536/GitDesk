@@ -7,7 +7,9 @@ scope:
     - src/renderer/src/features/gitPush/index.vue
 source_files: []
 depends_on: []
-related_to: []
+related_to:
+    - path: renderer/host_bridge
+      reason: bootstrap.ts 通过 @host/pluginFacade 构造 GitPushManager，并借助 PluginStorage 持久化脚本会话 pid，依赖 host_bridge 提供的插件门面与存储能力。
 kk_module_id: 25760008-1b78-4881-8b5d-9ea2df5247a5
 kk_ordinal: 6
 kk_cards:

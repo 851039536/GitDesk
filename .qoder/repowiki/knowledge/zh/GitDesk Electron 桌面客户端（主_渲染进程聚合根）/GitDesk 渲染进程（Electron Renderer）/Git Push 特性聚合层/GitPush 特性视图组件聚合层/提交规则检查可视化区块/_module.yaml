@@ -5,9 +5,7 @@ scope:
     - src/renderer/src/features/gitPush/components/CommitRuleCheck/
 source_files: []
 depends_on: []
-related_to:
-    - path: renderer/git_push_feature/view_components/commit_analysis
-      reason: CommitAnalysis 视图聚合 CommitRuleCheck 与 LineStats 子组件，构成「提交概览 / 规则检查 / 行数排行」三 Tab 业务流
+related_to: []
 kk_module_id: 0c5b346e-bbf6-4af4-8609-fc9f98839b85
 kk_ordinal: 3
 kk_cards:

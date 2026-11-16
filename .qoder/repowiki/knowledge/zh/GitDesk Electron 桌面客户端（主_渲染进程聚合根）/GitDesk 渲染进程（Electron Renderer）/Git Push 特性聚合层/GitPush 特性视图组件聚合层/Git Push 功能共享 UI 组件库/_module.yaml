@@ -5,7 +5,9 @@ scope:
     - src/renderer/src/features/gitPush/components/common/
 source_files: []
 depends_on: []
-related_to: []
+related_to:
+    - path: renderer/ui_components
+      reason: shared_common 中的差异渲染、对话框等原子组件基于 ui_components 库的 Button/Dialog/Table 等基础控件构建，是业务级二次封装。
 kk_module_id: a8658d10-0904-4be3-ae6a-c0a63839f86e
 kk_ordinal: 7
 kk_cards:

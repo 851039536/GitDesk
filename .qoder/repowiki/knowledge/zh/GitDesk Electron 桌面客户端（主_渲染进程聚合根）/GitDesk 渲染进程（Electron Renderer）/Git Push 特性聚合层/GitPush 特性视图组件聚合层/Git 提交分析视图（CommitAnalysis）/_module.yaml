@@ -5,9 +5,7 @@ scope:
     - src/renderer/src/features/gitPush/components/CommitAnalysis/
 source_files: []
 depends_on: []
-related_to:
-    - path: renderer/git_push_feature/view_components/line_stats
-      reason: CommitAnalysis 视图聚合 LineStats 子组件展示行数排行、扩展名过滤与抓取失败明细
+related_to: []
 kk_module_id: 67556e44-4390-4707-bb19-8c7509e116db
 kk_ordinal: 2
 kk_cards:

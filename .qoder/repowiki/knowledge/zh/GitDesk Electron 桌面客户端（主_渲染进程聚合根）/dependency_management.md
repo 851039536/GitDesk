@@ -2,7 +2,7 @@
 
 - **包管理器**: pnpm（根目录存在 `pnpm-lock.yaml` 与 `pnpm-workspace.yaml`）。
 - **包清单**: 单工作区，所有依赖集中在根 `package.json` 的 `dependencies` / `devDependencies` 中。
-- **构建工具链**: electron-vite + vite + electron-builder；TypeScript 通过 tsconfig.node.json / tsconfig.web.json 双配置分别对主进程和渲染进程做类型检查。
+- **构建工具链**: electron-vite + vite + electron-builder；TypeScript 通过 `tsconfig.node.json` / `tsconfig.web.json` 双配置分别对主进程和渲染进程做类型检查。
 - **私有镜像**: `.npmrc` 将默认 registry、Electron 二进制以及 electron-builder 二进制全部指向 npmmirror.com。
 - **无 vendoring**：未发现 `vendor/`、`node_modules` 提交或源码级第三方库复制。
 

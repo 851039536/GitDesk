@@ -5,9 +5,7 @@ scope:
     - src/renderer/src/features/gitPush/components/ListView/
 source_files: []
 depends_on: []
-related_to:
-    - path: renderer/git_push_feature/managers
-      reason: ListView 视图组件通过 GitPushManager 门面间接调用 RepoOps/PushProfileStore/ProjectStore 等后端管理器完成拉取、推送、仓库操作
+related_to: []
 kk_module_id: 4b7db618-32bf-40bc-bc6f-a7ffcc995e62
 kk_cards:
     architecture_design:

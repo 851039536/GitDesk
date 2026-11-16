@@ -6,9 +6,7 @@ scope:
     - src/renderer/src/features/gitPush/utils/
 source_files: []
 depends_on: []
-related_to:
-    - path: renderer/git_push_feature/managers
-      reason: GitPushManager 组合 RepoCleanOps/ReportOps/ProjectTransferOps 等 managers，对外暴露统一 API 供所有视图组件消费
+related_to: []
 kk_module_id: 65f1709d-4621-48b4-aec0-e7a3437ca932
 kk_ordinal: 5
 kk_cards:

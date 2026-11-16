@@ -5,6 +5,7 @@ GitDesk 是一个 Electron 桌面应用，其运行时配置由三层组成：
 - **持久化用户设置**：`<dataRoot>/settings.json`，通过 `src/renderer/src/host/settings.ts` 的 `AppSettings` 类型管理，敏感字段（`aiApiKey`、`aiApiKeys`）使用 Web Crypto API (AES-GCM + PBKDF2) 加密落盘。
 - **插件/扩展数据**：`<dataRoot>/storage/<key>.json`，通过 `src/renderer/src/host/jsonStore.ts` 提供键值槽式存储，每个 key 一个文件。
 - **进程级运行开关**：主进程通过 `process.env.GITDESK_*` 环境变量与命令行参数控制开发/门禁/集成测试等模式。
+- **Git 子命令默认配置**：`GitExecutor.applyDefaultConfig` 统一为所有 git 调用注入 `-c core.quotepath=false`，避免非 ASCII 路径被八进制转义。
 
 没有外部配置框架（如 dotenv、config、electron-store），全部基于 Node.js fs 原生实现。
 
@@ -18,6 +19,8 @@ GitDesk 是一个 Electron 桌面应用，其运行时配置由三层组成：
 | `src/renderer/src/utils/settingsCrypto.ts` | AES-GCM + PBKDF2 加解密，格式 `enc:base64IV.base64Ciphertext`，内置盐 `siyuan-plugin-settings-crypto-v1` |
 | `src/renderer/src/host/jsonStore.ts` | JSON 槽存储：`readJsonSlot/writeJsonSlot/removeJsonSlot`，同 key 串行写队列 + `.tmp` + rename 原子写 |
 | `src/main/index.ts` | 主进程入口，解析 `GITDESK_SMOKE/GITDESK_IT/GITDESK_UI_PROBE/GITDESK_ZOOM/GITDESK_UI_PROBE_SHOW` 等环境变量 |
+| `src/renderer/src/features/gitPush/managers/GitExecutor.ts` | Git 子进程执行器，集中注入 `core.quotepath=false` 默认配置 |
+| `src/renderer/src/features/gitPush/managers/GitExecutor.quotepath.git.spec.ts` | 验证 quotepath 配置的集成测试 |
 
 ## 3. 架构与约定
 
@@ -57,7 +60,11 @@ interface AppSettings {
 
 每个 key 对应 `<dataRoot>/storage/<sanitize(key)>.json`，文件名只允许 `[a-zA-Z0-9._-]`。并发写入同一 key 通过 `Map<string, Promise>` 队列串行化，避免后写覆盖先写。写失败时尝试清理 `.tmp` 残留。
 
-### 3.5 进程级模式开关
+### 3.5 GitExecutor 默认配置注入
+
+`GitExecutor.applyDefaultConfig(args)` 在所有 git 调用前插入 `-c core.quotepath=false`，确保非 ASCII 路径输出裸 UTF-8 而非八进制转义。该配置是单次调用级别，不修改任何配置文件，对写命令（commit/add）同样安全。调用方可通过显式传入 `-c core.quotepath=true` 覆盖默认值（git 取最后一个 -c）。
+
+### 3.6 进程级模式开关
 
 主进程集中读取以下环境变量/命令行参数：
 
@@ -82,3 +89,4 @@ interface AppSettings {
 - **内存安全说明**：`settingsCrypto.ts` 文档明确这是“应用层加密”——内置密钥材料，仅防偶然的文件浏览泄露，无法防御源码反汇编；更高级保护需配合 `keytar` 或系统凭据管理器。
 - **主题模式**：`theme === "system"` 时删除 `document.documentElement.dataset.theme`，交还给 CSS `prefers-color-scheme` 媒体查询处理。
 - **IPC 通道命名**：所有 IPC 通道名集中在 `shared/constants.ts` 的 `IPC` 对象中，避免硬编码字符串散落各处。
+- **Git 路径编码统一**：`core.quotepath=false` 的注入逻辑收敛到 `GitExecutor.applyDefaultConfig`，原先散落在 CommitMsgGenerator/ReportOps/SmartPullOps/WorktreeOps 等 34 个调用点的配置已移除，新增调用点天然获得正确的中文路径处理。

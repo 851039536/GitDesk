@@ -7,7 +7,7 @@ source_files: []
 depends_on: []
 related_to:
     - path: renderer/git_push_feature/managers
-      reason: RepoCleanPanel 通过 GitPushManager 门面调用 RepoCleanOps/BfgOps 完成体检扫描与大文件清理向导流程
+      reason: RepoCleanPanel 体检扫描与大文件 Top 列表由 managers 层 RepoCleanOps/BfgOps 提供，通过 Git 子进程扫描仓库历史并返回清理候选项。
 kk_module_id: 41667ead-1650-4916-9646-2b38fe226bcf
 kk_ordinal: 5
 kk_cards:

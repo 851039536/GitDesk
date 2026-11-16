@@ -7,7 +7,7 @@ source_files: []
 depends_on: []
 related_to:
     - path: renderer/git_push_feature/managers
-      reason: StatsView 视图通过 GitPushManager 门面读取推送状态、变更计数与平台配置，聚合健康概览→待处理清单→平台矩阵三层信息
+      reason: StatsView 健康概览与平台矩阵读取 managers 维护的项目索引与推送状态，用于展示各平台的配置一致性与待处理清单。
 kk_module_id: 99251663-5a25-47fb-a711-e599a83cfa3b
 kk_ordinal: 6
 kk_cards:

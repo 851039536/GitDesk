@@ -1,13 +1,16 @@
 ## 1. 使用的系统/方案
 
-本仓库**没有引入任何第三方日志框架**（未使用 winston、pino、log4js、debug 等）。主进程与渲染进程均直接使用 Node/Electron 原生的 `console.log` / `console.warn` / `console.error` 进行输出。构建层（electron-vite）和打包器（builder-util）自带的日志不属于应用自身逻辑。
+本仓库**没有引入任何第三方日志框架**（未 import winston、pino、log4js、debug、bunyan、morgan、loglevel 等）。主进程与渲染进程均直接使用 Node/Electron 原生的 `console.log` / `console.warn` / `console.error` 进行输出。构建层（electron-vite）和打包器（builder-util）自带的日志不属于应用自身逻辑。
+
+共发现约 115 处 `console.*` 调用，分布在 42 个 TypeScript/Vue 文件中，覆盖主进程入口、渲染 bootstrap、gitPush 业务模块、SQLite、设置存储、AI API、Electron 对话框等基础设施路径。
 
 ## 2. 关键文件
 
-- `src/main/index.ts`：Electron 主进程入口，在 smoke / IT / UI probe 等门禁模式下通过 `console.log` / `console.error` 输出自检结果。
+- `src/main/index.ts`：Electron 主进程入口，在 smoke / IT / UI probe 等门禁模式下通过 `console.log` / `console.error` 输出自检结果，并监听渲染进程错误通道转发 `[renderer]` 前缀日志。
 - `src/renderer/src/main.ts`：渲染进程 bootstrap，启动失败时 `console.error("[bootstrap] 启动失败:", error)` 并在 DOM 上回显错误文本。
 - `src/renderer/src/features/gitPush/managers/GitExecutor.ts`：业务代码中唯一的 `console.warn`，用于降级 Git 账号环境解析失败的场景。
-- 其余 20+ 个文件中的 `console.*` 调用均为单行诊断式输出，集中在 smoke 测试、UI probe、设置读写、SQLite、AI API 等基础设施路径。
+- `src/renderer/src/host/sqlite.ts`：SQLite 操作路径中的诊断输出。
+- `src/renderer/src/utils/aiApi.ts`、`pluginStorage.ts`、`typedStorage.ts`、`settingsCrypto.ts`：各宿主桥接层的异常/调试输出。
 
 ## 3. 架构与约定
 
@@ -19,7 +22,7 @@
 
 ## 4. 约定与约束
 
-- **描述性观察**：仓库内日志全部为 `console.*` 直出，没有封装层；业务组件（如 gitPush 各管理器）仅在异常或降级路径打印警告，正常流程不产生日志。
+- **描述性观察**：仓库内日志全部为 `console.*` 直出，没有封装层；业务组件仅在异常或降级路径打印警告，正常流程不产生日志。
 - **非强制规则**：未发现 lint 规则、tsconfig 或文档对 `console` 的使用方式做硬性约束；`[标签]` 前缀是跨文件的经验约定而非编译期检查项。
 - **实际限制**：由于没有日志级别抽象与 sink，无法实现“生产环境关闭 debug 输出”“将不同级别路由到不同文件/远程服务”等能力；日志质量完全依赖开发者自觉添加前缀。
-- **证据边界**：以上结论基于对 `src/**` 下 TypeScript 源码的 grep 扫描结果（约 87 处 `console.*` 调用，分布在 28 个文件中），未发现任何 import 了日志库的代码。
+- **证据边界**：以上结论基于对 `src/**` 下源码的 grep 扫描结果，未发现任何 import 了日志库的代码；console 调用数量较之前版本有所增加（从约 87 处增至 115 处），但仍未出现结构化日志框架。

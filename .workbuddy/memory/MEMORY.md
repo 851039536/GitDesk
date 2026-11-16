@@ -74,3 +74,10 @@
 - `diff -rq` 两侧 `features/gitPush` 当前 85 行差异（含历史合理分叉）。
 
 插件侧改动需用户逐次确认，未获同意不得动。
+
+## 门禁环境：必须清 `ELECTRON_RUN_AS_NODE`
+
+本机 shell 默认带 `ELECTRON_RUN_AS_NODE=1`（WorkBuddy 自身是 Electron 应用），直接跑
+`pnpm smoke:app` / `pnpm gate:it` 会用 Node 而非 Electron 启动，报
+`TypeError: Cannot read properties of undefined (reading 'getPath')`（`electron.app` 不存在）。
+正确姿势：`unset ELECTRON_RUN_AS_NODE && pnpm smoke:app`。`ELECTRON_RUN_AS_NODE=` 置空无效，必须 unset。

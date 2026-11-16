@@ -5,10 +5,10 @@
     "progress_status": "completed",
     "wiki_present_status": "COMPLETED",
     "recovery_checkpoint": "wiki_generation_completed",
-    "last_commit_id": "bdf3d19dfb2b90d9a1df3bce094d24867fa789d1",
-    "last_commit_update": "2026-11-16T04:05:48Z",
-    "gmt_create": "2026-11-16T04:05:48Z",
-    "gmt_modified": "2026-11-16T04:05:48Z",
+    "last_commit_id": "2bbc83c2a4fbc2579ddc30f24df2a6eaf733e0bd",
+    "last_commit_update": "2026-11-16T06:30:20Z",
+    "gmt_create": "2026-11-16T06:30:20Z",
+    "gmt_modified": "2026-11-16T06:30:20Z",
     "extend_info": "{\"language\":\"zh\",\"active\":true,\"branch\":\"master\"}"
   },
   "wiki_catalogs": [
@@ -20,8 +20,8 @@
       "prompt": "为 GitDesk 的 Electron 进程模型创建详细的架构文档。深入说明主进程（main）、预加载脚本（preload）和渲染进程（renderer）的职责划分和通信关系。详细解释应用启动流程、窗口管理、单实例模式实现。描述进程间数据传递机制，包括环境变量（GITDESK_SMOKE、GITDESK_IT、GITDESK_UI_PROBE）的作用。说明开发模式和生产模式的区别，以及 headless 模式的特殊处理。包含进程生命周期图和状态转换图。解释为什么选择关闭 contextIsolation 和启用 nodeIntegration 的安全权衡，以及相应的安全防护措施（CSP、导航拦截）。提供扩展点和自定义能力的说明。",
       "progress_status": "completed",
       "dependent_files": "src/main/index.ts,src/preload/index.ts,electron.vite.config.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "2d99243f-7043-4955-ba78-a9e2964c1f55",
       "layer_level": 1,
       "kk_dependent_files": [
@@ -37,9 +37,9 @@
       "description": "repository-management",
       "prompt": "为 GitDesk 的仓库管理模块创建详细文档。深入解释 ProjectStore 如何管理项目元数据的扫描、分类、标签和持久化，包括 JSON 存储格式和数据迁移机制。详细说明 RepoOps 提供的仓库基础操作，如初始化、克隆、状态检查和文件变更监听。解释 WorktreeOps 如何实现多工作区功能，支持并行开发工作流。文档应包含项目查询调度器的设计模式，说明如何避免重复查询和优化性能。提供具体的代码示例展示如何添加、管理和查询项目，以及如何处理工作区文件状态变化。包含错误处理策略和性能优化建议。",
       "progress_status": "completed",
-      "dependent_files": "src/renderer/src/features/gitPush/managers/ProjectStore.ts,src/renderer/src/features/gitPush/managers/RepoOps.ts,src/renderer/src/features/gitPush/managers/WorktreeOps.ts,src/renderer/src/features/gitPush/composables/useProjectQueryScheduler.ts,src/renderer/src/features/gitPush/composables/useWorkspaceExplorer.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "dependent_files": "src/renderer/src/features/gitPush/managers/ProjectStore.ts,src/renderer/src/features/gitPush/managers/RepoOps.ts,src/renderer/src/features/gitPush/managers/WorktreeOps.ts,src/renderer/src/features/gitPush/composables/useProjectQueryScheduler.ts,src/renderer/src/features/gitPush/composables/useWorkspaceExplorer.ts,src/renderer/src/features/gitPush/managers/branchResolver.git.spec.ts,src/renderer/src/features/gitPush/GitPushManager.ts",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "2158295d-8736-4188-abc2-ee046fafa459",
       "layer_level": 1,
       "kk_dependent_files": [
@@ -47,7 +47,9 @@
         "src/renderer/src/features/gitPush/managers/RepoOps.ts",
         "src/renderer/src/features/gitPush/managers/WorktreeOps.ts",
         "src/renderer/src/features/gitPush/composables/useProjectQueryScheduler.ts",
-        "src/renderer/src/features/gitPush/composables/useWorkspaceExplorer.ts"
+        "src/renderer/src/features/gitPush/composables/useWorkspaceExplorer.ts",
+        "src/renderer/src/features/gitPush/managers/branchResolver.git.spec.ts",
+        "src/renderer/src/features/gitPush/GitPushManager.ts"
       ]
     },
     {
@@ -57,9 +59,9 @@
       "description": "git-operations-composables",
       "prompt": "为 GitDesk 的 Git 操作组合式函数创建详细的技术文档。深入解释 useGitOps、useGitHandlers、useGitProbe、useGitPush、useGitStats 等核心组合式函数的设计模式和实现原理。详细说明 Git 子进程调用的封装策略、错误处理机制和状态同步方案。解释 Git 命令的异步执行模型、并发控制和取消信号处理。提供具体的使用示例，包括仓库检测、推送流程、统计查询等常见场景。说明与 GitExecutor 和 managers 层的集成方式。包含调试技巧、性能优化建议和常见问题的解决方案。",
       "progress_status": "completed",
-      "dependent_files": "src/renderer/src/features/gitPush/composables/useGitOps.ts,src/renderer/src/features/gitPush/composables/useGitHandlers.ts,src/renderer/src/features/gitPush/composables/useGitProbe.ts,src/renderer/src/features/gitPush/composables/useGitPush.ts,src/renderer/src/features/gitPush/composables/useGitStats.ts,src/renderer/src/features/gitPush/composables/useCloneLog.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "dependent_files": "src/renderer/src/features/gitPush/composables/useGitOps.ts,src/renderer/src/features/gitPush/composables/useGitHandlers.ts,src/renderer/src/features/gitPush/composables/useGitProbe.ts,src/renderer/src/features/gitPush/composables/useGitPush.ts,src/renderer/src/features/gitPush/composables/useGitStats.ts,src/renderer/src/features/gitPush/composables/useCloneLog.ts,src/renderer/src/features/gitPush/types/gitRefs.ts",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "cfe3c827-4fc9-4df3-8fda-abcf5080fbca",
       "layer_level": 1,
       "kk_dependent_files": [
@@ -68,7 +70,8 @@
         "src/renderer/src/features/gitPush/composables/useGitProbe.ts",
         "src/renderer/src/features/gitPush/composables/useGitPush.ts",
         "src/renderer/src/features/gitPush/composables/useGitStats.ts",
-        "src/renderer/src/features/gitPush/composables/useCloneLog.ts"
+        "src/renderer/src/features/gitPush/composables/useCloneLog.ts",
+        "src/renderer/src/features/gitPush/types/gitRefs.ts"
       ]
     },
     {
@@ -79,8 +82,8 @@
       "prompt": "为 GitDesk 桌面 Git 客户端创建全面的项目概述文档。详细说明项目的目标、核心功能（仓库管理、提交推送、代码分析、BFG 清理等）以及技术架构（Electron + Vue 3 + TypeScript）。解释 GitDesk 作为思源插件 gitPush 独立桌面应用的价值定位，以及与原有插件的关系。介绍项目的主要目录结构、构建流程和开发环境要求。包含快速开始指南，帮助新用户快速上手。使用与代码库一致的术语，提供实际的配置示例和常见问题解答。面向初学者提供概念性概览，同时为有经验的开发者提供足够的技术深度。",
       "progress_status": "completed",
       "dependent_files": "package.json,AGENTS.md,electron.vite.config.ts,src/main/index.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "kk_dependent_files": [
         "package.json",
         "AGENTS.md",
@@ -96,8 +99,8 @@
       "prompt": "为 GitDesk 的基础 UI 组件库创建详细文档。详细介绍每个基础组件的 API 接口，包括 props、events、slots 和样式自定义选项。解释组件的设计原则和实现模式，如 Button、Input、Dialog、Select、Card 等核心组件。说明组件的主题系统，包括 SCSS 变量、混合器和颜色体系。提供组件的使用示例和最佳实践。解释组件的可访问性支持和响应式设计特性。包含组件的组合使用模式和扩展方法。",
       "progress_status": "completed",
       "dependent_files": "src/renderer/src/components/Button.vue,src/renderer/src/components/Input.vue,src/renderer/src/components/Dialog.vue,src/renderer/src/components/Select.vue,src/renderer/src/components/Card.vue,src/renderer/src/components/Badge.vue,src/renderer/src/components/IconWrapper.vue,src/renderer/src/components/styles/index.scss",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "1ea6d848-b287-4363-a89f-a279b3c0167d",
       "layer_level": 1,
       "kk_dependent_files": [
@@ -119,8 +122,8 @@
       "prompt": "为 GitDesk 的业务组件创建全面文档。详细介绍提交分析、代码报告、行数统计、仓库清理等业务组件的功能和用法。解释组件的数据模型和状态管理，包括与后端服务的交互模式。说明组件的配置选项和自定义能力。提供具体的使用示例和集成指南。解释组件间的通信机制和数据传递方式。包含错误处理和用户反馈的处理模式。",
       "progress_status": "completed",
       "dependent_files": "src/renderer/src/features/gitPush/components/CommitAnalysis/CommitAnalysisCard.vue,src/renderer/src/features/gitPush/components/CodeReport/CodeReportPanel.vue,src/renderer/src/features/gitPush/components/LineStats/LineStatsPanel.vue,src/renderer/src/features/gitPush/components/RepoCleanPanel/RepoCleanPanel.vue,src/renderer/src/features/gitPush/components/common/CardActionBar.vue,src/renderer/src/features/gitPush/components/common/DiffView.vue",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "1ea6d848-b287-4363-a89f-a279b3c0167d",
       "layer_level": 1,
       "order": 1,
@@ -141,8 +144,8 @@
       "prompt": "为 GitDesk 的 Electron 多进程架构创建详细的架构文档。深入说明主进程、预加载脚本和渲染进程的职责划分，IPC 通信机制和数据流设计。详细解释安全模型（contextIsolation、nodeIntegration）、进程间消息传递协议和错误处理策略。描述应用生命周期管理、窗口管理和资源管理。包含架构图表和组件交互流程图。说明技术决策的原因和权衡考虑，包括为什么选择 Electron、Vue 3 和 TypeScript 的组合。提供扩展点和自定义能力的说明，以及性能优化和内存管理的最佳实践。",
       "progress_status": "completed",
       "dependent_files": "src/main/index.ts,src/preload/index.ts,src/shared/constants.ts,src/shared/types.ts,electron.vite.config.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "order": 1,
       "kk_dependent_files": [
         "src/main/index.ts",
@@ -160,8 +163,8 @@
       "prompt": "为 GitDesk 的远程与推送模块创建全面文档。详细说明 RemoteOps 如何处理远端连接、认证和 Git 网络操作，包括 SSH、HTTPS 等多种协议支持。解释 SmartPullOps 的智能拉取逻辑，如何自动检测分支关系并执行合适的合并策略。文档 PushProfileStore 的推送配置管理机制，包括凭据存储和安全考虑。详细说明推送流程的状态管理、进度跟踪和错误恢复机制。包含具体的代码示例展示如何配置远端、执行智能拉取和处理推送冲突。解释 Git 钩子和事件处理机制，以及如何集成第三方认证服务。",
       "progress_status": "completed",
       "dependent_files": "src/renderer/src/features/gitPush/managers/RemoteOps.ts,src/renderer/src/features/gitPush/managers/SmartPullOps.ts,src/renderer/src/features/gitPush/managers/PushProfileStore.ts,src/renderer/src/features/gitPush/composables/useProjectRemotes.ts,src/renderer/src/features/gitPush/composables/useGitHandlers.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "2158295d-8736-4188-abc2-ee046fafa459",
       "layer_level": 1,
       "order": 1,
@@ -180,9 +183,9 @@
       "description": "project-management-composables",
       "prompt": "为 GitDesk 的项目管理组合式函数创建详细的技术文档。深入解释 useProjectQueryScheduler、useProjectCrud、useProjectFilters、useProjectRemotes、useProjectTransfer 等组合式函数的架构设计和实现细节。详细说明项目查询调度器的防抖和批量更新机制、CRUD 操作的响应式状态管理、过滤条件的组合逻辑、远端配置管理和项目迁移流程。解释与 ProjectStore 的数据交互模式、查询优化策略和缓存机制。提供实际的使用示例，包括项目扫描、筛选、远端管理等场景。说明性能考虑和内存优化策略。",
       "progress_status": "completed",
-      "dependent_files": "src/renderer/src/features/gitPush/composables/useProjectQueryScheduler.ts,src/renderer/src/features/gitPush/composables/useProjectCrud.ts,src/renderer/src/features/gitPush/composables/useProjectFilters.ts,src/renderer/src/features/gitPush/composables/useProjectRemotes.ts,src/renderer/src/features/gitPush/composables/useProjectTransfer.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "dependent_files": "src/renderer/src/features/gitPush/composables/useProjectQueryScheduler.ts,src/renderer/src/features/gitPush/composables/useProjectCrud.ts,src/renderer/src/features/gitPush/composables/useProjectFilters.ts,src/renderer/src/features/gitPush/composables/useProjectRemotes.ts,src/renderer/src/features/gitPush/composables/useProjectTransfer.ts,src/renderer/src/features/gitPush/composables/useConsistencyAudit.ts,src/renderer/src/features/gitPush/composables/useCardData.ts",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "cfe3c827-4fc9-4df3-8fda-abcf5080fbca",
       "layer_level": 1,
       "order": 1,
@@ -191,7 +194,9 @@
         "src/renderer/src/features/gitPush/composables/useProjectCrud.ts",
         "src/renderer/src/features/gitPush/composables/useProjectFilters.ts",
         "src/renderer/src/features/gitPush/composables/useProjectRemotes.ts",
-        "src/renderer/src/features/gitPush/composables/useProjectTransfer.ts"
+        "src/renderer/src/features/gitPush/composables/useProjectTransfer.ts",
+        "src/renderer/src/features/gitPush/composables/useConsistencyAudit.ts",
+        "src/renderer/src/features/gitPush/composables/useCardData.ts"
       ]
     },
     {
@@ -202,8 +207,8 @@
       "prompt": "为 GitDesk 的 IPC 通信机制创建详细的 API 文档。详细说明所有 IPC 通道（getPaths、getInfo、quit、pickDirectory、pickFiles、pickSavePath、openExternal、openPath、showItemInFolder）的请求格式、响应数据和错误处理。解释 DesktopBridge 接口的使用方法和类型定义。描述消息传递的安全验证机制，包括 URL 白名单和路径参数校验。说明异步消息处理和 Promise 包装模式。包含完整的 TypeScript 类型定义和使用示例。解释为什么某些能力通过 IPC 暴露而某些直接通过 nodeIntegration 访问的设计决策。提供调试技巧和常见问题解决方案。",
       "progress_status": "completed",
       "dependent_files": "src/shared/constants.ts,src/shared/types.ts,src/main/ipc.ts,src/preload/index.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "2d99243f-7043-4955-ba78-a9e2964c1f55",
       "layer_level": 1,
       "order": 1,
@@ -222,8 +227,8 @@
       "prompt": "创建 GitDesk 的快速开始指南，包含完整的安装环境和开发环境搭建步骤。详细说明 Node.js、pnpm、Git CLI 等前置依赖的安装和配置。提供克隆仓库、安装依赖、启动开发环境的完整命令序列。包含常见安装问题的故障排除指南，如权限问题、网络问题和路径配置问题。提供第一个仓库的添加和基本操作示例，让用户能够快速体验核心功能。确保所有命令和配置都是实际可执行的，并提供 Windows 平台的特定注意事项。",
       "progress_status": "completed",
       "dependent_files": "package.json,.npmrc,README.md,scripts/smoke.cjs",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "order": 2,
       "kk_dependent_files": [
         "package.json",
@@ -240,8 +245,8 @@
       "prompt": "为 GitDesk 的列表视图组件系统创建详细文档。详细介绍 ListView 组件的架构设计和核心功能，包括分页、排序、过滤、搜索等特性。解释列表数据的获取和缓存策略，包括 usePagedList 组合式函数的使用方法。说明列表的工具栏组件和工具函数。提供列表组件的定制化和扩展指南。解释大数据量下的性能优化策略。包含列表项的渲染优化和虚拟滚动支持。",
       "progress_status": "completed",
       "dependent_files": "src/renderer/src/features/gitPush/components/ListView/ListView.vue,src/renderer/src/features/gitPush/components/ListView/ListViewToolbar.vue,src/renderer/src/features/gitPush/components/ListView/usePagedList.ts,src/renderer/src/features/gitPush/composables/usePagedList.ts,src/renderer/src/features/gitPush/composables/useProjectFilters.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "1ea6d848-b287-4363-a89f-a279b3c0167d",
       "layer_level": 1,
       "order": 2,
@@ -261,8 +266,8 @@
       "prompt": "为 GitDesk 的提交与代码质量模块创建详细文档。深入解释 CommitMsgGenerator 如何利用 AI 技术生成高质量的提交信息，包括提示词工程和上下文分析。详细说明 commitRuleChecker 的提交规则检查机制，支持自定义规则集和批量验证。文档 debtInsights 的技术债务分析算法，如何识别代码质量和维护成本问题。解释代码报告功能的实现，包括变更统计、影响分析和可视化展示。提供具体的代码示例展示如何配置 AI 模型、定义提交规则和生成分析报告。包含性能优化策略和错误处理最佳实践。",
       "progress_status": "completed",
       "dependent_files": "src/renderer/src/features/gitPush/managers/CommitMsgGenerator.ts,src/renderer/src/features/gitPush/commitRuleChecker.ts,src/renderer/src/features/gitPush/debtInsights.ts,src/renderer/src/features/gitPush/composables/useCodeReport.ts,src/renderer/src/features/gitPush/composables/useCommitAnalysis.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "2158295d-8736-4188-abc2-ee046fafa459",
       "layer_level": 1,
       "order": 2,
@@ -282,8 +287,8 @@
       "prompt": "为 GitDesk 的卡片 UI 组合式函数创建详细的技术文档。深入解释 useCardData、useCardLayout、useCardActions、useCardAccordion、useCardCompact、useCardMenu、useCardServices 等组合式函数的设计模式和实现原理。详细说明卡片数据的响应式管理、布局算法（网格/列表）、用户交互处理、折叠展开逻辑、紧凑模式切换、菜单行为和卡片服务聚合。解释卡片组件的状态管理模式、事件冒泡处理和性能优化策略。提供卡片组件的开发示例和自定义扩展方法。说明与 Vue 组件的生命周期集成方式和最佳实践。",
       "progress_status": "completed",
       "dependent_files": "src/renderer/src/features/gitPush/composables/useCardData.ts,src/renderer/src/features/gitPush/composables/useCardLayout.ts,src/renderer/src/features/gitPush/composables/useCardActions.ts,src/renderer/src/features/gitPush/composables/useCardAccordion.ts,src/renderer/src/features/gitPush/composables/useCardCompact.ts,src/renderer/src/features/gitPush/composables/useCardMenu.ts,src/renderer/src/features/gitPush/composables/useCardServices.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "cfe3c827-4fc9-4df3-8fda-abcf5080fbca",
       "layer_level": 1,
       "order": 2,
@@ -305,8 +310,8 @@
       "prompt": "为 GitDesk 的安全模型创建详细的架构文档。深入说明为什么在桌面应用中选择关闭 contextIsolation 并启用 nodeIntegration 的安全决策。详细解释 Content Security Policy (CSP) 的配置和各个指令的作用。描述页面导航拦截机制，包括 will-navigate 和 setWindowOpenHandler 的实现。说明外链打开的安全白名单（http、https、mailto 协议）。解释原生对话框和文件操作的安全边界。描述恶意代码防护策略和输入验证机制。包含安全威胁分析和缓解措施。提供安全最佳实践和审计清单。",
       "progress_status": "completed",
       "dependent_files": "src/main/index.ts,src/main/ipc.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "2d99243f-7043-4955-ba78-a9e2964c1f55",
       "layer_level": 1,
       "order": 2,
@@ -323,8 +328,8 @@
       "prompt": "为 GitDesk 的数据持久化策略创建详细的架构文档。深入说明 AppPaths 接口设计的目录布局，包括 dataRoot、storageDir、dbFile、indexDir、binDir、backupDir、logsDir 等路径的含义和用途。详细解释便携版和应用版的差异处理，包括 PORTABLE_EXECUTABLE_DIR 环境变量的使用。描述 SQLite 数据库的使用场景和数据组织方式。说明 JSON 配置文件和 NDJSON 索引文件的存储策略。解释数据迁移和版本兼容机制。包含目录结构图和文件依赖关系图。提供数据备份恢复和清理策略的最佳实践。",
       "progress_status": "completed",
       "dependent_files": "src/main/paths.ts,src/shared/types.ts,src/renderer/src/host/sqlite.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "2d99243f-7043-4955-ba78-a9e2964c1f55",
       "layer_level": 1,
       "order": 3,
@@ -342,8 +347,8 @@
       "prompt": "为 GitDesk 的核心业务模块创建全面的文档。详细介绍 GitPushManager 作为聚合根的设计模式和职责，以及它与各个领域管理器（ProjectStore、RemoteOps、RepoOps 等）的协作关系。解释业务层的分层架构，包括领域对象、服务层和基础设施层的职责划分。详细说明每个核心模块的功能边界、API 接口、数据流向和错误处理策略。包含模块间的依赖关系图和调用时序图。提供具体的代码示例展示如何正确使用这些 API。解释事务处理、并发控制和数据一致性保证机制。",
       "progress_status": "completed",
       "dependent_files": "src/renderer/src/features/gitPush/GitPushManager.ts,src/renderer/src/features/gitPush/managers/ProjectStore.ts,src/renderer/src/features/gitPush/managers/RemoteOps.ts,src/renderer/src/features/gitPush/managers/RepoOps.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "order": 3,
       "kk_dependent_files": [
         "src/renderer/src/features/gitPush/GitPushManager.ts",
@@ -360,8 +365,8 @@
       "prompt": "为 GitDesk 的进度与状态管理组合式函数创建详细的技术文档。深入解释 useBatchProgress、useRemoteProgress、useRefreshOps、useCopyFeedback、useNumberDraft 等组合式函数的实现机制和设计模式。详细说明批量操作的进度跟踪、远程操作的实时反馈、刷新操作的协调机制、复制反馈的用户体验优化、数字草稿的本地存储。解释响应式状态的管理策略、生命周期清理和资源释放。提供具体的使用示例，包括文件上传、数据同步、用户反馈等场景。说明状态持久化方案和错误恢复机制。",
       "progress_status": "completed",
       "dependent_files": "src/renderer/src/features/gitPush/composables/useBatchProgress.ts,src/renderer/src/features/gitPush/composables/useRemoteProgress.ts,src/renderer/src/features/gitPush/composables/useRefreshOps.ts,src/renderer/src/features/gitPush/composables/useCopyFeedback.ts,src/renderer/src/features/gitPush/composables/useNumberDraft.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "cfe3c827-4fc9-4df3-8fda-abcf5080fbca",
       "layer_level": 1,
       "order": 3,
@@ -381,8 +386,8 @@
       "prompt": "为 GitDesk 的公共组件创建详细文档。详细介绍通用对话框、通知、加载状态、提示框、焦点陷阱等基础功能组件。说明 Markdown 内容渲染组件的实现和安全考虑。解释菜单弹出层组件的使用方法。提供组件的配置选项和样式自定义指南。包含组件的生命周期管理和内存泄漏防护。解释组件的可访问性实现和无障碍支持。",
       "progress_status": "completed",
       "dependent_files": "src/renderer/src/components/ConfirmDialog.vue,src/renderer/src/components/Toast.vue,src/renderer/src/components/Loader.vue,src/renderer/src/components/Tooltip.vue,src/renderer/src/components/FocusTrap.vue,src/renderer/src/features/gitPush/components/common/MenuPopover.vue,src/renderer/src/features/gitPush/components/common/MarkdownContent.vue",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "1ea6d848-b287-4363-a89f-a279b3c0167d",
       "layer_level": 1,
       "order": 3,
@@ -404,8 +409,8 @@
       "prompt": "为 GitDesk 的统计与报告模块创建全面文档。详细说明 LineStatsScanOps 的行数统计扫描算法，如何高效解析 git numstat 输出并计算代码变更指标。解释 LineStatsStore 的 SQLite 缓存机制，包括索引设计、增量更新和性能优化。文档 reportMetrics 的指标聚合算法，如何从原始数据计算出作者贡献、每日趋势等高级统计信息。详细说明 HTML 报表生成器的工作原理，包括图表渲染、样式定制和导出功能。提供具体的代码示例展示如何启动统计扫描、查询分析结果和生成自定义报表。包含大数据量处理的优化策略和内存管理最佳实践。",
       "progress_status": "completed",
       "dependent_files": "src/renderer/src/features/gitPush/managers/LineStatsScanOps.ts,src/renderer/src/features/gitPush/managers/LineStatsStore.ts,src/renderer/src/features/gitPush/reportMetrics/assemble.ts,src/renderer/src/features/gitPush/htmlReport/index.ts,src/renderer/src/features/gitPush/reportChart.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "2158295d-8736-4188-abc2-ee046fafa459",
       "layer_level": 1,
       "order": 3,
@@ -425,8 +430,8 @@
       "prompt": "为 GitDesk 的特定功能组合式函数创建详细的技术文档。深入解释各个独立功能模块的组合式函数实现，包括提交分析、代码报告、一致性审计、仓库链接管理、报告导出、扫描导入、脚本会话、工作区探索、图表滚动、日期拖拽选择、通用确认对话框、键盘导航、Git 配置对话框、IDE 管理、Markdown 文件处理、路径行统计、分页列表、生成消息同步、基础分支对比、标签冲突检测、推送状态视图、提交修复通用逻辑等功能。详细说明每个组合式函数的业务场景、API 接口、参数配置和返回值。提供具体的使用示例和集成模式。解释与其他组合式函数的协作关系和依赖。包含性能优化建议和最佳实践指导。",
       "progress_status": "completed",
       "dependent_files": "src/renderer/src/features/gitPush/composables/useCommitAnalysis.ts,src/renderer/src/features/gitPush/composables/useCodeReport.ts,src/renderer/src/features/gitPush/composables/useConsistencyAudit.ts,src/renderer/src/features/gitPush/composables/useRepoLinks.ts,src/renderer/src/features/gitPush/composables/useReportExport.ts,src/renderer/src/features/gitPush/composables/useScanImport.ts,src/renderer/src/features/gitPush/composables/useScriptSessions.ts,src/renderer/src/features/gitPush/composables/useWorkspaceExplorer.ts,src/renderer/src/features/gitPush/composables/useChartScroll.ts,src/renderer/src/features/gitPush/composables/useDayDragSelect.ts,src/renderer/src/features/gitPush/composables/useGenericConfirm.ts,src/renderer/src/features/gitPush/composables/useDialogKeyboard.ts,src/renderer/src/features/gitPush/composables/useGitConfigDialog.ts,src/renderer/src/features/gitPush/composables/useIdeManagement.ts,src/renderer/src/features/gitPush/composables/useMarkdownFiles.ts,src/renderer/src/features/gitPush/composables/usePathRows.ts,src/renderer/src/features/gitPush/composables/usePagedList.ts,src/renderer/src/features/gitPush/composables/useGeneratedMsgSync.ts,src/renderer/src/features/gitPush/composables/useCompareBaseBranch.ts,src/renderer/src/features/gitPush/composables/useGitTagsConflicts.ts,src/renderer/src/features/gitPush/composables/usePushStatusView.ts,src/renderer/src/features/gitPush/composables/useCommitFixCommon.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "cfe3c827-4fc9-4df3-8fda-abcf5080fbca",
       "layer_level": 1,
       "order": 4,
@@ -463,8 +468,8 @@
       "prompt": "为 GitDesk 的数据索引与查询系统创建详细的技术文档。深入解释 CommitIndex 的增量 NDJSON 存储机制，包括索引文件的格式、版本管理和更新策略。详细说明 LineStatsStore 的 SQLite 缓存设计，包括表结构、索引优化和查询性能调优。解释索引的并发访问控制、脏标记机制和重建策略。提供数据模型的 ER 图和索引结构的可视化图表。包含大规模仓库的性能测试数据和优化建议。说明数据迁移方案和向后兼容性保证。提供故障恢复和数据完整性验证的方法。",
       "progress_status": "completed",
       "dependent_files": "src/renderer/src/features/gitPush/managers/CommitIndex.ts,src/renderer/src/features/gitPush/managers/IndexedCommitLogOps.ts,src/renderer/src/features/gitPush/managers/LineStatsStore.ts,src/renderer/src/features/gitPush/managers/indexDir.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "order": 4,
       "kk_dependent_files": [
         "src/renderer/src/features/gitPush/managers/CommitIndex.ts",
@@ -480,9 +485,9 @@
       "description": "repository-maintenance",
       "prompt": "为 GitDesk 的仓库维护模块创建详细文档。深入解释 BfgOps 如何集成 BFG Repo Cleaner 工具进行历史清理，包括敏感信息检测、大文件识别和批量删除操作。详细说明 RepoCleanOps 的仓库健康检查功能，如何诊断和修复常见的仓库结构问题。文档 useConsistencyAudit 的一致性审计机制，如何验证仓库完整性并修复损坏对象。解释仓库链接管理功能，如何发现和修复断开的远程引用。提供具体的代码示例展示如何执行仓库清理、运行一致性检查和维护仓库健康。包含安全注意事项和回滚策略。",
       "progress_status": "completed",
-      "dependent_files": "src/renderer/src/features/gitPush/managers/BfgOps.ts,src/renderer/src/features/gitPush/managers/RepoCleanOps.ts,src/renderer/src/features/gitPush/composables/useConsistencyAudit.ts,src/renderer/src/features/gitPush/components/RepoCleanPanel/,src/renderer/src/features/gitPush/composables/useRepoLinks.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "dependent_files": "src/renderer/src/features/gitPush/managers/BfgOps.ts,src/renderer/src/features/gitPush/managers/RepoCleanOps.ts,src/renderer/src/features/gitPush/composables/useConsistencyAudit.ts,src/renderer/src/features/gitPush/components/RepoCleanPanel/,src/renderer/src/features/gitPush/composables/useRepoLinks.ts,src/renderer/src/features/gitPush/managers/gitDirDomains.ts,src/renderer/src/features/gitPush/managers/GitExecutor.ts,src/renderer/src/features/gitPush/managers/WorktreeOps.ts,src/renderer/src/features/gitPush/managers/RepoOps.ts,src/renderer/src/features/gitPush/managers/ProjectStore.ts,src/renderer/src/features/gitPush/managers/GitDirWatcher.ts",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "2158295d-8736-4188-abc2-ee046fafa459",
       "layer_level": 1,
       "order": 4,
@@ -491,7 +496,13 @@
         "src/renderer/src/features/gitPush/managers/RepoCleanOps.ts",
         "src/renderer/src/features/gitPush/composables/useConsistencyAudit.ts",
         "src/renderer/src/features/gitPush/components/RepoCleanPanel/",
-        "src/renderer/src/features/gitPush/composables/useRepoLinks.ts"
+        "src/renderer/src/features/gitPush/composables/useRepoLinks.ts",
+        "src/renderer/src/features/gitPush/managers/gitDirDomains.ts",
+        "src/renderer/src/features/gitPush/managers/GitExecutor.ts",
+        "src/renderer/src/features/gitPush/managers/WorktreeOps.ts",
+        "src/renderer/src/features/gitPush/managers/RepoOps.ts",
+        "src/renderer/src/features/gitPush/managers/ProjectStore.ts",
+        "src/renderer/src/features/gitPush/managers/GitDirWatcher.ts"
       ]
     },
     {
@@ -502,8 +513,8 @@
       "prompt": "为 GitDesk 的用户界面组件系统创建全面的文档。详细介绍 Vue 3 组件架构模式，包括基础 UI 组件和业务组件的分层设计。解释组件的属性接口、事件系统、插槽使用和组合式函数封装。详细说明主题系统和样式架构，包括 SCSS 变量、混合器和组件样式组织。提供组件的使用示例和最佳实践。解释响应式设计原则和可访问性支持。包含组件的生命周期管理、状态管理和性能优化技巧。提供自定义主题和样式覆盖的指导。",
       "progress_status": "completed",
       "dependent_files": "src/renderer/src/components/Button.vue,src/renderer/src/components/Dialog.vue,src/renderer/src/components/DatePicker.vue,src/renderer/src/features/gitPush/components/CommitAnalysis/CommitAnalysisCard.vue",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "order": 5,
       "kk_dependent_files": [
         "src/renderer/src/components/Button.vue",
@@ -520,8 +531,8 @@
       "prompt": "为 GitDesk 的项目迁移与脚本模块创建全面文档。详细说明 ProjectTransferOps 如何实现项目的导入导出功能，包括元数据备份、依赖关系处理和版本兼容性检查。解释 ScriptExecutor 的安全脚本执行环境，如何沙箱化运行用户脚本并提供丰富的 API 接口。文档 ScriptSessionStore 的会话管理机制，支持长时间运行的脚本任务和进度追踪。详细说明脚本类型系统和内置 API，包括文件系统访问、Git 操作和外部命令调用。提供具体的代码示例展示如何编写自定义脚本、执行批量操作和管理脚本生命周期。包含安全最佳实践和性能优化建议。",
       "progress_status": "completed",
       "dependent_files": "src/renderer/src/features/gitPush/managers/ProjectTransferOps.ts,src/renderer/src/features/gitPush/managers/ScriptExecutor.ts,src/renderer/src/features/gitPush/managers/ScriptSessionStore.ts,src/renderer/src/features/gitPush/types/scripts.ts,src/renderer/src/features/gitPush/composables/useScanImport.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "parent_id": "2158295d-8736-4188-abc2-ee046fafa459",
       "layer_level": 1,
       "order": 5,
@@ -541,8 +552,8 @@
       "prompt": "为 GitDesk 的组合式逻辑层创建详细的技术文档。深入解释 Composition API 的设计模式和复用策略，包括 Git 操作封装、项目查询调度、卡片数据管理和批量进度跟踪等核心组合式函数的实现原理。详细说明响应式状态管理、副作用处理和错误恢复机制。解释异步操作的并发控制、取消信号和超时处理。提供组合式函数的使用示例和集成模式。说明与 Vue 组件的生命周期集成方式和性能优化策略。包含调试技巧和常见陷阱的避免方法。",
       "progress_status": "completed",
       "dependent_files": "src/renderer/src/features/gitPush/composables/useGitOps.ts,src/renderer/src/features/gitPush/composables/useProjectQueryScheduler.ts,src/renderer/src/features/gitPush/composables/useCardData.ts,src/renderer/src/features/gitPush/composables/useBatchProgress.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "order": 6,
       "kk_dependent_files": [
         "src/renderer/src/features/gitPush/composables/useGitOps.ts",
@@ -559,8 +570,8 @@
       "prompt": "为 GitDesk 的宿主适配层创建详细的技术文档。解释适配器模式的实现原理，以及如何通过 host/* 模块屏蔽不同宿主环境的差异。详细说明应用路径管理、设置存储、SQLite 数据库操作和思源兼容性适配的实现细节。解释插件门面模式的设计，以及如何通过 pluginFacade 提供统一的插件接口。提供在不同宿主环境中部署和配置的指导。包含适配器扩展的示例和最佳实践。说明安全性考虑和权限管理机制。",
       "progress_status": "completed",
       "dependent_files": "src/renderer/src/host/appPaths.ts,src/renderer/src/host/settings.ts,src/renderer/src/host/sqlite.ts,src/renderer/src/host/siyuanShim.ts,src/renderer/src/host/pluginFacade.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "order": 7,
       "kk_dependent_files": [
         "src/renderer/src/host/appPaths.ts",
@@ -578,8 +589,8 @@
       "prompt": "为 GitDesk 的工具函数与类型系统创建全面的参考文档。详细介绍 Git 输出解析器的实现，包括各种 git 命令的输出格式处理和错误映射。解释文件格式处理工具，如 diff 文本处理、文件树遍历和路径操作。说明格式化函数的用途和使用场景，包括日期、数字、文件大小等的本地化格式化。详细介绍 TypeScript 类型定义的组织结构和命名约定。提供各种工具函数的使用示例和最佳实践。包含平台兼容性处理和错误诊断工具的使用方法。",
       "progress_status": "completed",
       "dependent_files": "src/renderer/src/features/gitPush/utils/gitOutput.ts,src/renderer/src/features/gitPush/utils/format.ts,src/renderer/src/features/gitPush/utils/project.ts,src/renderer/src/features/gitPush/types/index.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "order": 8,
       "kk_dependent_files": [
         "src/renderer/src/features/gitPush/utils/gitOutput.ts",
@@ -596,8 +607,8 @@
       "prompt": "为 GitDesk 的测试策略创建详细的指导文档。解释单元测试框架 Vitest 的配置和最佳实践，包括测试环境设置、模拟策略和断言库的使用。详细说明真实 Git 集成测试的设计和实现，包括测试仓库的创建、Git 操作的隔离和清理策略。解释覆盖率收集、基准测试和性能测试的配置方法。提供编写高质量测试用例的指导原则，包括测试数据的准备、异步测试的处理和错误场景的覆盖。包含持续集成中的测试执行和结果报告。",
       "progress_status": "completed",
       "dependent_files": "vitest.config.ts,vitest.setup.ts,src/renderer/src/features/gitPush/managers/GitExecutor.optionalLocks.git.spec.ts,src/renderer/src/features/gitPush/composables/useDayDragSelect.spec.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "order": 9,
       "kk_dependent_files": [
         "vitest.config.ts",
@@ -614,8 +625,8 @@
       "prompt": "为 GitDesk 的构建与部署流程创建详细的操作指南。深入解释 electron-vite 的多目标构建配置，包括主进程和渲染进程的编译选项和优化策略。详细说明 electron-builder 的打包配置，包括 NSIS 安装包和便携版的制作过程。解释自定义构建脚本的作用，如图标子集生成和冒烟测试。提供不同平台（Windows、macOS、Linux）的构建和发布流程。包含 CI/CD 流水线的配置示例和自动化发布策略。说明版本管理、签名和更新的实现方案。提供常见构建问题的故障排除指南。",
       "progress_status": "completed",
       "dependent_files": "electron.vite.config.ts,electron-builder.yml,scripts/smoke.cjs,scripts/build-icon-subset.cjs,package.json",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "order": 10,
       "kk_dependent_files": [
         "electron.vite.config.ts",
@@ -632,14 +643,16 @@
       "description": "performance-optimization",
       "prompt": "为 GitDesk 的性能优化与监控创建专业的技术文档。基于性能审查报告，详细分析大仓库处理的性能瓶颈和优化策略。解释 GitExecutor 的并发控制机制，包括本地和网络双池限流、任务队列管理和资源回收策略。说明内存使用优化技术，包括大数据集的流式处理、缓存策略和垃圾回收调优。提供性能监控工具的集成方法和关键指标的采集方案。包含性能基准测试的设计和执行方法。提供性能问题的诊断工具和调试技巧。解释前端渲染性能优化和后端 I/O 优化的最佳实践。",
       "progress_status": "completed",
-      "dependent_files": "docs/GIT-PERFORMANCE-REVIEW-2026-11-16.md,src/renderer/src/features/gitPush/managers/GitExecutor.ts,src/renderer/src/utils/timerRegistry.ts",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "dependent_files": "docs/GIT-PERFORMANCE-REVIEW-2026-11-16.md,src/renderer/src/features/gitPush/managers/GitExecutor.ts,src/renderer/src/utils/timerRegistry.ts,src/renderer/src/features/gitPush/utils/gitOutput.ts,src/renderer/src/features/gitPush/utils/gitOutput.spec.ts",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "order": 11,
       "kk_dependent_files": [
         "docs/GIT-PERFORMANCE-REVIEW-2026-11-16.md",
         "src/renderer/src/features/gitPush/managers/GitExecutor.ts",
-        "src/renderer/src/utils/timerRegistry.ts"
+        "src/renderer/src/utils/timerRegistry.ts",
+        "src/renderer/src/features/gitPush/utils/gitOutput.ts",
+        "src/renderer/src/features/gitPush/utils/gitOutput.spec.ts"
       ]
     },
     {
@@ -650,8 +663,8 @@
       "prompt": "为 GitDesk 项目创建全面的开发者指南。详细说明代码规范和最佳实践，包括 TypeScript 编码规范、Vue 组件开发模式和命名约定。解释项目的目录结构和模块组织原则，帮助新贡献者快速理解代码布局。提供调试技巧和常用工具的介绍，包括 VS Code 配置、调试器使用和日志分析方法。说明 Git 工作流和分支策略，包括提交信息规范和代码审查流程。包含常见开发问题的故障排除指南和解决方案。提供扩展开发的指导和插件接口的使用说明。解释如何参与社区贡献和问题反馈的流程。",
       "progress_status": "completed",
       "dependent_files": "AGENTS.md,src/main/paths.ts,src/renderer/src/env.d.ts,.gitignore",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z",
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z",
       "order": 12,
       "kk_dependent_files": [
         "AGENTS.md",
@@ -671,8 +684,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "3edd44ff-132d-45e3-97a0-1df8ddee6ffc",
@@ -683,8 +696,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "45a2f540-8271-4c02-a267-a3deb9375912",
@@ -695,8 +708,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "a74836d9-6b19-411b-b9a3-d86817bf3ec9",
@@ -707,8 +720,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "ecce430f-8b4d-4c9d-a9dd-2e29f53eb95e",
@@ -719,8 +732,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "100dd6d1-2f93-47b5-a9f3-56efb14d34e5",
@@ -731,8 +744,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "2d99243f-7043-4955-ba78-a9e2964c1f55",
@@ -743,8 +756,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "53275b48-8c6a-4236-8f88-cb2a77abbdcf",
@@ -755,8 +768,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "5525ca74-26d2-4c99-9aa4-bdf3ffa9d678",
@@ -767,8 +780,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "96645cd6-b621-4f57-9b3c-0f7193d404a6",
@@ -779,8 +792,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "124dc956-e323-4ddd-b6d1-60a17ff8b11c",
@@ -791,8 +804,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "61d0f12c-b407-4853-991b-8a25a9f11c4a",
@@ -803,8 +816,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "834a749b-09b3-4b02-a611-d675d1adf824",
@@ -815,8 +828,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "890ddab3-c50e-48ca-865d-cef2e68e6f9b",
@@ -827,8 +840,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "fadb19e3-378a-41c8-8caf-09b631570d07",
@@ -839,8 +852,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "1bbbb268-2d2e-4ebf-9710-40720ed9acef",
@@ -851,8 +864,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "2158295d-8736-4188-abc2-ee046fafa459",
@@ -863,8 +876,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "4d77cc07-21d3-446d-ad51-dba615586762",
@@ -875,8 +888,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "d262e950-04ca-40c4-99cf-1247c677bb01",
@@ -887,8 +900,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "f6cff987-c217-4ad6-980b-95ba060f6f12",
@@ -899,8 +912,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "6c1f56e8-ffcf-4cb1-9324-bce2f07a0c72",
@@ -911,8 +924,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "7445d3a2-b61a-46ea-80e1-1bf12a331c44",
@@ -923,8 +936,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "fb21fcc3-41ca-47bb-906e-b3449025415d",
@@ -935,8 +948,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "1ea6d848-b287-4363-a89f-a279b3c0167d",
@@ -947,8 +960,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "5b1c164c-9e76-42bf-8cc0-74e0c798f365",
@@ -959,8 +972,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "cfe3c827-4fc9-4df3-8fda-abcf5080fbca",
@@ -971,8 +984,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "89975e3f-d3ff-498c-802a-23db3eeb6073",
@@ -983,8 +996,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "5218b2e3-3b2b-48b9-a92f-fd9005ab557d",
@@ -995,8 +1008,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "f42b2e62-26aa-4189-85b9-036013de82b3",
@@ -1007,8 +1020,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "f4e036a8-9299-486d-9262-773d6eb283f1",
@@ -1019,8 +1032,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "fe749c07-6c8e-491f-9c3f-57860a9eec8f",
@@ -1031,8 +1044,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": "509e4ca6-b7a5-47bf-9fdc-fee0b1811511",
@@ -1043,8 +1056,8 @@
       "progress_status": "completed",
       "repo_id": "4510ef2f-e237-c54a-69fc-4d7186155e65",
       "reference_count": 0,
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     }
   ],
   "knowledge_relations": [
@@ -1055,8 +1068,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 2,
@@ -1065,8 +1078,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 3,
@@ -1075,8 +1088,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 4,
@@ -1085,8 +1098,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 5,
@@ -1095,8 +1108,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 6,
@@ -1105,8 +1118,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 7,
@@ -1115,8 +1128,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 8,
@@ -1125,8 +1138,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 9,
@@ -1135,8 +1148,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 10,
@@ -1145,8 +1158,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 11,
@@ -1155,8 +1168,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 12,
@@ -1165,8 +1178,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 13,
@@ -1175,8 +1188,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 14,
@@ -1185,8 +1198,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 15,
@@ -1195,8 +1208,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 16,
@@ -1205,8 +1218,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 17,
@@ -1215,8 +1228,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 18,
@@ -1225,8 +1238,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     },
     {
       "id": 19,
@@ -1235,8 +1248,8 @@
       "source_type": "WIKI_ITEM",
       "target_type": "WIKI_ITEM",
       "relationship_type": "PARENT_CHILD",
-      "gmt_create": "2026-11-16T04:05:48Z",
-      "gmt_modified": "2026-11-16T04:05:48Z"
+      "gmt_create": "2026-11-16T06:30:20Z",
+      "gmt_modified": "2026-11-16T06:30:20Z"
     }
   ]
 }

@@ -4,13 +4,13 @@
 
 关键脚本定义于 `package.json`：
 - `dev` / `start` / `build` — electron-vite 开发预览与生产构建
-- `build:win` — 先执行 electron-vite build，再调用 `electron-builder --win`
-- `typecheck` — 并行运行 `typecheck:node`（tsconfig.node.json）与 `typecheck:web`（tsconfig.web.json）
+- `build:win` — 先执行 `electron-vite build`，再调用 `electron-builder --win`
+- `typecheck:node` / `typecheck:web` / `typecheck` — 串行运行两份 tsconfig 的类型检查
 - `test` / `test:watch` — vitest run / watch
 - `icons:build` — 扫描源码中 mdi/ph 图标字面量，生成子集 JSON
 - `smoke` / `smoke:app` / `gate:it` — 冒烟门禁与集成测试入口
 
-依赖锁定由 pnpm 管理（`pnpm-lock.yaml` + `pnpm-workspace.yaml`）。`.npmrc` 存在但内容未展开；根目录无 Makefile / Dockerfile / CI YAML。
+依赖锁定由 pnpm 管理（`pnpm-lock.yaml` + `pnpm-workspace.yaml`）。根目录无 Makefile / Dockerfile / CI YAML。
 
 ## 2. 核心配置
 
@@ -33,6 +33,12 @@
 
 ### tsconfig 拆分
 - `tsconfig.json`（根）、`tsconfig.node.json`（Node/Electron 主进程）、`tsconfig.web.json`（Vite 渲染进程）三份独立配置，分别对应 Node API 与浏览器 API 的差异化类型检查。
+
+### vitest.config.ts
+- 别名与 `electron.vite.config.ts` 保持一致，避免测试中出现两套路径规则。
+- `include: ["src/renderer/src/**/*.spec.ts"]`，仅收集 `.spec.ts` 文件。
+- `environment: "node"`，测试在 Node 环境运行。
+- `testTimeout: 45000`，注释说明真实 git 用例会 spawn 多个 git 进程，Windows 上需 45s 容错但仍能发现真正挂起。
 
 ## 3. 构建脚本
 
@@ -61,6 +67,7 @@
 - **图标数据不可手动编辑**：`scripts/build-icon-subset.cjs` 注释要求“新增/修改图标后运行 `pnpm icons:build` 重新生成，不要手改 iconData.json”。
 - **冒烟门禁必须通过**：`scripts/smoke.cjs` 对 sqlite/git/fs.watch 三项能力任一失败即 `app.exit(1)`，可作为 CI gate 使用。
 - **渲染产物不依赖运行时 node_modules**：`electron-builder.yml` 的 `files` 仅包含 `out/**/*` 和 `package.json`，配合 `asar: true`，意味着 electron-vite 已把所有前端依赖打包进 bundle。
+- **测试路径别名必须与构建保持一致**：`vitest.config.ts` 的别名复制自 `electron.vite.config.ts`，注释明确要求避免测试里出现两套路径规则。
 
 ## 6. 缺失项
 

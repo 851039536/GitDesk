@@ -2,13 +2,13 @@
 
 GitDesk 渲染进程使用 **Vue 3 + SCSS** 构建自研组件库（`src/renderer/src/components/`，约 54 个 UI 组件），并通过 `src/renderer/src/features/gitPush/styles/` 承载业务面板样式。主题系统基于 CSS 自定义属性（CSS Variables）命名空间 `--b3-*`，由 `components/kit/theme.ts` 在运行时注入明暗两套变量，并在 `<html>` 上切换 `data-theme="dark"`。
 
-样式预处理走 electron-vite → sass；无 Tailwind、无 CSS-in-JS，也不依赖第三方 UI 框架（除 Chart.js 图表）。图标来自 Iconify（`components/kit/iconify.ts` / `icons.ts`），通过 `IconWrapper.vue` 统一封装。
+样式预处理走 electron-vite → sass；无 Tailwind、无 CSS-in-JS，也不依赖第三方 UI 框架（除 Chart.js 图表）。图标来自 Iconify（`components/focustrap/kit/iconify.ts` / `iconify.ts`），通过 `IconWrapper.vue` 统一封装。
 
 ## 2. 关键文件与包
 
 - 全局入口：`src/renderer/src/index.scss` — 引入 gitPush 共享基座、定义 `:root`、`body`、`.app-shell` 等根样式
 - Token 转发壳：`src/renderer/src/_variables.scss` → `@forward "./components/kit/variables"`，保留全项目 336 处旧引用路径不变
-- 组件库 Token/mixins：`src/renderer/src/components/kit/variables.scss`（真源）、`_mixins.scss`、`_overlay.scss`
+- 组件库 Token/mixins：`src/renderer/src/components/kit/variables.scss`（真源）、`mixins.scss`、`_overlay.scss`
 - 主题运行时：`src/renderer/src/components/kit/theme.ts`（注入 `--b3-*` 变量、注册 `[data-theme="dark"]`）
 - 业务样式入口：`src/renderer/src/features/gitPush/styles/index.scss` + `variables.scss`（透传全局 token）
 - 每个组件一对 `.vue` + `styles/<Component>.scss`，共 54 对
@@ -25,15 +25,20 @@ GitDesk 渲染进程使用 **Vue 3 + SCSS** 构建自研组件库（`src/rendere
 
 ### 3.2 设计 Token 分层
 
-Token 真源在 `components/kit/variables.scss`，包含字号阶梯 `$t-2xs/$t-xs/$t-sm/$t-base/$t-lg/$t-xl/$t-2xl`、间距 `$s-px2/$s-px6/$s-px10/$s-2/$s-3/$s-4`、圆角 `$r-base`、字体 `$ff-zh/$ff-mono` 等。
+Token 真源在 `components/kit/variables.scss`，包含字号阶梯 `$t-2xs/$t-xs/$t-sm/$t-base/$t-lg/$t-xl/$t-2xl/$t-3xl/$t-4xl`、间距 `$s-px2/$s-px6/$s-px10/$s-2/$s-3/$s-4`、圆角 `$r-base`、字体 `$ff-zh/$ff-mono` 等。
+
+命名规范（短名制，2026-09 起全库统一；旧长名已全部移除）：`$c-*` 颜色、`$ff-*` 字体族、`$t-*` 字号、`$fw-*` 字重、`$lh-*` 行高、`$r-*` 圆角、`$s-*` 间距、`$bp-*` 断点。
+
+「px」后缀 = 绝对值（`$s-px10 = 10px`）；无 px 后缀 = 4px 进制档位（`$s-4 = 1rem = 16px`）。
 
 组件内部非标准尺寸用语义别名桥接，例如 `_mixins.scss` 中的 `$gap-xs: $s-px6`、`$spacing-2_5: $s-px10`，注释写明“取值统一来自全局 Token”。
 
 ### 3.3 主题策略
 
 - 所有颜色一律取 `--b3-*` 主题变量（`index.scss` 注释强调：“这样 index.scss 不参与主题判定，暗色切换只需给 <html data-theme="dark">”）。
-- `theme.ts` 同时支持 `[data-theme="dark"]` 和 `.dark` 两种手动挂暗色的方式（迁移指南文档也记录了这一点）。
-- 图表检测当前主题通过读取 `html.getAttribute("data-theme-mode")` 并 `MutationObserver` 监听 `data-theme-mode` / class 变更。
+- `theme.ts` 同时支持 `[data-theme="dark"]`、`.dark` 和 `prefers-color-scheme: dark` 三种暗色触发条件。
+- 主题注入采用三层保险：宿主已定义 `--b3-theme-primary` 或根元素带 `b3-theme-*` 类时跳过；注入内容包在 `@layer siyuan-kit-theme` 内；style 节点 prepend 到 document.head 首位，保证宿主后加载样式胜出。
+- 注入后还通过 `scheduleHostRecheck` 在 load 事件后再次检测宿主主题，若发现宿主持有则自动摘掉自身 style 节点，防止自我覆盖。
 
 ### 3.4 命名与选择器
 
@@ -56,8 +61,7 @@ Token 真源在 `components/kit/variables.scss`，包含字号阶梯 `$t-2xs/$t-
 - **focus 环优先边框而非 box-shadow**：`focus-ring` mixin 使用 `border-color` + `outline: none`，配合 `&:focus-visible` 仅在键盘导航时显示（来源：`Button.scss`、`_mixins.scss`）。
 - **z-index 分层**：局部遮罩 `z-local-overlay: 10`，select 下拉 `z-select-dropdown: 1000`，全屏遮罩硬编码 `z-index: 10000`（来源：`_mixins.scss`、`_overlay.scss`）。
 - **过渡动画统一时长**：交互反馈 transition 为 `all 0.12s`，spinner 动画为 `0.6s linear infinite`（来源：`_mixins.scss`）。
-- **图标通过 IconWrapper 组件**：`components/IconWrapper.vue` 与 `components/kit/icons.ts` 统一管理 Iconify 图标加载，避免直接在模板中引用原始 SVG（来源：组件目录结构）。
-
-## 5. 适用性判断
-
-本仓库是一个 Electron + Vue 3 桌面客户端，拥有完整的组件库样式体系、SCSS 模块化组织、CSS 变量主题系统与业务面板样式，完全符合前端样式分类范畴。
+- **图标通过 IconWrapper 组件**：`components/IconWrapper.vue` 与 `components/focustrap/kit/icons.ts` 统一管理 Iconify 图标加载，避免直接在模板中引用原始 SVG（来源：组件目录结构）。
+- **默认主题注入可被宿主覆盖**：`theme.ts` 在 SSR 安全（document 不存在直接返回）前提下，通过 `applyDefaultTheme()` 副作用自动注入；若宿主已提供主题则完全 no-op，避免污染（来源：`theme.ts` 顶层注释）。
+- **Codex 主题语义色**：`variables.scss` 定义暖色风格语义色 `$c-primary`（暖黑）、`$c-accent`（琥珀金）、`$c-danger`（红）、`$c-success`（绿）、`$c-warning`（琥珀黄）、`$c-info`（蓝），作为 `--b3-*` 变量的 fallback（来源：`variables.scss` 颜色区块）。
+- **GitPush 面板共享样式收口**：`features/gitPush/styles/index.scss` 集中引入 Buttons / Shared / Dialog / Form / StatsPanel / WorkspaceExplorer / MarkdownContent / RepoCleanPanel / CommitRuleCheckPanel / CommitAnalysisPanel / LineStatsPanel 等跨组件全局规则，避免重复展开（来源：文件注释）。

@@ -7,9 +7,7 @@ source_files: []
 depends_on: []
 related_to:
     - path: renderer/git_push_feature/report_metrics
-      reason: html_report_generator 将 report_metrics 产出的 CodeReportData 纯函数式渲染为 HTML，两者共享同一份数据契约
-    - path: renderer/git_push_feature/view_components/code_report
-      reason: CodeReport 视图直接调用 htmlReport 模块的 renderHtmlReport 函数导出单文件 HTML 报告
+      reason: htmlReport/svgCharts.ts 与 sections.ts 复用 reportMetrics 的 calcMovingAverage7、collapseDailyStats、countFileLines 纯函数，将已聚合数据渲染为 HTML。
 kk_module_id: 4e41308b-74e3-4a79-b2f3-4db33748a885
 kk_ordinal: 4
 kk_cards:

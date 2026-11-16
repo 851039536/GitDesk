@@ -7,9 +7,9 @@ source_files: []
 depends_on: []
 related_to:
     - path: scripts_and_docs
-      reason: scripts/it.cjs 集成门禁通过 GITDESK_IT 模式驱动 main_process 的 runIntegrationGate 执行真实 Git 链路，smoke 模式由 scripts 触发并读取 __gitdeskSelfCheck
-    - path: renderer
-      reason: 主进程通过 IPC 暴露 getPaths / getInfo / pickDirectory 等通道，渲染进程经 window.desktop 调用（src/main/ipc.ts 与 src/renderer/src/host/appPaths.ts 双向协作）
+      reason: smoke.cjs 用 Electron 启动隐藏窗口加载 data URL 执行渲染端自检；main/index.ts 在 dev 模式以 {ui:probe} 参数 loadFile renderer/index.html，两者共同驱动同一渲染入口完成冒烟门禁。
+    - path: renderer/app_shell
+      reason: App.vue 通过 window.desktop.getPaths() 调用主进程暴露的 IPC 能力，主进程 ipc.ts 注册 getPaths/quit/pickDirectory/openExternal 等 handler，形成渲染→主进程的跨进程边界。
 kk_module_id: 023ccbc3-2e5c-41f9-a9cc-865633e82a5c
 kk_cards:
     architecture_design:

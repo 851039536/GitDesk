@@ -8,6 +8,7 @@
 - [useGitPush.ts](file://src/renderer/src/features/gitPush/composables/useGitPush.ts)
 - [useGitStats.ts](file://src/renderer/src/features/gitPush/composables/useGitStats.ts)
 - [useRemoteProgress.ts](file://src/renderer/src/features/gitPush/composables/useRemoteProgress.ts)
+- [gitRefs.ts](file://src/renderer/src/features/gitPush/types/gitRefs.ts)
 - [GitExecutor.ts](file://src/renderer/src/features/gitPush/managers/GitExecutor.ts)
 </cite>
 
@@ -67,7 +68,7 @@ graph TB
 - [useGitPush.ts:10-124](file://src/renderer/src/features/gitPush/composables/useGitPush.ts#L10-L124)
 - [useGitOps.ts:1-298](file://src/renderer/src/features/gitPush/composables/useGitOps.ts#L1-L298)
 - [useGitHandlers.ts:1-330](file://src/renderer/src/features/gitPush/composables/useGitHandlers.ts#L1-L330)
-- [useGitProbe.ts:1-450](file://src/renderer/src/features/gitPush/composables/useGitProbe.ts#L1-L450)
+- [useGitProbe.ts:1-861](file://src/renderer/src/features/gitPush/composables/useGitProbe.ts#L1-L861)
 - [useGitStats.ts:1-200](file://src/renderer/src/features/gitPush/composables/useGitStats.ts#L1-L200)
 - [useRemoteProgress.ts:1-200](file://src/renderer/src/features/gitPush/composables/useRemoteProgress.ts#L1-L200)
 - [GitExecutor.ts:1-200](file://src/renderer/src/features/gitPush/managers/GitExecutor.ts#L1-L200)
@@ -91,7 +92,7 @@ graph TB
 - [useGitPush.ts:10-124](file://src/renderer/src/features/gitPush/composables/useGitPush.ts#L10-L124)
 - [useGitOps.ts:1-298](file://src/renderer/src/features/gitPush/composables/useGitOps.ts#L1-L298)
 - [useGitHandlers.ts:1-330](file://src/renderer/src/features/gitPush/composables/useGitHandlers.ts#L1-L330)
-- [useGitProbe.ts:1-450](file://src/renderer/src/features/gitPush/composables/useGitProbe.ts#L1-L450)
+- [useGitProbe.ts:1-861](file://src/renderer/src/features/gitPush/composables/useGitProbe.ts#L1-L861)
 - [useGitStats.ts:1-200](file://src/renderer/src/features/gitPush/composables/useGitStats.ts#L1-L200)
 - [useRemoteProgress.ts:1-200](file://src/renderer/src/features/gitPush/composables/useRemoteProgress.ts#L1-L200)
 - [GitExecutor.ts:1-200](file://src/renderer/src/features/gitPush/managers/GitExecutor.ts#L1-L200)
@@ -131,7 +132,7 @@ sequenceDiagram
 **图示来源**
 - [useGitHandlers.ts:1-330](file://src/renderer/src/features/gitPush/composables/useGitHandlers.ts#L1-L330)
 - [useGitOps.ts:1-298](file://src/renderer/src/features/gitPush/composables/useGitOps.ts#L1-L298)
-- [useGitProbe.ts:1-450](file://src/renderer/src/features/gitPush/composables/useGitProbe.ts#L1-L450)
+- [useGitProbe.ts:1-861](file://src/renderer/src/features/gitPush/composables/useGitProbe.ts#L1-L861)
 - [useRemoteProgress.ts:1-200](file://src/renderer/src/features/gitPush/composables/useRemoteProgress.ts#L1-L200)
 - [GitExecutor.ts:200-659](file://src/renderer/src/features/gitPush/managers/GitExecutor.ts#L200-L659)
 
@@ -283,10 +284,10 @@ flowchart TD
 ```
 
 **图示来源**
-- [useGitProbe.ts:1-450](file://src/renderer/src/features/gitPush/composables/useGitProbe.ts#L1-L450)
+- [useGitProbe.ts:1-861](file://src/renderer/src/features/gitPush/composables/useGitProbe.ts#L1-L861)
 
 **章节来源**
-- [useGitProbe.ts:1-450](file://src/renderer/src/features/gitPush/composables/useGitProbe.ts#L1-L450)
+- [useGitProbe.ts:1-861](file://src/renderer/src/features/gitPush/composables/useGitProbe.ts#L1-L861)
 
 ### useGitStats：单次遍历统计视图
 useGitStats 将多个统计指标合并到一次 computed 遍历中，避免多个 computed 各自遍历 projects 数组带来的额外开销。它：
@@ -423,7 +424,7 @@ graph LR
 - [useGitPush.ts:10-124](file://src/renderer/src/features/gitPush/composables/useGitPush.ts#L10-L124)
 - [useGitOps.ts:1-298](file://src/renderer/src/features/gitPush/composables/useGitOps.ts#L1-L298)
 - [useGitHandlers.ts:1-330](file://src/renderer/src/features/gitPush/composables/useGitHandlers.ts#L1-L330)
-- [useGitProbe.ts:1-450](file://src/renderer/src/features/gitPush/composables/useGitProbe.ts#L1-L450)
+- [useGitProbe.ts:1-861](file://src/renderer/src/features/gitPush/composables/useGitProbe.ts#L1-L861)
 - [useGitStats.ts:1-200](file://src/renderer/src/features/gitPush/composables/useGitStats.ts#L1-L200)
 - [GitExecutor.ts:1-200](file://src/renderer/src/features/gitPush/managers/GitExecutor.ts#L1-L200)
 
@@ -451,7 +452,7 @@ GitExecutor 将网络命令与本地命令放入两个池：
 GitExecutor 默认注入 GIT_OPTIONAL_LOCKS=0，避免后台 git status 顺手回写 index 引发的连锁反应。该开关可通过 setOptionalLocksDisabled 控制，便于 A/B 对照。
 
 **章节来源**
-- [useGitProbe.ts:1-450](file://src/renderer/src/features/gitPush/composables/useGitProbe.ts#L1-L450)
+- [useGitProbe.ts:1-861](file://src/renderer/src/features/gitPush/composables/useGitProbe.ts#L1-L861)
 - [GitExecutor.ts:200-659](file://src/renderer/src/features/gitPush/managers/GitExecutor.ts#L200-L659)
 - [useRemoteProgress.ts:1-200](file://src/renderer/src/features/gitPush/composables/useRemoteProgress.ts#L1-L200)
 
@@ -478,7 +479,7 @@ GitExecutor 默认注入 GIT_OPTIONAL_LOCKS=0，避免后台 git status 顺手�
 - [GitExecutor.ts:1-200](file://src/renderer/src/features/gitPush/managers/GitExecutor.ts#L1-L200)
 - [GitExecutor.ts:450-659](file://src/renderer/src/features/gitPush/managers/GitExecutor.ts#L450-L659)
 - [useRemoteProgress.ts:1-200](file://src/renderer/src/features/gitPush/composables/useRemoteProgress.ts#L1-L200)
-- [useGitProbe.ts:1-450](file://src/renderer/src/features/gitPush/composables/useGitProbe.ts#L1-L450)
+- [useGitProbe.ts:1-861](file://src/renderer/src/features/gitPush/composables/useGitProbe.ts#L1-L861)
 
 ## 结论
 GitDesk 的 Git 操作组合式函数以 useGitPush 为聚合入口，将项目 CRUD、Git 操作、标签冲突、统计视图解耦为独立领域；useGitOps 承担本地与远程操作封装，useGitHandlers 专注 UI 交互与错误包装，useGitProbe 负责高效探测，useGitStats 负责统计视图计算。底层 GitExecutor 提供双池并发、超时、取消、可选锁抑制与诊断统计，形成从 UI 到子进程的完整闭环。

@@ -12,12 +12,6 @@ kk_cards:
     architecture_design:
         id: 0b2e9347-0824-477c-a281-0590b706e450
         title: GitDesk 渲染进程（Electron Renderer）
-    coding_conventions:
-        id: 7dcf2e36-a301-4b8d-a5e4-5db92e68ed49
-        title: GitDesk 渲染进程（Electron Renderer）
     overview:
         id: 18903fdd-45cc-456b-870f-f019aca91329
-        title: GitDesk 渲染进程（Electron Renderer）
-    tech_stack:
-        id: 2527a982-ee10-4b64-976f-c6545b6b49f1
         title: GitDesk 渲染进程（Electron Renderer）

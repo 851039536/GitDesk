@@ -5,7 +5,11 @@ scope:
     - src/renderer/src/features/gitPush/composables/
 source_files: []
 depends_on: []
-related_to: []
+related_to:
+    - path: renderer/git_push_feature/view_components/list_view
+      reason: ListView 手风琴项目卡片与拉取/推送面板通过 composables 提供的 useProject/usePush/useStash 组合式函数触发 Git 操作并刷新状态。
+    - path: renderer/git_push_feature/managers
+      reason: composables 中 Git 操作组合式函数（如 usePush/useGit）调用 managers 暴露的 GitExecutor/ScriptSessionStore 进行子进程调度与会话管理。
 kk_module_id: 0f35ff55-4f79-454b-89b6-ea8085b20df9
 kk_ordinal: 2
 kk_cards:

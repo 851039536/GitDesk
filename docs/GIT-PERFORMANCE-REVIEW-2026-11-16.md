@@ -3,7 +3,11 @@
 > 审查日期：2026-11-16
 > 审查对象：`src/renderer/src/features/gitPush/`（桌面端）
 > 审查方式：静态阅读 + 调用链盘点 + 与上游 `docs/completed/gitPush-memory-cpu-review.md` 对照
-> 本轮只产出方案，未修改任何源码，也未改动插件侧文件。
+> 初版（09:07）只产出方案，未修改任何源码，也未改动插件侧文件。
+>
+> **2026-11-16 下午更新**：本文档已从「一次性审查稿」转为「实施台账」——
+> 新增 §0.5 实施状态（逐项状态、落点、实施中发现的偏离），§4/§6/§7 同步标注完成情况。
+> 正文的方案描述**保留原样不再改写**，便于对照「当初计划」与「实际做法」的差异。
 
 ## 0. 结论摘要
 
@@ -34,6 +38,77 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
+## 0.5 实施状态（2026-11-16 下午更新）
+
+### 进度总览
+
+| 阶段 | 已完成 / 总项 | 未做项 |
+| --- | --- | --- |
+| A | 4 / 4 | — |
+| B | 5 / 7 | P2-3（porcelain `-z` 归一）、P2-6（判断拉取走 v2） |
+| C | 4 / 5 | P2-2（读失败语义）；另「fsmonitor 评估」属可选项，未启动 |
+| P3 | 5 / 9 | 写锁 key 归一、`chains` 回收、`execGit` 同步抛错计数、「全部」列表分页 |
+
+两侧均为「桌面端做完并跑通门禁 → 一次性同步插件侧」，每次同步前逐文件 `diff` 决定
+「整文件覆盖 / 补丁应用 / 手工套用」，`AGENTS.md` 的跨仓流程未被绕过。
+
+### 逐项状态
+
+| 项 | 状态 | 主要落点 | 备注 |
+| --- | --- | --- | --- |
+| P1-1 watcher 目标与事件语义 | ✅ | `managers/GitDirWatcher.ts`、`managers/gitDirDomains.ts`（新增）、`useGitProbe.handleWatchChange` | 优先 `fs.watch(gitDir,{recursive:true})`，回调带变化路径；fetch 只标 `pushStatus` 并直接重查 |
+| P1-2 optional locks | ✅ | `GitExecutor.buildEnv` | 默认注入 `GIT_OPTIONAL_LOCKS=0`，带 A/B 开关；调用方显式给值可覆盖 |
+| P1-3 一致性分析批量 | ✅（做法与文档不同） | `useConsistencyAudit`、`WorktreeOps.getRefSnapshot`、`utils/gitOutput.parseRefSnapshot`、`types/gitRefs.ts` | 见下方「偏离 3」 |
+| P1-4 探测并发 | ✅ | `useGitProbe.runPollRoundNow` | `poolProcess(projects, 3, …)` + 单项目 10s 超时 |
+| P1-5 状态写入去重 | ✅（需配套补充） | `utils/queryStateCompare.ts`（新增）、`useProjectQueryScheduler`、`types/queryScheduler` | 见下方「偏离 1」 |
+| P1-6 预检批量 ref | ✅ | `RemoteOps.preflightPush` / `readRemoteTrackingShas` | `1+2R` → `2+R`，用例锁住「`rev-parse --verify` 0 次」 |
+| P2-1 项目 JSON 写放大 | ✅ | `ProjectStore.recordLastActivity / refreshRemotes / applyRemotesToProject` | `remote -v` 移出写锁；远程映射未变不落盘；UI 侧时间未变即早退 |
+| P2-2 读失败语义 | ⏳ 未做 | — | 需先清点 6 处 `catch { return [] }` 的调用面 |
+| P2-3 porcelain v2 + `-z` | ⏳ 未做 | — | 两侧共享解析契约，建议单独一批 |
+| P2-4 quotepath 统一注入 | ✅ | `GitExecutor.applyDefaultConfig` | 34 处 → 1 处；`execGitStreaming` 刻意不注入 |
+| P2-5 索引状态不载入段 | ✅ | `CommitIndex.getCommitCountWithoutLoading`、`IndexMeta.commitCount`、`GitPushManager.getIndexStatus` | 旧 meta 回填走一次行数统计，不构造段 |
+| P2-6 SmartPullOps 改 v2 | ⏳ 未做 | — | 少 1 进程/次，但属「会不会覆盖用户代码」的路径 |
+| P2-7 分支解析进程数 | ✅（未统一 HistoryRewriter） | `GitExecutor.getCurrentBranch` | 见下方「偏离 4」 |
+| P2-8 Tag 读取收敛 | ✅ | `RepoOps.getTags`（`for-each-ref --count`）、`getRemoteTags`（`--refs`） | 新增 `managers/tags.git.spec.ts` |
+| P2-9 路径查找 O(N) | ✅ | `ProjectStore.findProjectByPath` + `pathIndex` | 随 `invalidateProjectCache` 一起失效 |
+| §7.1 进程计数探针 | ✅ | `GitExecutor.getGitStats/resetGitStats` → `window.__gitdeskGitStats` | 只读诊断，不进 UI |
+
+### 实施中发现的偏离（文档原方案需要修正的地方）
+
+1. **P1-5 单靠「引用不变」会造成 diff 永久陈旧。**
+   用户把同一个已修改文件再改一次时，`WorkingTreeInfo` 快照完全相同（路径/状态/计数都没变）、
+   但 diff 内容已变。原先 `watch(workingTrees[id])` 兼作 diff 缓存失效信号，去重后这个信号就废了。
+   补法：新增按项目的 `workingTreeEpoch`（每查询一次 +1），diff 缓存改看它，其余派生计算仍看对象引用。
+2. **P1-1 必须同时过滤噪音路径。**
+   递归监听整棵 gitdir 后，一次 fetch 会写 `objects/**`、`logs/**`、`config`、`*.lock`；
+   按「未识别即全标脏」处理，一次 fetch 依然会重载全部域（实测 25 条事件里大半是噪音）。
+   现按前缀/文件白名单忽略，同时**忽略 `refs` 根目录事件**（同一批里必有具体 ref 路径给出精确分类）。
+3. **P1-3 不能用 `%(ahead-behind:HEAD)`。**
+   它只能算当前分支；一致性分析要覆盖全部本地分支。改用「一次 `for-each-ref` 同时取本地分支与
+   远程跟踪 ref 的 sha，**相等即同步**」，非同步的对才跑 `rev-list`。健康仓库里 rev-list 直接归零，
+   比原方案的「固定 2 次」更强，且没有引入新的批量解析契约。
+4. **P2-7 不统一 `HistoryRewriter`。**
+   那里 `branch === "HEAD"` 还参与 `tempRef: refs/gprw/${branch}`；改成 `getCurrentBranch` 的空串
+   会生成非法 ref。省 1 进程/次历史重写，不值这个风险，已在代码注释里写明。
+5. **P1-2 的「index 回写」是实测事实，不是推测。**
+   内容不变、只改 mtime 时，默认 `git status` 会回写 `.git/index`；注入 `GIT_OPTIONAL_LOCKS=0` 后不回写。
+   `GitExecutor.optionalLocks.git.spec.ts` 用「开/关两种情形必须可分辨」锁住，避免断言退化成空断言。
+
+### 验证基线（截至 2026-11-16 下午）
+
+| 侧 | 命令 | 结果 |
+| --- | --- | --- |
+| 桌面 | `pnpm typecheck` | 通过 |
+| 桌面 | `pnpm test` | 64 文件 / 825 例全绿 |
+| 桌面 | `pnpm build` + `smoke:app` + `gate:it` | 全通过 |
+| 插件 | `pnpm typecheck` | 通过 |
+| 插件 | `pnpm test` | 84 文件 / 1238 例全绿（未跑 build，按 `AGENTS_BUILD.md` 交人工） |
+
+两侧 `features/gitPush` 对账（内容级，忽略 CRLF）：**28 个同名文件不一致**（均为既有合理分叉）
++ 仅桌面 25 项 + 仅插件 7 项。
+
+---
+
 ## 1. 基线：哪些已经是优化过的
 
 审查时先确认“不是漏看”，以下能力已经存在，后续方案不应重复实现：
@@ -56,7 +131,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ## 2. P1：建议下一阶段优先处理
 
-### P1-1 `.git` 监听目标与事件语义不一致
+### P1-1 `.git` 监听目标与事件语义不一致　✅ 已完成
 
 **证据**
 
@@ -97,7 +172,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
-### P1-2 后台只读 `git status` 未禁用 optional locks
+### P1-2 后台只读 `git status` 未禁用 optional locks　✅ 已完成
 
 **证据**
 
@@ -129,7 +204,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
-### P1-3 一致性分析按“分支 × 远程”逐次 `rev-list`
+### P1-3 一致性分析按“分支 × 远程”逐次 `rev-list`　✅ 已完成
 
 **证据**
 
@@ -166,7 +241,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
-### P1-4 探测轮询对项目串行，存在队头阻塞
+### P1-4 探测轮询对项目串行，存在队头阻塞　✅ 已完成
 
 **证据**
 
@@ -195,7 +270,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
-### P1-5 `loadStatus` 每轮无条件替换状态对象
+### P1-5 `loadStatus` 每轮无条件替换状态对象　✅ 已完成
 
 **证据**
 
@@ -227,7 +302,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
-### P1-6 `preflightPush` 对每个远程各跑一次本地 ref 解析
+### P1-6 `preflightPush` 对每个远程各跑一次本地 ref 解析　✅ 已完成
 
 **证据**
 
@@ -257,7 +332,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ## 3. P2：减少冗余与统一口径
 
-### P2-1 项目 JSON 写放大：`recordLastActivity` / `refreshRemotes` / `applyRemotes`
+### P2-1 项目 JSON 写放大：`recordLastActivity` / `refreshRemotes` / `applyRemotes`　✅ 已完成
 
 **证据**
 
@@ -290,7 +365,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
-### P2-2 读取失败被静默成“空”，UI 的错误冷却实际不会触发
+### P2-2 读取失败被静默成“空”，UI 的错误冷却实际不会触发　⏳ 待办
 
 **证据**
 
@@ -323,7 +398,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
-### P2-3 porcelain 解析两套实现，且都没有使用 `-z`
+### P2-3 porcelain 解析两套实现，且都没有使用 `-z`　⏳ 待办
 
 **证据**
 
@@ -354,7 +429,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
-### P2-4 `-c core.quotepath=false` 分散在 30 处，建议执行器统一注入
+### P2-4 `-c core.quotepath=false` 分散在 30 处，建议执行器统一注入　✅ 已完成
 
 **证据**
 
@@ -382,7 +457,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
-### P2-5 设置面板的“索引状态”会把全部项目段读进内存
+### P2-5 设置面板的“索引状态”会把全部项目段读进内存　✅ 已完成
 
 **证据**
 
@@ -411,7 +486,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
-### P2-6 `SmartPullOps` 为拿分支名多付一次进程
+### P2-6 `SmartPullOps` 为拿分支名多付一次进程　⏳ 待办
 
 **证据**
 
@@ -426,7 +501,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
-### P2-7 `getCurrentBranch` 在 detached / 空仓库下最多两次进程
+### P2-7 `getCurrentBranch` 在 detached / 空仓库下最多两次进程　✅ 已完成
 
 **证据**
 
@@ -447,7 +522,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
-### P2-8 `getTags` / `getRemoteTags` 先全量输出再截断
+### P2-8 `getTags` / `getRemoteTags` 先全量输出再截断　✅ 已完成
 
 **证据**
 
@@ -468,7 +543,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
-### P2-9 `findProjectByPath` 是 O(N)，且在每条 git 命令前都会走
+### P2-9 `findProjectByPath` 是 O(N)，且在每条 git 命令前都会走　✅ 已完成
 
 **证据**
 
@@ -491,17 +566,19 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ## 4. P3：清理项（低风险，建议随相关改动顺手做）
 
-| 项 | 证据 | 建议 |
-| --- | --- | --- |
-| `fastWhenClean` 已是 no-op | `WorktreeOps.ts:58`、`useGitOps.ts:40`，全仓库 17 处引用 | 删除参数与调用点，避免读者误以为还有快速路径 |
-| `RepoOps.hasConflict` 无生产调用 | `RepoOps.ts:66`、`GitPushManager.ts:1054` | 删除或改为 `getConflictFiles().length > 0` 的调用方内联 |
-| `pushStatus` 脏域无消费者 | `useGitProbe.ts:240` | 与 P1-1 一起：要么接父层消费，要么不再标脏 |
-| `getProjectGitConfigFilePath` 只拼 `.git/config` | `RepoOps.ts:209` | worktree/submodule 下会指向错误文件；改用已缓存的 gitdir 或 `rev-parse --git-path config` |
-| `ProjectWriteLock` 用原始路径做 key | `ProjectWriteLock.ts:16` | Windows 下大小写/斜杠不同可能绕过互斥；用 `normalizePathKey` 统一 key |
-| `ProjectWriteLock.chains` 不回收 | `ProjectWriteLock.ts:18` | 链 settle 后删除条目，避免长会话无界增长 |
-| `execGit` / `execGitStreaming` 同步抛错可能漏减计数 | `GitExecutor.ts:246`、`:403` | 用 try/catch 包住 `execFile/spawn`，异常时递减并调度下一个；属低概率健壮性 |
-| “全部”提交列表无分页/虚拟滚动 | `BranchCommitList.vue:70`，上限 5000 条（`WorktreeOps.ts:428`） | 默认 200 条不受影响；选“全部”时建议分页或虚拟滚动 |
-| `recordLastActivity` 的 UI 侧无早退 | `useCardData.ts:226`、`index.vue:452` | 时间未变时直接 return，连 store 调用都省掉（与 P2-1 配套） |
+> 状态列于 2026-11-16 下午补充；未做的 4 项仍在待办里，均为低风险但要单独验证。
+
+| 项 | 证据 | 建议 | 状态 |
+| --- | --- | --- | --- |
+| `fastWhenClean` 已是 no-op | `WorktreeOps.ts:58`、`useGitOps.ts:40`，全仓库 17 处引用 | 删除参数与调用点，避免读者误以为还有快速路径 | ✅ 已删（8 个文件，含类型与调用点） |
+| `RepoOps.hasConflict` 无生产调用 | `RepoOps.ts:66`、`GitPushManager.ts:1054` | 删除或改为 `getConflictFiles().length > 0` 的调用方内联 | ✅ 已删（转发与实现一并移除） |
+| `pushStatus` 脏域无消费者 | `useGitProbe.ts:240` | 与 P1-1 一起：要么接父层消费，要么不再标脏 | ✅ 改为按分类直接 `loadPushStatus({force})`，不再标一个没人消费的脏域 |
+| `getProjectGitConfigFilePath` 只拼 `.git/config` | `RepoOps.ts:209` | worktree/submodule 下会指向错误文件；改用已缓存的 gitdir 或 `rev-parse --git-path config` | ✅ 改异步 `rev-parse --git-path config` + `path.resolve`，`GitConfigSection` 同步 await |
+| `ProjectWriteLock` 用原始路径做 key | `ProjectWriteLock.ts:16` | Windows 下大小写/斜杠不同可能绕过互斥；用 `normalizePathKey` 统一 key | ⏳ 未做（`chains.set(projectPath, …)` 仍是原始路径） |
+| `ProjectWriteLock.chains` 不回收 | `ProjectWriteLock.ts:18` | 链 settle 后删除条目，避免长会话无界增长 | ⏳ 未做（set 之后从不 delete） |
+| `execGit` / `execGitStreaming` 同步抛错可能漏减计数 | `GitExecutor.ts:246`、`:403` | 用 try/catch 包住 `execFile/spawn`，异常时递减并调度下一个；属低概率健壮性 | ⏳ 未做（同步抛错时 `gitRunning++` 已执行、`scheduleNext` 不会被调用） |
+| “全部”提交列表无分页/虚拟滚动 | `BranchCommitList.vue:70`，上限 5000 条（`WorktreeOps.ts:428`） | 默认 200 条不受影响；选“全部”时建议分页或虚拟滚动 | ⏳ 未做（纯 UI 项，需单独评估交互） |
+| `recordLastActivity` 的 UI 侧无早退 | `useCardData.ts:226`、`index.vue:452` | 时间未变时直接 return，连 store 调用都省掉（与 P2-1 配套） | ✅ 已加早退；`useCardData` 改为不 await 该副作用 |
 
 ---
 
@@ -536,32 +613,34 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ## 6. 分阶段落地建议
 
-### 阶段 A（低风险、先拿收益）
+> 状态标记：✅ 已完成　⏳ 未做。详细落点见 §0.5。
 
-1. P1-6 `preflightPush` 批量本地 refs（纯局部改动，测试容易）。
-2. P2-1 项目写放大：`recordLastActivity` / `refreshRemotes` / `applyRemotes` 的 `changed` 守卫，
+### 阶段 A（低风险、先拿收益）✅ 4/4
+
+1. ✅ P1-6 `preflightPush` 批量本地 refs（纯局部改动，测试容易）。
+2. ✅ P2-1 项目写放大：`recordLastActivity` / `refreshRemotes` / `applyRemotes` 的 `changed` 守卫，
    以及 `detectRemotes` 移出写锁。
-3. P2-5 `getIndexStatus` 用 meta `commitCount`，不再全量 `ensureLoaded`。
-4. P3 清理：`fastWhenClean`、`hasConflict`、`getProjectGitConfigFilePath`。
+3. ✅ P2-5 `getIndexStatus` 用 meta `commitCount`，不再全量 `ensureLoaded`。
+4. ✅ P3 清理：`fastWhenClean`、`hasConflict`、`getProjectGitConfigFilePath`。
 
 这一阶段不需要改 watcher/解析器，适合先合入并跑 `pnpm test` / `pnpm typecheck`。
 
-### 阶段 B（需要真实仓库用例与性能对照）
+### 阶段 B（需要真实仓库用例与性能对照）✅ 5/5（清单内的 P2-3/P2-6 已挪到下一批）
 
-1. P1-1 watcher 目标补齐 + 事件分类 + `pushStatus` 消费（必须一起做）。
-2. P1-2 `GIT_OPTIONAL_LOCKS=0`（先 A/B 测量 status 耗时）。
-3. P2-3 porcelain v2 + `-z` 统一解析，P2-6 `SmartPullOps` 改 v2，P2-4 执行器统一注入 `core.quotepath`。
-4. P1-4 探测并发。
-5. P1-5 状态写入去重。
+1. ✅ P1-1 watcher 目标补齐 + 事件分类 + `pushStatus` 消费（必须一起做）。
+2. ✅ P1-2 `GIT_OPTIONAL_LOCKS=0`（已 A/B 实测：注入前 status 会回写 index，注入后不回写）。
+3. ⏳ P2-3 porcelain v2 + `-z` 统一解析；⏳ P2-6 `SmartPullOps` 改 v2；✅ P2-4 执行器统一注入 `core.quotepath`。
+4. ✅ P1-4 探测并发。
+5. ✅ P1-5 状态写入去重（另加 `workingTreeEpoch`，见 §0.5 偏离 1）。
 
 这一阶段会触碰共享文件，按 `AGENTS.md` 必须逐项与插件侧确认同步。
 
-### 阶段 C（结构性优化，按需）
+### 阶段 C（结构性优化，按需）✅ 4/5
 
-1. P1-3 一致性分析批量 ahead/behind + 独立并发。
-2. P2-2 读失败语义统一（需要评估 UI 调用面）。
-3. P2-7 / P2-8 / P2-9 的小优化。
-4. 大仓库可选项：评估 `core.untrackedCache` / fsmonitor（需单独讨论风险，不建议默认开启）。
+1. ✅ P1-3 一致性分析批量 ahead/behind + 独立并发（改为 sha 相等短路，见 §0.5 偏离 3）。
+2. ⏳ P2-2 读失败语义统一（需要评估 UI 调用面）。
+3. ✅ P2-7 / ✅ P2-8 / ✅ P2-9 的小优化。
+4. ⏳ 大仓库可选项：评估 `core.untrackedCache` / fsmonitor（需单独讨论风险，不建议默认开启）。
 
 ---
 
@@ -572,24 +651,33 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 建议在开发构建中加一个**只读诊断**（例如 `window.__gitdeskGitStats`，按子命令计数），
 用于前后对照；不要把它做成生产 UI。
 
-| 场景 | 当前 | 目标 |
-| --- | --- | --- |
-| 一致性分析（1 项目 10 分支 3 远程，不含 fetch） | 33 | 2 |
-| 推送预检（4 远程） | 9 | 6 |
-| 探测一轮（20 个已展示项目，全部需真查） | 约 40 进程 / 串行 8~12s | 约 40 进程 / 并发 3 约 3~5s |
-| 后台 status 连续 10 轮 | 10 次可能的 index 回写 | 0 次 index 回写 |
-| 刷新全部远程（60 项目、配置未变） | 60 次项目 JSON 全量写 | 0 次写 |
-| 打开设置→索引状态（40 个索引项目） | 40 个项目段全部载入内存 | 0 个项目段载入 |
+> **已实现**：`GitExecutor.getGitStats()` / `resetGitStats()` 按子命令累计
+> `{calls, failures, totalMs}`，并挂到 `window.__gitdeskGitStats`（`snapshot()` / `reset()`）。
+> 记账在 `execGit` / `execGitStreaming` 的 Promise 边界统一做，新增 reject 分支不会漏记。
+> 用法：`__gitdeskGitStats.reset()` → 跑一轮操作 → `__gitdeskGitStats.snapshot()`。
+
+| 场景 | 当前 | 目标 | 实施后 |
+| --- | --- | --- | --- |
+| 一致性分析（1 项目 10 分支 3 远程，不含 fetch） | 33 | 2 | 1 次 `for-each-ref` + 仅「sha 不等」的对跑 rev-list（全同步时为 0） |
+| 推送预检（4 远程） | 9 | 6 | 6（`branch --show-current` + 批量 refs + 4 次 ls-remote） |
+| 探测一轮（20 个已展示项目，全部需真查） | 约 40 进程 / 串行 8~12s | 约 40 进程 / 并发 3 约 3~5s | 并发 3 + 单项目 10s 超时，进程数不变、墙钟下降 |
+| 后台 status 连续 10 轮 | 10 次可能的 index 回写 | 0 次 index 回写 | 0 次（`GitExecutor.optionalLocks.git.spec.ts` 用 mtime 断言锁住） |
+| 刷新全部远程（60 项目、配置未变） | 60 次项目 JSON 全量写 | 0 次写 | 0 次（`applyRemotesToProject` 返回 `changed`） |
+| 打开设置→索引状态（40 个索引项目） | 40 个项目段全部载入内存 | 0 个项目段载入 | 0 个（旧 meta 会数一遍行数并回填，不驻留） |
 
 ### 7.2 测试
 
-- 新增 `GitDirWatcher` 真实仓库用例：fetch / push / 新建分支必须触发；commit 合并为一次通知。
-- 新增一致性分析用例：mock manager 统计 `countAheadBehind` 调用次数为 0，批量 refs 调用为 1。
-- 新增预检用例：无论多少远程，本地 `rev-parse` 只调用 0 次（批量 refs 1 次）。
-- 新增调度器用例：连续两次相同 `WorkingTreeInfo` 不替换引用。
-- 新增 `ProjectStore` 用例：`lastActivity` / 远程配置未变时不调用 `save`。
-- 新增特殊文件名解析用例（空格、制表符、换行、中文、引号）。
-- 继续跑：`pnpm test`、`pnpm typecheck`；涉及启动链路时跑 `pnpm build` + `pnpm smoke:app` / `pnpm gate:it`。
+- ✅ 新增 `GitDirWatcher` 真实仓库用例：fetch / push / 新建分支必须触发；commit 合并为一次通知。
+  另加：fetch 的整批事件只能分类出 `pushStatus`（`gitDirDomains.spec.ts` 表驱动锁住噪音过滤）。
+- ✅ 新增一致性分析用例：mock manager 统计 `countAheadBehind` 调用次数为 0，批量 refs 调用为 1。
+- ✅ 新增预检用例：无论多少远程，本地 `rev-parse` 只调用 0 次（批量 refs 1 次）。
+- ✅ 新增调度器用例：连续两次相同 `WorkingTreeInfo` 不替换引用；另断言查询代数仍递增。
+- ✅ 新增 `ProjectStore` 用例：`lastActivity` / 远程配置未变时不调用 `save`；`findProjectByPath` 索引四点。
+- ✅ 新增特殊文件名解析用例（空格、制表符、换行、中文、引号）。
+  其中「空格」与「中文」在 `GitExecutor.quotepath.git.spec.ts` 里用真实仓库分开断言
+  （引号规则与 quotepath 是两套机制，别混为一谈）。
+- ✅ 新增 `GIT_OPTIONAL_LOCKS` 双向用例：注入时不回写 index、关掉开关时必须回写（否则前者是空断言）。
+- ✅ 继续跑：`pnpm test`、`pnpm typecheck`；涉及启动链路时跑 `pnpm build` + `pnpm smoke:app` / `pnpm gate:it`。
 
 ### 7.3 行为不变量
 
@@ -619,6 +707,24 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
    - `gitOutput` 的 `-z` 解析（两侧共享解析契约）。
 4. 插件侧只跑 `pnpm typecheck` / `pnpm test`，`pnpm build` 交人工；不反向搬运桌面端的字号/缩放适配。
 
+### 8.1 实施后的同步记录（2026-11-16 下午补充）
+
+同步方式（比逐处手工套用更快，且不会把桌面端独有结构带过去）：
+`git diff HEAD <file>` 导出本轮补丁 → 插件仓库 `git apply -p3`；
+补丁不能干净应用的文件（两侧已有结构性分叉，如 `GitPushManager` / `WorktreeOps` 的导入风格）
+才手工套用；全新增文件直接复制。
+
+| 批次 | 同步内容 | 插件侧验证 |
+| --- | --- | --- |
+| A | `RemoteOps` / `ProjectStore` / `CommitIndex` / `RepoOps` / `WorktreeOps` / `useCardData` / `useGitOps` / `useProjectQueryScheduler` / `types/*` / `index.vue` / `GitPushManager` / `GitConfigSection.vue` + 2 spec | typecheck + test |
+| B | `GitExecutor`（进程计数 + optional locks）/ `GitDirWatcher` / `gitDirDomains`(新) / `useGitProbe` / `useProjectQueryScheduler` / `useCardData` / `types/queryScheduler` / `queryStateCompare`(新) + 5 spec | typecheck + test |
+| C | `useConsistencyAudit` / `WorktreeOps.getRefSnapshot` / `gitOutput.parseRefSnapshot` / `types/gitRefs`(新) / `RepoOps.getTags` / `GitExecutor.getCurrentBranch` / `ProjectStore.pathIndex` + 5 spec | typecheck + test |
+| 收尾 | `parseCommitLog` 根提交修复（对面 bug）、`ProjectStore.writeGuard.spec` 落地、`core.quotepath` 收敛、插件 `vitest.config` 超时 60s/45s | typecheck + test |
+
+**顺带修的对面 bug**：插件侧 `parseCommitLog` 原用 `for (i + 5 < lines.length; i += 6)`
+（要求凑满 6 行），而根提交 `%p` 为空 + `execGit` 剥掉末尾换行会让最后一条只剩 5 行 →
+**单提交仓库的提交历史整份为空**，列表末尾恰为根提交时少一条。已改为 `while` + 空 hash 终止。
+
 ---
 
 ## 9. 一句话总结
@@ -627,3 +733,9 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 **“补齐事件、合并进程、去重写入、统一解析”。**
 优先做 P1-6、P2-1、P2-5（低风险），再做 P1-1、P1-2、P2-3、P1-4、P1-5（需要真实仓库验证），
 最后处理 P1-3 与错误语义统一。
+
+> **2026-11-16 下午的实际结果**：除 P2-2、P2-3、P2-6 与 4 项 P3 外全部落地；
+> 「合并进程」这一条比预期更有效——真正省下的不是“更快的命令”，而是
+> **“sha 相等就不发命令”**（一致性分析）与 **“值没变就不写状态”**（调度器）这两类**提前退出**。
+> 后续若继续，优先 P2-6（判断拉取少一次 `status`，是唯一还能减少用户可感知延迟的项），
+> P2-3（porcelain `-z` 归一）单独一批做，别和别的混。

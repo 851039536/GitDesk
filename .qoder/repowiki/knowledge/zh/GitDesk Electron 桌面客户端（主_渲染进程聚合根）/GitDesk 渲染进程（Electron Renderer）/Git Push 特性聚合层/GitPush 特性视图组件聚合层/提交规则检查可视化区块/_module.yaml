@@ -5,7 +5,9 @@ scope:
     - src/renderer/src/features/gitPush/components/CommitRuleCheck/
 source_files: []
 depends_on: []
-related_to: []
+related_to:
+    - path: renderer/git_push_feature/composables
+      reason: CommitRuleCheck 面板消费 useCommitAnalysis/useConsistencyAudit 产出的提交规则检查结果数据（违规类型分布、不合规列表）。
 kk_module_id: 0c5b346e-bbf6-4af4-8609-fc9f98839b85
 kk_ordinal: 3
 kk_cards:

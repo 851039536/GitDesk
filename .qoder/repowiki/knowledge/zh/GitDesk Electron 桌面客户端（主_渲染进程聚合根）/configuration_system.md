@@ -20,6 +20,7 @@ GitDesk 是一个 Electron 桌面应用，其运行时配置由三层组成：
 | `src/renderer/src/host/jsonStore.ts` | JSON 槽存储：`readJsonSlot/writeJsonSlot/removeJsonSlot`，同 key 串行写队列 + `.tmp` + rename 原子写 |
 | `src/main/index.ts` | 主进程入口，解析 `GITDESK_SMOKE/GITDESK_IT/GITDESK_UI_PROBE/GITDESK_ZOOM/GITDESK_UI_PROBE_SHOW` 等环境变量 |
 | `src/renderer/src/features/gitPush/managers/GitExecutor.ts` | Git 子进程执行器，集中注入 `core.quotepath=false` 默认配置 |
+| `src/renderer/src/features/gitPush/composables/useCommitAnalysis.ts` | 提交分析 composable：固定抓取条数为 `"all"`，移除 `setCommitCount`/`COMMIT_COUNT_OPTIONS`；旧缓存若 `commitCount !== "all"` 则不恢复提交域，强制全量重跑 |
 | `src/renderer/src/features/gitPush/managers/GitExecutor.quotepath.git.spec.ts` | 验证 quotepath 配置的集成测试 |
 
 ## 3. 架构与约定
@@ -79,6 +80,15 @@ interface AppSettings {
 
 所有 headless 模式组合成 `HEADLESS_MODE`，影响窗口显示与错误日志输出行为。
 
+### 3.7 useCommitAnalysis 配置口径固化
+
+`useCommitAnalysis` 已移除 `setCommitCount` 与 `COMMIT_COUNT_OPTIONS`，将抓取条数固定为 `"all"`（`COMMIT_COUNT_FIXED`），仅保留数字分支作为旧缓存兼容兜底：
+
+- 初始化即 `commitCount = COMMIT_COUNT_FIXED`。
+- `loadCachedAnalysis()` 中无论缓存内容如何都重置 `commitCount.value = COMMIT_COUNT_FIXED`。
+- 若旧缓存 `cache.commitCount !== "all"`，标记 `cappedLegacy = true`，跳过提交域（entries/failedCount/analyzedAt/analyzed）的恢复，但行数排行（projectLineRanking）仍照常恢复——因为行数统计与抓取条数无关。
+- `ensureAnalysis()` 检测到未分析或条目为空时触发 `runAnalysis()`，从而用全量口径强制重跑，保证 KPI/趋势/热力图不被截断缓存污染。
+
 ## 4. 约定与约束
 
 - **单一持久化配置源**：`settings.ts` 注释明确“不再有插件设置面板 + 加密配置两层，改为单一 settings.json”，所有设置变更都经过 `saveSettings` 合并并持久化。
@@ -90,3 +100,4 @@ interface AppSettings {
 - **主题模式**：`theme === "system"` 时删除 `document.documentElement.dataset.theme`，交还给 CSS `prefers-color-scheme` 媒体查询处理。
 - **IPC 通道命名**：所有 IPC 通道名集中在 `shared/constants.ts` 的 `IPC` 对象中，避免硬编码字符串散落各处。
 - **Git 路径编码统一**：`core.quotepath=false` 的注入逻辑收敛到 `GitExecutor.applyDefaultConfig`，原先散落在 CommitMsgGenerator/ReportOps/SmartPullOps/WorktreeOps 等 34 个调用点的配置已移除，新增调用点天然获得正确的中文路径处理。
+- **提交分析缓存不可复用性**：当存量缓存的 `commitCount` 不是 `"all"` 时，提交域必须丢弃并重跑，不允许通过部分缓存绕过全量扫描。

@@ -7,7 +7,9 @@ scope:
     - .workbuddy/
 source_files: []
 depends_on: []
-related_to: []
+related_to:
+    - path: renderer/app_shell
+      reason: scripts/smoke.cjs 冒烟门禁通过隐藏窗口验证渲染进程 sqlite/git/fs.watch 能力，依赖 app_shell 暴露的 window.__gitdeskSelfCheck 自检探针。
 kk_module_id: 70706df5-05ff-455a-a1cd-387cf66e8883
 kk_ordinal: 2
 kk_cards:

@@ -30,7 +30,7 @@
 
 ### 3.3 渲染进程与主进程的顶层兜底
 
-- 渲染进程 `main.ts`：`bootstrap().catch((error) => { console.error("[bootstrap] 启动失败:", error); root.textContent = \`启动失败：${error instanceof Error ? error.message : String(error)}\`; })`，保证启动期未捕获异常至少能在 DOM 上呈现给用户；
+- 渲染进程 `main.ts`：`bootstrap().catch` 捕获启动期未捕获异常，在控制台输出 `[bootstrap] 启动失败:`，并在 DOM 根节点写入 `启动失败：${message}`，确保用户至少能看到错误；
 - 主进程 `index.ts`：在 smoke 测试与 UI probe 中大量使用 `executeJavaScript(...).catch(() => null)` 的宽容式 catch，并最终以 `console.error` + `app.exit(1)` 结束流程。
 
 ### 3.4 上层组件的错误传播

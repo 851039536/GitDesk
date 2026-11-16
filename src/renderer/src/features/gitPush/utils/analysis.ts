@@ -506,7 +506,6 @@ export function computeHeatThresholds(counts: ReadonlyArray<number>): number[] {
   return thresholds
 }
 
-/** 解析热力图显示范围：最近一年 = 今天−364 天 ~ 今天；年份 N = N-01-01 ~ 今年今天 / N-12-31 */
 /** 滚动范围预设对应的天数（含今天）：最近一个月 / 三个月 / 一年 */
 const ROLLING_RANGE_DAYS: Record<"lastMonth" | "last3Months" | "lastYear", number> = {
   lastMonth: 30,

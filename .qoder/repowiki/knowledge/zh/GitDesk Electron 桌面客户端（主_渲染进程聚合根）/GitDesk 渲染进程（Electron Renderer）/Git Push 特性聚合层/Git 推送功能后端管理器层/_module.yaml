@@ -7,7 +7,7 @@ source_files: []
 depends_on: []
 related_to:
     - path: renderer/host_bridge
-      reason: BfgOps.ts/RepoCleanOps.ts 通过 @host/appPaths 的 getBinDir/getBackupDir 获取外部二进制与备份目录路径，依赖 host_bridge 提供的路径解析能力。
+      reason: gitPush 特性的 GitExecutor/ScriptExecutor/RepoCleanOps 等通过 host_bridge.requireNode() 间接访问 node:child_process、node:sqlite 等 Node 内建模块。
 kk_module_id: a420fb67-59ad-40c3-bcac-01d0fc296716
 kk_ordinal: 1
 kk_cards:

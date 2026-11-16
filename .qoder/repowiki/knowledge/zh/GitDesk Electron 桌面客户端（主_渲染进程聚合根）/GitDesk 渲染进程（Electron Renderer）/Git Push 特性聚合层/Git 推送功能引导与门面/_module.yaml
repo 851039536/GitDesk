@@ -8,8 +8,20 @@ scope:
 source_files: []
 depends_on: []
 related_to:
+    - path: renderer/git_push_feature/view_components/repo_clean_panel
+      reason: index.vue 将 RepoCleanPanel 作为仓库清理 Tab 渲染，消费 BFG 扫描与大文件 Top 列表。
+    - path: renderer/git_push_feature/view_components/list_view
+      reason: gitPush 主面板 index.vue 直接 import ListView、StatsView、CommitAnalysis、CodeReport、RepoCleanPanel 等视图组件作为 Tab 页面。
+    - path: renderer/git_push_feature/view_components/commit_analysis
+      reason: index.vue 将 CommitAnalysis 作为提交分析 Tab 渲染，聚合趋势图、项目排行与热力图等可视化组件。
+    - path: renderer/git_push_feature/view_components/stats_view
+      reason: index.vue 将 StatsView 作为统计中心 Tab 渲染，消费 usePushStatusView/useProjectRemotes 等组合式函数产出的状态数据。
+    - path: renderer/git_push_feature/managers
+      reason: GitPushManager 聚合 GitExecutor、ProjectStore、RemoteOps、RepoCleanOps、ReportOps 等 managers，是视图与后端能力之间的统一门面。
     - path: renderer/host_bridge
-      reason: bootstrap.ts 通过 @host/pluginFacade 构造 GitPushManager，并借助 PluginStorage 持久化脚本会话 pid，依赖 host_bridge 提供的插件门面与存储能力。
+      reason: GitPushManager 在构造时注入 pluginFacade（来自 @host/pluginFacade），作为渲染端与思源插件桥接的统一入口。
+    - path: renderer/git_push_feature/view_components/code_report
+      reason: index.vue 将 CodeReport 作为代码统计报告 Tab 渲染，并透传 @export-html 事件至 htmlReport 导出管线。
 kk_module_id: 25760008-1b78-4881-8b5d-9ea2df5247a5
 kk_ordinal: 6
 kk_cards:

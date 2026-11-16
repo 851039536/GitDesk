@@ -5,7 +5,9 @@ scope:
     - src/renderer/src/features/gitPush/components/CommitAnalysis/
 source_files: []
 depends_on: []
-related_to: []
+related_to:
+    - path: renderer/git_push_feature/view_components/line_stats
+      reason: LineStats 组件与 CommitAnalysis 中的行数排行 Tab 都依赖 GitPushManager 暴露的 LineStatsStore/LineStatsScanOps 查询项目代码行数数据。
 kk_module_id: 67556e44-4390-4707-bb19-8c7509e116db
 kk_ordinal: 2
 kk_cards:

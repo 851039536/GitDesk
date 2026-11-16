@@ -6,10 +6,8 @@ scope:
 source_files: []
 depends_on: []
 related_to:
-    - path: scripts_and_docs
-      reason: smoke.cjs 用 Electron 启动隐藏窗口加载 data URL 执行渲染端自检；main/index.ts 在 dev 模式以 {ui:probe} 参数 loadFile renderer/index.html，两者共同驱动同一渲染入口完成冒烟门禁。
-    - path: renderer/app_shell
-      reason: App.vue 通过 window.desktop.getPaths() 调用主进程暴露的 IPC 能力，主进程 ipc.ts 注册 getPaths/quit/pickDirectory/openExternal 等 handler，形成渲染→主进程的跨进程边界。
+    - path: renderer/host_bridge
+      reason: 主进程 ipc.ts 注册 getPaths/pickFiles/openExternal 等 IPC 通道，渲染端 host_bridge 经 @host/appPaths 等模块间接调用这些通道（共享 src/shared/constants.ts 的 IPC 常量）。
 kk_module_id: 023ccbc3-2e5c-41f9-a9cc-865633e82a5c
 kk_cards:
     architecture_design:

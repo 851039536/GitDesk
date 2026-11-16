@@ -7,7 +7,11 @@ scope:
     - src/renderer/index.html
 source_files: []
 depends_on: []
-related_to: []
+related_to:
+    - path: renderer/host_bridge
+      reason: host_bridge 的 sqlite.ts、settings.ts、appPaths.ts 等模块封装 Node 内建模块与 SQLite，被 app_shell 启动时 loadSettings/applyTheme 调用。
+    - path: renderer/git_push_feature
+      reason: App.vue 在启动时调用 bootstrapGitPush() 构造 GitPushManager 并挂载 GitPushPanel 主面板，是 gitPush 特性的唯一入口。
 kk_module_id: 9097d2f7-f442-4afc-bbe3-b087cfec5817
 kk_ordinal: 3
 kk_cards:

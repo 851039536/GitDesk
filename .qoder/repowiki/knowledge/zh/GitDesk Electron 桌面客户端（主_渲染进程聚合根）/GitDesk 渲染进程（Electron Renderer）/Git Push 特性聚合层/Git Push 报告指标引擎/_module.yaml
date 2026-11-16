@@ -5,13 +5,7 @@ scope:
     - src/renderer/src/features/gitPush/reportMetrics/
 source_files: []
 depends_on: []
-related_to:
-    - path: renderer/git_push_feature/types_and_utils
-      reason: types/report.ts 定义的 CodeReportData、AuthorReportRow、DebtSeverity 等类型正是 reportMetrics 聚合产物的契约，被 htmlReport 与多个视图组件共同消费。
-    - path: renderer/git_push_feature/view_components/commit_analysis
-      reason: CommitAnalysis 视图的消费概览与趋势图消费 reportMetrics 输出的 NumstatCommit/DailyCommitStat 等类型与聚合结果用于可视化展示。
-    - path: renderer/git_push_feature/view_components/code_report
-      reason: CodeReport 面板的 TechDebtSection/HotspotSection/CandlestickSection 直接 import reportMetrics 中的 countDebtFiles、calcMovingAverage7 等函数，消费其聚合出的 CodeReportData。
+related_to: []
 kk_module_id: 55d833b7-5c08-41ca-9e5b-70eb4c03b643
 kk_ordinal: 3
 kk_cards:

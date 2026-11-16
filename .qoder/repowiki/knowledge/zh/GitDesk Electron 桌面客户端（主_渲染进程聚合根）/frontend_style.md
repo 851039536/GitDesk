@@ -65,3 +65,10 @@ Token 真源在 `components/kit/variables.scss`，包含字号阶梯 `$t-2xs/$t-
 - **默认主题注入可被宿主覆盖**：`theme.ts` 在 SSR 安全（document 不存在直接返回）前提下，通过 `applyDefaultTheme()` 副作用自动注入；若宿主已提供主题则完全 no-op，避免污染（来源：`theme.ts` 顶层注释）。
 - **Codex 主题语义色**：`variables.scss` 定义暖色风格语义色 `$c-primary`（暖黑）、`$c-accent`（琥珀金）、`$c-danger`（红）、`$c-success`（绿）、`$c-warning`（琥珀黄）、`$c-info`（蓝），作为 `--b3-*` 变量的 fallback（来源：`variables.scss` 颜色区块）。
 - **GitPush 面板共享样式收口**：`features/gitPush/styles/index.scss` 集中引入 Buttons / Shared / Dialog / Form / StatsPanel / WorkspaceExplorer / MarkdownContent / RepoCleanPanel / CommitRuleCheckPanel / CommitAnalysisPanel / LineStatsPanel 等跨组件全局规则，避免重复展开（来源：文件注释）。
+- **面板卡片网格布局**：`.gp-list--detailed` 使用 `grid-template-columns: repeat(auto-fill, minmax(390px, 1fr))` 实现自适应多列卡片网格，`.gp-list--accordion` 下单行占满容器（来源：`features/gitPush/styles/index.scss`）。
+- **滚动条与溢出控制**：`.gp-list` 统一使用 `scrollbar-gutter: stable` + 4px 宽度 webkit 滚动条，并强制 `overflow-x: auto` 防止卡片溢出裁切右侧内容（来源：`features/gitPush/styles/index.scss`）。
+- **组件库自包含迁移**：`components/kit/` 目录独立于应用代码，可复制到普通 Vue 3 项目直接使用；`theme.ts` 通过 48 个公开组件以副作用导入触发，模块级幂等（来源：`theme.ts` 注释）。
+- **color-scheme 声明**：`:root { color-scheme: light dark; }` 告知浏览器原生控件（滚动条、选框等）跟随主题（来源：`index.scss`）。
+- **gitPush 面板本地 CSS 变量**：`.git-push-panel` 下定义 `--gp-file-renamed-color`、`--gp-accent-color`、`--gp-badge-untracked-bg` 等业务变量，通过 `gp-diff-color-vars` mixin 同步 diff 着色（来源：`features/gitPush/styles/index.scss`）。
+- **组件库组件数量**：经目录枚举确认 `components/` 下共有 54 个 `.vue` 组件，对应 54 个 `.scss` 样式文件（含 `_mixins.scss`、`_overlay.scss`、`index.scss` 等共享文件）。
+- **gitPush 业务样式规模**：`features/gitPush/styles/` 目录下超过 80 个 SCSS 文件，涵盖 CommitAnalysis、CodeReport、CommitRuleCheck、LineStats、ListView、RepoCleanPanel、StatsView 等全部子模块的样式（来源：目录结构）。

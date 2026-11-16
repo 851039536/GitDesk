@@ -6,10 +6,10 @@ scope:
 source_files: []
 depends_on: []
 related_to:
-    - path: renderer/git_push_feature/view_components/list_view
-      reason: ListView 手风琴项目卡片与拉取/推送面板通过 composables 提供的 useProject/usePush/useStash 组合式函数触发 Git 操作并刷新状态。
-    - path: renderer/git_push_feature/managers
-      reason: composables 中 Git 操作组合式函数（如 usePush/useGit）调用 managers 暴露的 GitExecutor/ScriptSessionStore 进行子进程调度与会话管理。
+    - path: renderer/git_push_feature/html_report_generator
+      reason: useReportExport 组合式函数调用 htmlReport 的 generateHtmlReport/buildHtmlReport 纯函数完成单文件 HTML 报告导出。
+    - path: renderer/git_push_feature/report_metrics
+      reason: useCodeReport 组合式函数 import buildReportData 等导出，将 git numstat 提交块聚合为 CodeReportData 供 CodeReport 面板消费。
 kk_module_id: 0f35ff55-4f79-454b-89b6-ea8085b20df9
 kk_ordinal: 2
 kk_cards:

@@ -6,8 +6,8 @@ scope:
 source_files: []
 depends_on: []
 related_to:
-    - path: renderer/git_push_feature/report_metrics
-      reason: htmlReport/svgCharts.ts 与 sections.ts 复用 reportMetrics 的 calcMovingAverage7、collapseDailyStats、countFileLines 纯函数，将已聚合数据渲染为 HTML。
+    - path: renderer/git_push_feature/view_components/code_report
+      reason: CodeReport 面板通过 useCodeReport 间接消费 reportMetrics 产出的 CodeReportData，并触发 htmlReport 导出。
 kk_module_id: 4e41308b-74e3-4a79-b2f3-4db33748a885
 kk_ordinal: 4
 kk_cards:

@@ -1,9 +1,9 @@
 # 知识卡导出索引文件
 schema_version: 1
 locale: zh-CN
-commit: 2bbc83c2a4fbc2579ddc30f24df2a6eaf733e0bd
+commit: efff80febd69b4fe4914be83b8125060ccfaa879
 branch: master
-exported_at: "2026-11-16T06:29:38Z"
+exported_at: "2026-11-16T07:00:30Z"
 modules:
     main_process:
         dir_name: Electron 主进程与 IPC 桥接
@@ -14,10 +14,8 @@ modules:
         children: []
         depends_on: []
         related_to:
-            - path: scripts_and_docs
-              reason: smoke.cjs 用 Electron 启动隐藏窗口加载 data URL 执行渲染端自检；main/index.ts 在 dev 模式以 {ui:probe} 参数 loadFile renderer/index.html，两者共同驱动同一渲染入口完成冒烟门禁。
-            - path: renderer/app_shell
-              reason: App.vue 通过 window.desktop.getPaths() 调用主进程暴露的 IPC 能力，主进程 ipc.ts 注册 getPaths/quit/pickDirectory/openExternal 等 handler，形成渲染→主进程的跨进程边界。
+            - path: renderer/host_bridge
+              reason: 主进程 ipc.ts 注册 getPaths/pickFiles/openExternal 等 IPC 通道，渲染端 host_bridge 经 @host/appPaths 等模块间接调用这些通道（共享 src/shared/constants.ts 的 IPC 常量）。
     renderer:
         dir_name: GitDesk 渲染进程（Electron Renderer）
         title: GitDesk 渲染进程（Electron Renderer）
@@ -41,7 +39,11 @@ modules:
         source_files: []
         children: []
         depends_on: []
-        related_to: []
+        related_to:
+            - path: renderer/host_bridge
+              reason: host_bridge 的 sqlite.ts、settings.ts、appPaths.ts 等模块封装 Node 内建模块与 SQLite，被 app_shell 启动时 loadSettings/applyTheme 调用。
+            - path: renderer/git_push_feature
+              reason: App.vue 在启动时调用 bootstrapGitPush() 构造 GitPushManager 并挂载 GitPushPanel 主面板，是 gitPush 特性的唯一入口。
     renderer/git_push_feature:
         dir_name: Git Push 特性聚合层
         title: Git Push 特性聚合层
@@ -67,10 +69,10 @@ modules:
         children: []
         depends_on: []
         related_to:
-            - path: renderer/git_push_feature/view_components/list_view
-              reason: ListView 手风琴项目卡片与拉取/推送面板通过 composables 提供的 useProject/usePush/useStash 组合式函数触发 Git 操作并刷新状态。
-            - path: renderer/git_push_feature/managers
-              reason: composables 中 Git 操作组合式函数（如 usePush/useGit）调用 managers 暴露的 GitExecutor/ScriptSessionStore 进行子进程调度与会话管理。
+            - path: renderer/git_push_feature/html_report_generator
+              reason: useReportExport 组合式函数调用 htmlReport 的 generateHtmlReport/buildHtmlReport 纯函数完成单文件 HTML 报告导出。
+            - path: renderer/git_push_feature/report_metrics
+              reason: useCodeReport 组合式函数 import buildReportData 等导出，将 git numstat 提交块聚合为 CodeReportData 供 CodeReport 面板消费。
     renderer/git_push_feature/feature_bootstrap:
         dir_name: Git 推送功能引导与门面
         title: Git 推送功能引导与门面
@@ -82,8 +84,20 @@ modules:
         children: []
         depends_on: []
         related_to:
+            - path: renderer/git_push_feature/view_components/repo_clean_panel
+              reason: index.vue 将 RepoCleanPanel 作为仓库清理 Tab 渲染，消费 BFG 扫描与大文件 Top 列表。
+            - path: renderer/git_push_feature/view_components/list_view
+              reason: gitPush 主面板 index.vue 直接 import ListView、StatsView、CommitAnalysis、CodeReport、RepoCleanPanel 等视图组件作为 Tab 页面。
+            - path: renderer/git_push_feature/view_components/commit_analysis
+              reason: index.vue 将 CommitAnalysis 作为提交分析 Tab 渲染，聚合趋势图、项目排行与热力图等可视化组件。
+            - path: renderer/git_push_feature/view_components/stats_view
+              reason: index.vue 将 StatsView 作为统计中心 Tab 渲染，消费 usePushStatusView/useProjectRemotes 等组合式函数产出的状态数据。
+            - path: renderer/git_push_feature/managers
+              reason: GitPushManager 聚合 GitExecutor、ProjectStore、RemoteOps、RepoCleanOps、ReportOps 等 managers，是视图与后端能力之间的统一门面。
             - path: renderer/host_bridge
-              reason: bootstrap.ts 通过 @host/pluginFacade 构造 GitPushManager，并借助 PluginStorage 持久化脚本会话 pid，依赖 host_bridge 提供的插件门面与存储能力。
+              reason: GitPushManager 在构造时注入 pluginFacade（来自 @host/pluginFacade），作为渲染端与思源插件桥接的统一入口。
+            - path: renderer/git_push_feature/view_components/code_report
+              reason: index.vue 将 CodeReport 作为代码统计报告 Tab 渲染，并透传 @export-html 事件至 htmlReport 导出管线。
     renderer/git_push_feature/html_report_generator:
         dir_name: Git Push HTML 报告导出渲染器
         title: Git Push HTML 报告导出渲染器
@@ -93,8 +107,8 @@ modules:
         children: []
         depends_on: []
         related_to:
-            - path: renderer/git_push_feature/report_metrics
-              reason: htmlReport/svgCharts.ts 与 sections.ts 复用 reportMetrics 的 calcMovingAverage7、collapseDailyStats、countFileLines 纯函数，将已聚合数据渲染为 HTML。
+            - path: renderer/git_push_feature/view_components/code_report
+              reason: CodeReport 面板通过 useCodeReport 间接消费 reportMetrics 产出的 CodeReportData，并触发 htmlReport 导出。
     renderer/git_push_feature/managers:
         dir_name: Git 推送功能后端管理器层
         title: Git 推送功能后端管理器层
@@ -105,7 +119,7 @@ modules:
         depends_on: []
         related_to:
             - path: renderer/host_bridge
-              reason: BfgOps.ts/RepoCleanOps.ts 通过 @host/appPaths 的 getBinDir/getBackupDir 获取外部二进制与备份目录路径，依赖 host_bridge 提供的路径解析能力。
+              reason: gitPush 特性的 GitExecutor/ScriptExecutor/RepoCleanOps 等通过 host_bridge.requireNode() 间接访问 node:child_process、node:sqlite 等 Node 内建模块。
     renderer/git_push_feature/report_metrics:
         dir_name: Git Push 报告指标引擎
         title: Git Push 报告指标引擎
@@ -114,13 +128,7 @@ modules:
         source_files: []
         children: []
         depends_on: []
-        related_to:
-            - path: renderer/git_push_feature/types_and_utils
-              reason: types/report.ts 定义的 CodeReportData、AuthorReportRow、DebtSeverity 等类型正是 reportMetrics 聚合产物的契约，被 htmlReport 与多个视图组件共同消费。
-            - path: renderer/git_push_feature/view_components/commit_analysis
-              reason: CommitAnalysis 视图的消费概览与趋势图消费 reportMetrics 输出的 NumstatCommit/DailyCommitStat 等类型与聚合结果用于可视化展示。
-            - path: renderer/git_push_feature/view_components/code_report
-              reason: CodeReport 面板的 TechDebtSection/HotspotSection/CandlestickSection 直接 import reportMetrics 中的 countDebtFiles、calcMovingAverage7 等函数，消费其聚合出的 CodeReportData。
+        related_to: []
     renderer/git_push_feature/types_and_utils:
         dir_name: Git Push 特性类型与工具库
         title: Git Push 特性类型与工具库
@@ -165,7 +173,9 @@ modules:
         source_files: []
         children: []
         depends_on: []
-        related_to: []
+        related_to:
+            - path: renderer/git_push_feature/view_components/line_stats
+              reason: LineStats 组件与 CommitAnalysis 中的行数排行 Tab 都依赖 GitPushManager 暴露的 LineStatsStore/LineStatsScanOps 查询项目代码行数数据。
     renderer/git_push_feature/view_components/commit_rule_check:
         dir_name: 提交规则检查可视化区块
         title: 提交规则检查可视化区块
@@ -174,7 +184,9 @@ modules:
         source_files: []
         children: []
         depends_on: []
-        related_to: []
+        related_to:
+            - path: renderer/git_push_feature/composables
+              reason: CommitRuleCheck 面板消费 useCommitAnalysis/useConsistencyAudit 产出的提交规则检查结果数据（违规类型分布、不合规列表）。
     renderer/git_push_feature/view_components/line_stats:
         dir_name: Git Push 行数统计详情与过滤弹窗组件
         title: Git Push 行数统计详情与过滤弹窗组件
@@ -201,9 +213,7 @@ modules:
         source_files: []
         children: []
         depends_on: []
-        related_to:
-            - path: renderer/git_push_feature/managers
-              reason: RepoCleanPanel 体检扫描与大文件 Top 列表由 managers 层 RepoCleanOps/BfgOps 提供，通过 Git 子进程扫描仓库历史并返回清理候选项。
+        related_to: []
     renderer/git_push_feature/view_components/shared_common:
         dir_name: Git Push 功能共享 UI 组件库
         title: Git Push 功能共享 UI 组件库
@@ -212,9 +222,7 @@ modules:
         source_files: []
         children: []
         depends_on: []
-        related_to:
-            - path: renderer/ui_components
-              reason: shared_common 中的差异渲染、对话框等原子组件基于 ui_components 库的 Button/Dialog/Table 等基础控件构建，是业务级二次封装。
+        related_to: []
     renderer/git_push_feature/view_components/stats_view:
         dir_name: GitPush 项目状态统计视图
         title: GitPush 项目状态统计视图
@@ -223,9 +231,7 @@ modules:
         source_files: []
         children: []
         depends_on: []
-        related_to:
-            - path: renderer/git_push_feature/managers
-              reason: StatsView 健康概览与平台矩阵读取 managers 维护的项目索引与推送状态，用于展示各平台的配置一致性与待处理清单。
+        related_to: []
     renderer/host_bridge:
         dir_name: 渲染进程宿主桥接层
         title: 渲染进程宿主桥接层
@@ -278,4 +284,6 @@ modules:
         source_files: []
         children: []
         depends_on: []
-        related_to: []
+        related_to:
+            - path: renderer/app_shell
+              reason: scripts/smoke.cjs 冒烟门禁通过隐藏窗口验证渲染进程 sqlite/git/fs.watch 能力，依赖 app_shell 暴露的 window.__gitdeskSelfCheck 自检探针。

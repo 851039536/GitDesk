@@ -153,4 +153,36 @@ describe("ProjectStore 写放大守卫", () => {
     expect(updated?.githubRemote).toBe("origin")
     expect(projects.box.saves).toBe(2)
   })
+
+  it("探测期间项目路径被改：丢弃旧路径探测出的远程映射", async () => {
+    let release: () => void = () => {}
+    let markStarted: () => void = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const started = new Promise<void>((resolve) => {
+      markStarted = resolve
+    })
+    const executor = {
+      execGit: async () => {
+        markStarted()
+        await gate
+        // 旧路径仓库上的 origin
+        return "origin\thttps://github.com/a/b.git (fetch)\n"
+      },
+    } as unknown as GitExecutor
+    const { store, projects } = makeStore({ projects: [project()], executor })
+
+    const refreshing = store.refreshRemotes("p1")
+    await started
+    // 探测还在飞：用户把项目改指向另一个仓库（此时 origin 属于旧仓库，不该带过来）
+    await store.updateProjectMeta("p1", { path: "E:/code/other" })
+    release()
+
+    const updated = await refreshing
+    expect(updated?.githubRemote).toBeUndefined()
+    expect(projects.box.value[0].path).toBe("E:/code/other")
+    // 只有 updateProjectMeta 那一次落盘（远程映射被复核拦下，不产生第二次写）
+    expect(projects.box.saves).toBe(1)
+  })
 })

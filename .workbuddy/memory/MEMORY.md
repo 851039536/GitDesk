@@ -36,6 +36,17 @@
 
 ## 当前未同步项
 
+**2026-11-16 P2 性能那笔（`29d8b82`）+ 审查修复，两侧均已同步。**
+对账口径：`git diff --no-index --name-status`（CRLF 不算差异）→ 同名不一致 30、仅桌面 25、仅插件 7。
+`managers/RemoteOps.ts`、`managers/CommitIndex.ts` 现已两侧一致。
+
+- 关键约定（2026-11-16 确立）：插件侧需要 Node 单测的 manager **不得从 `../utils` 桶导入** ——
+  桶经 `utils/fileStatus` → `types` 桶 → `GitPushManager` 拉入运行时 `siyuan`，spec 一 import 即整体
+  加载失败。已按此把插件 `ProjectStore.ts` 改为直连 `../utils/{platform,project,pushProfile}`。
+  新增 manager 单测时沿用该口径，**不要**给插件 vitest 加 `siyuan` 别名来绕过。
+- 索引条数：`ProjectIndexMeta.commitCount`（append/trimOrphanTail 两处维护）+
+  `IndexFileIO.readLinesStrict?`（区分「文件不存在」与「读失败」，读失败不回填 meta）。
+
 截至 2026-11-14：**推送修复那一轮已双向同步完毕**，剩余差异均为历史合理分叉。
 
 - 已同步（2026-11-14 第二轮，推送前预检）：`managers/RemoteOps.ts`（`preflightPush`）、

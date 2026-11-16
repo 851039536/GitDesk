@@ -392,12 +392,14 @@ const {
   forcePushToAll,
   pushSingle,
   pullSingle,
+  smartPullSingle,
   cancelPush,
   clearRemoteOutput,
   addCategory: addCategoryFn,
   deleteCategory: deleteCategoryFn,
   updateCategory: updateCategoryFn,
   switchBranch,
+  deleteBranch,
   startScan,
   importScanResults,
   scanning,
@@ -506,6 +508,16 @@ function confirmPullSingle(id: string, key: PlatformKey) {
     props.i18n.pullConfirmBody.replace("{0}", label),
     () => { pullSingle(id, key) },
     props.i18n.pullConfirm,
+  )
+}
+/** 判断拉取二次确认：说明「无独有提交才覆盖，有则不改动」，正文 {0} 填充平台名 */
+function confirmSmartPull(id: string, key: PlatformKey) {
+  const label = PLATFORM_META.find((pm) => pm.key === key)?.label ?? key
+  showConfirm(
+    props.i18n.smartPullConfirm,
+    props.i18n.smartPullConfirmBody.replace("{0}", label),
+    () => { smartPullSingle(id, key) },
+    props.i18n.smartPullConfirm,
   )
 }
 /** 通用确认弹窗状态机（实现已下沉，见 composables/useGenericConfirm） */
@@ -1851,6 +1863,7 @@ provide(CARD_SERVICES_KEY, {
   ops: {
     toggleStar,
     switchBranch: handleSwitchBranch,
+    deleteBranch,
     handleRemove,
     openEditDialog,
     openMarkdownPreview,
@@ -1887,6 +1900,7 @@ provide(CARD_SERVICES_KEY, {
     handleResolveConflict,
     handleAbortMerge,
     confirmPullSingle,
+    confirmSmartPull,
     pushSingle,
     pushToAll: handlePushToAll,
     handleForcePushToAll,

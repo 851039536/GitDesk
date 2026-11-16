@@ -367,6 +367,20 @@ export class WorktreeOps {
     return await this.executor.execGit(projectPath, ["checkout", branch])
   }
 
+  /**
+   * 删除本地分支。
+   * - 默认 `-d`：git 会拒绝删除含未合并提交的分支（由调用方二次确认后再强制）；
+   * - `force=true` 时 `-D`：连同未合并提交一并删除；
+   * - 当前分支前置拦截，避免只拿到 git 的英文报错。
+   */
+  async deleteBranch(projectPath: string, branch: string, force = false): Promise<string> {
+    const current = await this.executor.getCurrentBranch(projectPath)
+    if (current === branch) {
+      throw new Error(`不能删除当前分支 ${branch}，请先切换到其他分支`)
+    }
+    return await this.executor.execGit(projectPath, ["branch", force ? "-D" : "-d", "--", branch])
+  }
+
   /** 暂存当前工作区变更 */
   async stashSave(projectPath: string, message?: string): Promise<void> {
     const args = ["stash", "push", "--include-untracked"]

@@ -74,6 +74,8 @@ export interface CardDerivedFns {
 export interface CardOps {
   toggleStar: (id: string) => void
   switchBranch: (id: string, branch: string) => Promise<void>
+  /** 删除本地分支（force=true 时强制删除未合并分支） */
+  deleteBranch: (id: string, branch: string, force?: boolean) => Promise<void>
   handleRemove: (project: GitProject) => void
   openEditDialog: (project: GitProject) => void
   openMarkdownPreview: (project: GitProject, fileName: string) => void
@@ -114,6 +116,8 @@ export interface CardOps {
   handleResolveConflict: (id: string, file: string, strategy: "theirs" | "ours") => void
   handleAbortMerge: (id: string) => void
   confirmPullSingle: (id: string, key: PlatformKey) => void
+  /** 判断拉取前置确认（fetch 后判断本地是否只有远端旧副本，安全时强制对齐） */
+  confirmSmartPull: (id: string, key: PlatformKey) => void
   pushSingle: (id: string, key: PlatformKey) => Promise<{ ok: boolean, stdout: string, stderr: string, canceled?: boolean, durationMs?: number }>
   pushToAll: (id: string) => Promise<Record<string, any>>
   handleForcePushToAll: (id: string) => void

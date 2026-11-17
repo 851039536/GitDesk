@@ -50,7 +50,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 | A | 4 / 4 | — |
 | B | 7 / 7 | — |
 | C | 4 / 5 | P2-2（读失败语义）；另「fsmonitor 评估」属可选项，未启动 |
-| P3 | 5 / 9 | 写锁 key 归一、`chains` 回收、`execGit` 同步抛错计数、「全部」列表分页 |
+| P3 | 8 / 9 | 「全部」提交列表分页 / 虚拟滚动（纯 UI 项，需单独评估交互） |
 
 两侧均为「桌面端做完并跑通门禁 → 一次性同步插件侧」，每次同步前逐文件 `diff` 决定
 「整文件覆盖 / 补丁应用 / 手工套用」，`AGENTS.md` 的跨仓流程未被绕过。
@@ -112,10 +112,10 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 | 侧 | 命令 | 结果 |
 | --- | --- | --- |
 | 桌面 | `pnpm typecheck` | 通过 |
-| 桌面 | `pnpm test` | 64 文件 / 829 例通过、7 跳过；`aheadBehind.git.spec.ts` 在全量并发下 `beforeAll` 撞 60s hookTimeout（单跑 7/7 通过，属既有并发抖动，与本次改动无关） |
+| 桌面 | `pnpm test` | 66 文件 / 844 例全绿（2026-11-17；此前两处「全量并发下偶发超时」已按下面口径修正） |
 | 桌面 | `pnpm build` + `smoke:app` + `gate:it` | 2026-11-17 全通过（`gate:it` 覆盖 加项目→暂存→diff→提交→历史→Stash→切分支→行数→索引） |
-| 插件 | `pnpm typecheck` | 2026-11-16 通过；本轮改动**尚未同步**，待确认 |
-| 插件 | `pnpm test` | 同上（84 文件 / 1238 例，2026-11-16 基线） |
+| 插件 | `pnpm typecheck` | 2026-11-17 通过（批次 D 同步后） |
+| 插件 | `pnpm test` | 2026-11-17 84 文件 / 1249 例全绿（未跑 build，按 `AGENTS_BUILD.md` 交人工） |
 
 两侧 `features/gitPush` 对账（内容级，忽略 CRLF）：**28 个同名文件不一致**（均为既有合理分叉）
 + 仅桌面 25 项 + 仅插件 7 项。
@@ -587,9 +587,9 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 | `RepoOps.hasConflict` 无生产调用 | `RepoOps.ts:66`、`GitPushManager.ts:1054` | 删除或改为 `getConflictFiles().length > 0` 的调用方内联 | ✅ 已删（转发与实现一并移除） |
 | `pushStatus` 脏域无消费者 | `useGitProbe.ts:240` | 与 P1-1 一起：要么接父层消费，要么不再标脏 | ✅ 改为按分类直接 `loadPushStatus({force})`，不再标一个没人消费的脏域 |
 | `getProjectGitConfigFilePath` 只拼 `.git/config` | `RepoOps.ts:209` | worktree/submodule 下会指向错误文件；改用已缓存的 gitdir 或 `rev-parse --git-path config` | ✅ 改异步 `rev-parse --git-path config` + `path.resolve`，`GitConfigSection` 同步 await |
-| `ProjectWriteLock` 用原始路径做 key | `ProjectWriteLock.ts:16` | Windows 下大小写/斜杠不同可能绕过互斥；用 `normalizePathKey` 统一 key | ⏳ 未做（`chains.set(projectPath, …)` 仍是原始路径） |
-| `ProjectWriteLock.chains` 不回收 | `ProjectWriteLock.ts:18` | 链 settle 后删除条目，避免长会话无界增长 | ⏳ 未做（set 之后从不 delete） |
-| `execGit` / `execGitStreaming` 同步抛错可能漏减计数 | `GitExecutor.ts:246`、`:403` | 用 try/catch 包住 `execFile/spawn`，异常时递减并调度下一个；属低概率健壮性 | ⏳ 未做（同步抛错时 `gitRunning++` 已执行、`scheduleNext` 不会被调用） |
+| `ProjectWriteLock` 用原始路径做 key | `ProjectWriteLock.ts:16` | Windows 下大小写/斜杠不同可能绕过互斥；用 `normalizePathKey` 统一 key | ✅ 改用 `normalizePathKey`（空结果退回原串），`ProjectWriteLock.spec.ts` 锁住「`E:\Repo\App` 与 `e:/repo/app/` 互斥」 |
+| `ProjectWriteLock.chains` 不回收 | `ProjectWriteLock.ts:18` | 链 settle 后删除条目，避免长会话无界增长 | ✅ `tail.finally` 回收，带 `chains.get(key) === tail` 守卫（不误删期间新挂上的链尾），用例锁住回收与守卫两个方向 |
+| `execGit` / `execGitStreaming` 同步抛错可能漏减计数 | `GitExecutor.ts:246`、`:403` | 用 try/catch 包住 `execFile/spawn`，异常时递减并调度下一个；属低概率健壮性 | ✅ 两处都补了 try/catch（回滚计数 + `scheduleNext` + 可读错误）；`GitExecutor.startFailure.spec.ts` 断言计数归零且后续命令仍能跑 |
 | “全部”提交列表无分页/虚拟滚动 | `BranchCommitList.vue:70`，上限 5000 条（`WorktreeOps.ts:428`） | 默认 200 条不受影响；选“全部”时建议分页或虚拟滚动 | ⏳ 未做（纯 UI 项，需单独评估交互） |
 | `recordLastActivity` 的 UI 侧无早退 | `useCardData.ts:226`、`index.vue:452` | 时间未变时直接 return，连 store 调用都省掉（与 P2-1 配套） | ✅ 已加早退；`useCardData` 改为不 await 该副作用 |
 
@@ -696,6 +696,13 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
   含换行/制表符路径不被切断、detached 归一化为空串。
 - ✅ 新增判断拉取进程级断言（2026-11-17）：`status` 只发一次且必为 `--porcelain=v2 --branch -z`、
   无 `rev-parse`/`branch`/`symbolic-ref`、脏工作区时 `fetch` 调用次数为 0、detached 不改动仓库。
+- ✅ 新增 `ProjectWriteLock.spec.ts`（2026-11-17）：路径写法归一后必须互斥、不同目录并行、
+  前驱失败不阻塞、链 settle 后回收键、回收不误删新链尾、destroy 后拒绝新任务。
+- ✅ 新增 `GitExecutor.startFailure.spec.ts`（2026-11-17）：`execFile` / `spawn` 同步抛错时
+  并发计数归零、错误可读、后续命令仍能执行、失败仍计入诊断统计。
+- 超时口径修正（2026-11-17）：`smartPull.git.spec.ts` 用 `describe(..., { timeout: 120_000 })`、
+  `aheadBehind.git.spec.ts` 的 `beforeAll` 放宽到 120s。**这两处只为扛住全量并发下的建仓抖动**，
+  不是放宽断言；根因是全量跑时 60+ worker 各自 spawn git，单个真实仓库用例实测会翻数倍。
 - ✅ 新增 `GIT_OPTIONAL_LOCKS` 双向用例：注入时不回写 index、关掉开关时必须回写（否则前者是空断言）。
 - ✅ 继续跑：`pnpm test`、`pnpm typecheck`；涉及启动链路时跑 `pnpm build` + `pnpm smoke:app` / `pnpm gate:it`。
 
@@ -720,7 +727,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 按 `AGENTS.md`：
 
 1. 实施期间对源码的改动一律按「桌面端做完 → 逐文件 `diff` → 征得同意后同步」处理；
-   2026-11-16 的批次 A/B/C/收尾已同步，2026-11-17 的批次 D（P2-6 / P2-3）**尚未同步、待确认**。
+   2026-11-16 的批次 A/B/C/收尾与 2026-11-17 的批次 D（P2-6 / P2-3）**均已同步**。
 2. 实施任何一项前，先 `diff -rq` 两侧对应文件，确认桌面端/插件侧是否已分叉。
 3. 每项改动都要单独询问是否同步插件侧，尤其是：
    - `GitDirWatcher` / `useGitProbe`（宿主生命周期不同）；
@@ -741,7 +748,19 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 | B | `GitExecutor`（进程计数 + optional locks）/ `GitDirWatcher` / `gitDirDomains`(新) / `useGitProbe` / `useProjectQueryScheduler` / `useCardData` / `types/queryScheduler` / `queryStateCompare`(新) + 5 spec | typecheck + test |
 | C | `useConsistencyAudit` / `WorktreeOps.getRefSnapshot` / `gitOutput.parseRefSnapshot` / `types/gitRefs`(新) / `RepoOps.getTags` / `GitExecutor.getCurrentBranch` / `ProjectStore.pathIndex` + 5 spec | typecheck + test |
 | 收尾 | `parseCommitLog` 根提交修复（对面 bug）、`ProjectStore.writeGuard.spec` 落地、`core.quotepath` 收敛、插件 `vitest.config` 超时 60s/45s | typecheck + test |
-| **D（未同步）** | 2026-11-17：`utils/gitOutput.ts`（v2 `-z` 自动识别）、`managers/WorktreeOps.ts`（收敛到 v2 `-z`，v1 仅回退）、`managers/SmartPullOps.ts`（P2-6）、`composables/useProjectQueryScheduler.ts`（仅注释）+ 3 spec | **待用户确认后执行** |
+| **D（已同步 2026-11-17）** | `utils/gitOutput.ts`（v2 `-z` 自动识别）、`managers/WorktreeOps.ts`（收敛到 v2 `-z`，v1 仅回退）、`managers/SmartPullOps.ts`（P2-6）、`composables/useProjectQueryScheduler.ts`（仅注释）+ `gitOutput.spec` / `worktreeFastPath.git.spec` / `useProjectQueryScheduler.spec`；`smartPull.git.spec.ts` 因插件侧版本落后（无 `ISOLATED_ENV` 隔离）**整文件替换为桌面版** | typecheck + test（84 文件 / 1249 例全绿） |
+| **E（未同步）** | 2026-11-17 下午 P3 清理：`managers/ProjectWriteLock.ts`（key 归一 + `chains` 回收）、`managers/GitExecutor.ts`（`execFile`/`spawn` 同步抛错回滚计数）+ `ProjectWriteLock.spec.ts`(新) / `GitExecutor.startFailure.spec.ts`(新) / `smartPull.git.spec.ts`、`aheadBehind.git.spec.ts` 的超时口径 | **待用户确认后执行** |
+
+批次 D 的同步口径与结果：
+
+- 7 个文件 `git apply -p3` 干净应用；`smartPull.git.spec.ts` 因插件侧仍是旧版（无隔离 git 配置）
+  冲突，判断「两侧实现已一致、用例是同一份的更完整版本」后整文件替换，未手工拼补丁。
+- 同步后 `WorktreeOps.ts` 仍保留**两处宿主相关分叉**（勿当漏同步）：
+  ① 插件侧从 `../utils/diffText` / `../utils/format` / `../utils/gitOutput` 直连导入，
+  不走 `../utils` 桶 —— 桶会转出依赖运行时 `siyuan` 的模块，Node 单测加载即失败；
+  ② `worktreeFastPath.git.spec.ts` 的 `beforeAll` 桌面端带 `30_000` 超时放宽（50+ worker 并发建仓），
+  插件侧保持默认值（其并发下仍全绿）。
+- 对账回到 **28 个同名文件不一致**（即批次 A/B/C 之后的既有合理分叉）+ 仅桌面 25 + 仅插件 7。
 
 **顺带修的对面 bug**：插件侧 `parseCommitLog` 原用 `for (i + 5 < lines.length; i += 6)`
 （要求凑满 6 行），而根提交 `%p` 为空 + `execGit` 剥掉末尾换行会让最后一条只剩 5 行 →
@@ -760,5 +779,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 > 「合并进程」这一条比预期更有效——真正省下的不是“更快的命令”，而是
 > **“sha 相等就不发命令”**（一致性分析）与 **“值没变就不写状态”**（调度器）这两类**提前退出**。
 >
-> **2026-11-17**：P2-6 + P2-3 收尾，阶段 B 清零。剩下的是 P2-2（读失败语义，要动 UI 空态/错误态）
-> 与 4 项 P3 收尾；再往后只有「大仓库 fsmonitor / untrackedCache 评估」这类需要单独讨论风险的可选项。
+> **2026-11-17**：P2-6 + P2-3 收尾，阶段 B 清零；下午把 4 项 P3 里的 3 项做掉
+> （写锁 key 归一、`chains` 回收、`execGit` 同步抛错计数），P3 到 8/9。
+> 剩下的是 P2-2（读失败语义，要动 UI 空态/错误态）、「全部」列表分页（纯 UI），
+> 以及「大仓库 fsmonitor / untrackedCache 评估」这类需要单独讨论风险的可选项。

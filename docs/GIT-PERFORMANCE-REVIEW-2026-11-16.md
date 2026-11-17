@@ -128,8 +128,8 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 | 桌面 | `pnpm typecheck` | 通过 |
 | 桌面 | `pnpm test` | 68 文件 / 852 例全绿（2026-11-17；此前两处「全量并发下偶发超时」已按下面口径修正） |
 | 桌面 | `pnpm build` + `smoke:app` + `gate:it` | 2026-11-17 全通过（`gate:it` 覆盖 加项目→暂存→diff→提交→历史→Stash→切分支→行数→索引） |
-| 插件 | `pnpm typecheck` | 2026-11-17 通过（批次 D / E 同步后） |
-| 插件 | `pnpm test` | 2026-11-17 86 文件 / 1257 例全绿（未跑 build，按 `AGENTS_BUILD.md` 交人工） |
+| 插件 | `pnpm typecheck` | 2026-11-17 通过（批次 D / E / F 同步后） |
+| 插件 | `pnpm test` | 2026-11-17 87 文件 / 1260 例全绿（未跑 build，按 `AGENTS_BUILD.md` 交人工） |
 
 两侧 `features/gitPush` 对账（内容级，忽略 CRLF）：**28 个同名文件不一致**（均为既有合理分叉）
 + 仅桌面 25 项 + 仅插件 7 项。
@@ -746,7 +746,8 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 按 `AGENTS.md`：
 
 1. 实施期间对源码的改动一律按「桌面端做完 → 逐文件 `diff` → 征得同意后同步」处理；
-   2026-11-16 的批次 A/B/C/收尾与 2026-11-17 的批次 D（P2-6 / P2-3）、E（P3 三项）**均已同步**。
+   2026-11-16 的批次 A/B/C/收尾与 2026-11-17 的批次 D（P2-6 / P2-3）、E（P3 三项）、
+   F（P2-2）**均已同步**。
 2. 实施任何一项前，先 `diff -rq` 两侧对应文件，确认桌面端/插件侧是否已分叉。
 3. 每项改动都要单独询问是否同步插件侧，尤其是：
    - `GitDirWatcher` / `useGitProbe`（宿主生命周期不同）；
@@ -769,7 +770,20 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 | 收尾 | `parseCommitLog` 根提交修复（对面 bug）、`ProjectStore.writeGuard.spec` 落地、`core.quotepath` 收敛、插件 `vitest.config` 超时 60s/45s | typecheck + test |
 | **D（已同步 2026-11-17）** | `utils/gitOutput.ts`（v2 `-z` 自动识别）、`managers/WorktreeOps.ts`（收敛到 v2 `-z`，v1 仅回退）、`managers/SmartPullOps.ts`（P2-6）、`composables/useProjectQueryScheduler.ts`（仅注释）+ `gitOutput.spec` / `worktreeFastPath.git.spec` / `useProjectQueryScheduler.spec`；`smartPull.git.spec.ts` 因插件侧版本落后（无 `ISOLATED_ENV` 隔离）**整文件替换为桌面版** | typecheck + test（84 文件 / 1249 例全绿） |
 | **E（已同步 2026-11-17）** | P3 清理：`managers/ProjectWriteLock.ts`（key 归一 + `chains` 回收）、`managers/GitExecutor.ts`（`execFile`/`spawn` 同步抛错回滚计数）+ `ProjectWriteLock.spec.ts`(新) / `GitExecutor.startFailure.spec.ts`(新) / `smartPull.git.spec.ts`、`aheadBehind.git.spec.ts` 的超时口径 | typecheck + test（86 文件 / 1257 例全绿） |
-| **F（未同步）** | P2-2：`managers/WorktreeOps.ts`（3 个只读方法去掉吞错）、`managers/RepoOps.ts`（2 个同上）、`composables/useCardData.ts`（`detailsError` + 冷却口径）、`components/ListView/ProjectCard.vue`（错误条）、`styles/CardDataError.scss`(新)、`i18n/zh_CN.json`（`cardDataError` / `cardDataErrorHint`）、`composables/useCommitAnalysis.ts`（仅注释）+ 2 个新 spec | **待用户确认后执行** |
+| **F（已同步 2026-11-17）** | P2-2：`managers/WorktreeOps.ts`（3 个只读方法去掉吞错）、`managers/RepoOps.ts`（2 个同上）、`composables/useCardData.ts`（`detailsError` + 冷却口径）、`components/ListView/ProjectCard.vue`（错误条）、`styles/CardDataError.scss`(新)、`i18n/zh_CN.json`（`cardDataError` / `cardDataErrorHint`）、`composables/useCommitAnalysis.ts`（仅注释）+ `readFailure.git.spec.ts`(新) | typecheck + test（87 文件 / 1260 例全绿） |
+
+批次 F 的同步结果与一处例外：
+
+- 9 个文件 `git apply -p3` **全部干净应用**（含 `ProjectCard.vue` 与两侧 i18n，未撞冲突）。
+- **`useCardData.spec.ts` 没有搬到插件侧**：`useCardData.ts` 走 `../types` / `../utils` 桶，
+  会拉入运行时 `siyuan`，而插件 vitest 按既定规矩**不加** `siyuan` 别名（见 2026-11-16 的约定），
+  该 spec 在插件侧连加载都会失败。行为本身已随 `useCardData.ts` 同步，桌面侧用例继续守着它；
+  插件侧只保留 `readFailure.git.spec.ts`（纯 manager 层，无桶依赖，3 例通过）。
+  若将来要让插件侧也跑这份用例，正确做法是把 `useCardData.ts` 的桶导入改成直连模块，
+  而不是给 vitest 加别名。
+- 同步后仍保留的宿主分叉：`WorktreeOps.ts` 的直连导入、`useCommitAnalysis.ts` 的
+  「SQLite（桌面）vs JSON 槽（插件）」注释口径 —— 均为既有分叉，与本批无关。
+- 对账：**28 同名不一致** + 仅桌面 **26**（多出的是未搬的 `useCardData.spec.ts`）+ 仅插件 7。
 
 批次 E 的同步结果：6 个文件（含 2 个新增）`git apply -p3` **全部干净应用**，无冲突、无手工套用；
 同步后逐文件比对（忽略 CRLF）两侧一致。插件侧未跑 `pnpm build`（`AGENTS_BUILD.md` 规定交人工）。

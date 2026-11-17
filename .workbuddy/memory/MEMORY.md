@@ -36,6 +36,16 @@
 
 ## 当前未同步项
 
+**2026-11-17 P2-2 读失败语义（方案 A）—— 桌面端已完成，插件侧待确认（批次 F）。**
+对账口径：`git diff --no-index --name-status`（CRLF 不算差异）。
+- 约定：5 个只读方法「成功但为空 → 空集合；命令失败 → 抛出」
+  （`WorktreeOps.getCommitLog/getBranches/stashList`、`RepoOps.getTags/getConflictFiles`）。
+  `getCommitShortStats` 仍静默（纯展示增强）。
+- 卡片：`useCardData.detailsError` + 首载 2 次失败后 30s 冷却；手动刷新失败**不进冷却**；
+  后台 dirty 重载继续静默。`ProjectCard.vue` Tab 前错误条 + `styles/CardDataError.scss`（不设字号）。
+- 同步该批时注意：插件侧 `WorktreeOps.ts`/`RepoOps.ts`/`ProjectCard.vue` 已有历史分叉，
+  需逐文件 `git apply -p3` 后再看是否要手工套；i18n 只加两个键。
+
 **2026-11-17 性能台账收尾（P2-6 / P2-3 提交 `e329f4d`；P3 三项提交 `42d7f2b`）两侧均已同步。**
 对账口径：`git diff --no-index --name-status`（CRLF 不算差异）→ 同名不一致 **28**、仅桌面 25、仅插件 7。
 

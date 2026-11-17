@@ -9,8 +9,9 @@
 > 新增 §0.5 实施状态（逐项状态、落点、实施中发现的偏离），§4/§6/§7 同步标注完成情况。
 > 正文的方案描述**保留原样不再改写**，便于对照「当初计划」与「实际做法」的差异。
 >
-> **2026-11-17 更新**：P2-6（判断拉取改 v2）与 P2-3（porcelain `-z` 归一）落地，
-> 阶段 B 收尾。只剩 P2-2（读失败语义）与 4 项 P3 清理 + 可选的 fsmonitor 评估。
+> **2026-11-17 更新**：P2-6（判断拉取改 v2）、P2-3（porcelain `-z` 归一）、
+> 3 项 P3 清理、P2-2（读失败语义，方案 A）全部落地。除「全部列表分页」这一纯 UI 项
+> 与可选的 fsmonitor 评估外，本轮审查清单已清空。
 
 ## 0. 结论摘要
 
@@ -49,7 +50,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 | --- | --- | --- |
 | A | 4 / 4 | — |
 | B | 7 / 7 | — |
-| C | 4 / 5 | P2-2（读失败语义）；另「fsmonitor 评估」属可选项，未启动 |
+| C | 5 / 5 | —（「fsmonitor / untrackedCache 评估」属可选项，未启动） |
 | P3 | 8 / 9 | 「全部」提交列表分页 / 虚拟滚动（纯 UI 项，需单独评估交互） |
 
 两侧均为「桌面端做完并跑通门禁 → 一次性同步插件侧」，每次同步前逐文件 `diff` 决定
@@ -66,7 +67,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 | P1-5 状态写入去重 | ✅（需配套补充） | `utils/queryStateCompare.ts`（新增）、`useProjectQueryScheduler`、`types/queryScheduler` | 见下方「偏离 1」 |
 | P1-6 预检批量 ref | ✅ | `RemoteOps.preflightPush` / `readRemoteTrackingShas` | `1+2R` → `2+R`，用例锁住「`rev-parse --verify` 0 次」 |
 | P2-1 项目 JSON 写放大 | ✅ | `ProjectStore.recordLastActivity / refreshRemotes / applyRemotesToProject` | `remote -v` 移出写锁；远程映射未变不落盘；UI 侧时间未变即早退 |
-| P2-2 读失败语义 | ⏳ 未做 | — | 需先清点 6 处 `catch { return [] }` 的调用面 |
+| P2-2 读失败语义 | ✅ | `WorktreeOps.getCommitLog/getBranches/stashList`、`RepoOps.getTags/getConflictFiles`（失败抛出）、`useCardData.detailsError`、`ProjectCard.vue` 错误条 | 见下方「偏离 8」；方案 A |
 | P2-3 porcelain v2 + `-z` | ✅ | `utils/gitOutput.parseWorktreeStatusV2`（自动识别 NUL）、`WorktreeOps.readWorktreeStatusV2`、`SmartPullOps` | 见下方「偏离 6」；v1 仅保留为兼容回退 |
 | P2-4 quotepath 统一注入 | ✅ | `GitExecutor.applyDefaultConfig` | 34 处 → 1 处；`execGitStreaming` 刻意不注入 |
 | P2-5 索引状态不载入段 | ✅ | `CommitIndex.getCommitCountWithoutLoading`、`IndexMeta.commitCount`、`GitPushManager.getIndexStatus` | 旧 meta 回填走一次行数统计，不构造段 |
@@ -106,13 +107,26 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
    既然一次 `status` 就能拿到分支名，脏工作区就没必要再发一次网络请求、也不必先更新
    远程跟踪引用。用户可感知的变化是：工作区脏时点「判断拉取」会立刻失败并提示提交/stash，
    不再先等一次 fetch。用例用「`fetch` 调用次数必须为 0」锁住这个顺序。
+8. **P2-2 选方案 A，但「错误态」按入口分两种强度。**
+   清点调用面后发现这 5 个只读方法**几乎只有一个消费者**（`useCardData`），
+   所以方案 A 的爆炸半径比预想小：`getCommitLog` / `getBranches` / `stashList` /
+   `getTags` / `getConflictFiles` 去掉 `catch { return [] }` 后，
+   只有卡片详情、提交分析（本来就靠抛错累计 failedCount）、`it-scenario`（门禁）三处受影响。
+   两种强度的错误处理：
+   - **首载 / 自动重载**：写 `detailsError` + 累计失败次数（2 次后 30s 冷却），
+     与文档原方案一致；后台 dirty 重载仍静默（`safeReload`），不打扰用户。
+   - **手动刷新**（点「刷新提交日志」/ TAG 刷新）：失败只写 `detailsError`、**不进入冷却** ——
+     用户显式动作的重试节奏应由他自己决定，被 30s 冷却挡住反而像「点了没反应」。
+   `hasChanges`/空列表语义不变：空仓库仍是正常空态，只有命令失败才显示错误条。
+   卡片错误条放在 Tab 之前（`styles/CardDataError.scss`），刻意不设 `font-size`，
+   与面板两级字号基线解耦，跨宿主同步时无需重新定值。
 
 ### 验证基线（截至 2026-11-17 上午）
 
 | 侧 | 命令 | 结果 |
 | --- | --- | --- |
 | 桌面 | `pnpm typecheck` | 通过 |
-| 桌面 | `pnpm test` | 66 文件 / 844 例全绿（2026-11-17；此前两处「全量并发下偶发超时」已按下面口径修正） |
+| 桌面 | `pnpm test` | 68 文件 / 852 例全绿（2026-11-17；此前两处「全量并发下偶发超时」已按下面口径修正） |
 | 桌面 | `pnpm build` + `smoke:app` + `gate:it` | 2026-11-17 全通过（`gate:it` 覆盖 加项目→暂存→diff→提交→历史→Stash→切分支→行数→索引） |
 | 插件 | `pnpm typecheck` | 2026-11-17 通过（批次 D / E 同步后） |
 | 插件 | `pnpm test` | 2026-11-17 86 文件 / 1257 例全绿（未跑 build，按 `AGENTS_BUILD.md` 交人工） |
@@ -378,7 +392,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
-### P2-2 读取失败被静默成“空”，UI 的错误冷却实际不会触发　⏳ 待办
+### P2-2 读取失败被静默成“空”，UI 的错误冷却实际不会触发　✅ 已完成（2026-11-17，方案 A）
 
 **证据**
 
@@ -700,6 +714,11 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
   前驱失败不阻塞、链 settle 后回收键、回收不误删新链尾、destroy 后拒绝新任务。
 - ✅ 新增 `GitExecutor.startFailure.spec.ts`（2026-11-17）：`execFile` / `spawn` 同步抛错时
   并发计数归零、错误可读、后续命令仍能执行、失败仍计入诊断统计。
+- ✅ 新增 `useCardData.spec.ts`（2026-11-17，假 manager + `app.runWithContext` 注入）：
+  成功但为空不写错误态、命令失败写原始错误且不标记已加载、连续两次失败进入 30s 冷却
+  且冷却期内零查询、手动刷新失败也可见、刷新成功清空错误态。
+- ✅ 新增 `readFailure.git.spec.ts`（2026-11-17，真实仓库）：空仓库下 stash/Tag/冲突返回空集合；
+  仓库目录被删除时 5 个只读方法**逐个**断言必须抛出（任何一个「吞错返回空」都会红）。
 - 超时口径修正（2026-11-17）：`smartPull.git.spec.ts` 用 `describe(..., { timeout: 120_000 })`、
   `aheadBehind.git.spec.ts` 的 `beforeAll` 放宽到 120s。**这两处只为扛住全量并发下的建仓抖动**，
   不是放宽断言；根因是全量跑时 60+ worker 各自 spawn git，单个真实仓库用例实测会翻数倍。
@@ -750,6 +769,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 | 收尾 | `parseCommitLog` 根提交修复（对面 bug）、`ProjectStore.writeGuard.spec` 落地、`core.quotepath` 收敛、插件 `vitest.config` 超时 60s/45s | typecheck + test |
 | **D（已同步 2026-11-17）** | `utils/gitOutput.ts`（v2 `-z` 自动识别）、`managers/WorktreeOps.ts`（收敛到 v2 `-z`，v1 仅回退）、`managers/SmartPullOps.ts`（P2-6）、`composables/useProjectQueryScheduler.ts`（仅注释）+ `gitOutput.spec` / `worktreeFastPath.git.spec` / `useProjectQueryScheduler.spec`；`smartPull.git.spec.ts` 因插件侧版本落后（无 `ISOLATED_ENV` 隔离）**整文件替换为桌面版** | typecheck + test（84 文件 / 1249 例全绿） |
 | **E（已同步 2026-11-17）** | P3 清理：`managers/ProjectWriteLock.ts`（key 归一 + `chains` 回收）、`managers/GitExecutor.ts`（`execFile`/`spawn` 同步抛错回滚计数）+ `ProjectWriteLock.spec.ts`(新) / `GitExecutor.startFailure.spec.ts`(新) / `smartPull.git.spec.ts`、`aheadBehind.git.spec.ts` 的超时口径 | typecheck + test（86 文件 / 1257 例全绿） |
+| **F（未同步）** | P2-2：`managers/WorktreeOps.ts`（3 个只读方法去掉吞错）、`managers/RepoOps.ts`（2 个同上）、`composables/useCardData.ts`（`detailsError` + 冷却口径）、`components/ListView/ProjectCard.vue`（错误条）、`styles/CardDataError.scss`(新)、`i18n/zh_CN.json`（`cardDataError` / `cardDataErrorHint`）、`composables/useCommitAnalysis.ts`（仅注释）+ 2 个新 spec | **待用户确认后执行** |
 
 批次 E 的同步结果：6 个文件（含 2 个新增）`git apply -p3` **全部干净应用**，无冲突、无手工套用；
 同步后逐文件比对（忽略 CRLF）两侧一致。插件侧未跑 `pnpm build`（`AGENTS_BUILD.md` 规定交人工）。
@@ -783,6 +803,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 > **“sha 相等就不发命令”**（一致性分析）与 **“值没变就不写状态”**（调度器）这两类**提前退出**。
 >
 > **2026-11-17**：P2-6 + P2-3 收尾，阶段 B 清零；下午把 4 项 P3 里的 3 项做掉
-> （写锁 key 归一、`chains` 回收、`execGit` 同步抛错计数），P3 到 8/9。
-> 剩下的是 P2-2（读失败语义，要动 UI 空态/错误态）、「全部」列表分页（纯 UI），
-> 以及「大仓库 fsmonitor / untrackedCache 评估」这类需要单独讨论风险的可选项。
+> （写锁 key 归一、`chains` 回收、`execGit` 同步抛错计数），P3 到 8/9；
+> 傍晚补上 P2-2（读失败语义，方案 A），阶段 C 清零。
+> 除「全部」列表分页（纯 UI）与「大仓库 fsmonitor / untrackedCache 评估」这类
+> 需要单独讨论风险的可选项外，本轮审查清单已全部落地。

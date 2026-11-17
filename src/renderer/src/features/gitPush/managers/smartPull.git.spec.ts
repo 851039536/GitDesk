@@ -71,6 +71,9 @@ describe("判断拉取（真实 git）", () => {
   let local = ""
   let peer = ""
   let ops: SmartPullOps
+  let executor: GitExecutor
+  /** 本轮实际发出的 git 命令参数序列（用于锁住进程数：只记参数，不改变行为） */
+  let calls: string[][]
 
   const project = (): GitProject => ({
     id: "p1",
@@ -101,7 +104,15 @@ describe("判断拉取（真实 git）", () => {
     configure(peer)
     git(peer, ["checkout", "-q", "main"])
 
-    const executor = new GitExecutor({} as GitPushStorage)
+    executor = new GitExecutor({} as GitPushStorage)
+    // 记录命令序列：既不 mock git，也不改变被测行为，只为一件事 ——
+    // 断言「分支与工作区一次取齐」没有退回到「先 getCurrentBranch 再 status」的两次进程。
+    calls = []
+    const rawExec = executor.execGit.bind(executor)
+    executor.execGit = ((cwd, args, signal, timeoutMs, onOutput, options) => {
+      calls.push(args)
+      return rawExec(cwd, args, signal, timeoutMs, onOutput, options)
+    }) as GitExecutor["execGit"]
     const store = { getProjectById: async () => project() } as unknown as ProjectStore
     ops = new SmartPullOps(executor, store, new ProjectWriteLock())
   }, 120000)
@@ -193,5 +204,47 @@ describe("判断拉取（真实 git）", () => {
 
     expect(r.ok).toBe(true)
     expect(git(local, ["rev-parse", "HEAD"])).toBe(git(origin, ["rev-parse", "main"]))
+  })
+
+  it("分支与工作区一次取齐：只发一次 status（v2 --branch），不额外解析分支", async () => {
+    write(peer, "b.txt", "2")
+    commitAll(peer, "c2")
+    git(peer, ["push", "-q", "origin", "main"])
+
+    const r = await ops.smartPullSingle("p1", "gitee")
+
+    expect(r.ok).toBe(true)
+    // 只允许一次 status，且必须是 v2 + --branch -z（分支名由同一次调用的头部行给出，
+    // NUL 定界保证未跟踪清单里的特殊文件名不会错位）
+    expect(calls.filter((a) => a[0] === "status")).toEqual([
+      ["status", "--porcelain=v2", "--branch", "-z"],
+    ])
+    // getCurrentBranch 的任何实现路径都不得再出现（rev-parse / branch --show-current / symbolic-ref）
+    expect(calls.filter((a) => ["rev-parse", "branch", "symbolic-ref"].includes(a[0]))).toEqual([])
+  })
+
+  it("工作区有未提交改动时在 fetch 之前就中止（不发网络请求）", async () => {
+    write(peer, "b.txt", "2")
+    commitAll(peer, "c2")
+    git(peer, ["push", "-q", "origin", "main"])
+    write(local, "a.txt", "dirty")
+
+    const r = await ops.smartPullSingle("p1", "gitee")
+
+    expect(r.ok).toBe(false)
+    expect(r.stderr).toContain("未提交改动")
+    expect(calls.some((a) => a[0] === "fetch")).toBe(false)
+  })
+
+  it("detached HEAD：`(detached)` 归一化为空串，直接中止且不改动仓库", async () => {
+    git(local, ["checkout", "-q", "--detach"])
+    const oldHead = git(local, ["rev-parse", "HEAD"])
+
+    const r = await ops.smartPullSingle("p1", "gitee")
+
+    expect(r.ok).toBe(false)
+    expect(r.stderr).toContain("detached")
+    expect(calls.some((a) => a[0] === "fetch" || a[0] === "reset" || a[0] === "merge")).toBe(false)
+    expect(git(local, ["rev-parse", "HEAD"])).toBe(oldHead)
   })
 })

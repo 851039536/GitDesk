@@ -8,6 +8,9 @@
 > **2026-11-16 下午更新**：本文档已从「一次性审查稿」转为「实施台账」——
 > 新增 §0.5 实施状态（逐项状态、落点、实施中发现的偏离），§4/§6/§7 同步标注完成情况。
 > 正文的方案描述**保留原样不再改写**，便于对照「当初计划」与「实际做法」的差异。
+>
+> **2026-11-17 更新**：P2-6（判断拉取改 v2）与 P2-3（porcelain `-z` 归一）落地，
+> 阶段 B 收尾。只剩 P2-2（读失败语义）与 4 项 P3 清理 + 可选的 fsmonitor 评估。
 
 ## 0. 结论摘要
 
@@ -38,14 +41,14 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
-## 0.5 实施状态（2026-11-16 下午更新）
+## 0.5 实施状态（2026-11-17 更新）
 
 ### 进度总览
 
 | 阶段 | 已完成 / 总项 | 未做项 |
 | --- | --- | --- |
 | A | 4 / 4 | — |
-| B | 5 / 7 | P2-3（porcelain `-z` 归一）、P2-6（判断拉取走 v2） |
+| B | 7 / 7 | — |
 | C | 4 / 5 | P2-2（读失败语义）；另「fsmonitor 评估」属可选项，未启动 |
 | P3 | 5 / 9 | 写锁 key 归一、`chains` 回收、`execGit` 同步抛错计数、「全部」列表分页 |
 
@@ -64,10 +67,10 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 | P1-6 预检批量 ref | ✅ | `RemoteOps.preflightPush` / `readRemoteTrackingShas` | `1+2R` → `2+R`，用例锁住「`rev-parse --verify` 0 次」 |
 | P2-1 项目 JSON 写放大 | ✅ | `ProjectStore.recordLastActivity / refreshRemotes / applyRemotesToProject` | `remote -v` 移出写锁；远程映射未变不落盘；UI 侧时间未变即早退 |
 | P2-2 读失败语义 | ⏳ 未做 | — | 需先清点 6 处 `catch { return [] }` 的调用面 |
-| P2-3 porcelain v2 + `-z` | ⏳ 未做 | — | 两侧共享解析契约，建议单独一批 |
+| P2-3 porcelain v2 + `-z` | ✅ | `utils/gitOutput.parseWorktreeStatusV2`（自动识别 NUL）、`WorktreeOps.readWorktreeStatusV2`、`SmartPullOps` | 见下方「偏离 6」；v1 仅保留为兼容回退 |
 | P2-4 quotepath 统一注入 | ✅ | `GitExecutor.applyDefaultConfig` | 34 处 → 1 处；`execGitStreaming` 刻意不注入 |
 | P2-5 索引状态不载入段 | ✅ | `CommitIndex.getCommitCountWithoutLoading`、`IndexMeta.commitCount`、`GitPushManager.getIndexStatus` | 旧 meta 回填走一次行数统计，不构造段 |
-| P2-6 SmartPullOps 改 v2 | ⏳ 未做 | — | 少 1 进程/次，但属「会不会覆盖用户代码」的路径 |
+| P2-6 SmartPullOps 改 v2 | ✅ | `SmartPullOps.smartPullSingle` | 1 次 `status --porcelain=v2 --branch -z` 拿分支+工作区；脏判定提前到 fetch 之前，见「偏离 7」 |
 | P2-7 分支解析进程数 | ✅（未统一 HistoryRewriter） | `GitExecutor.getCurrentBranch` | 见下方「偏离 4」 |
 | P2-8 Tag 读取收敛 | ✅ | `RepoOps.getTags`（`for-each-ref --count`）、`getRemoteTags`（`--refs`） | 新增 `managers/tags.git.spec.ts` |
 | P2-9 路径查找 O(N) | ✅ | `ProjectStore.findProjectByPath` + `pathIndex` | 随 `invalidateProjectCache` 一起失效 |
@@ -93,16 +96,26 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 5. **P1-2 的「index 回写」是实测事实，不是推测。**
    内容不变、只改 mtime 时，默认 `git status` 会回写 `.git/index`；注入 `GIT_OPTIONAL_LOCKS=0` 后不回写。
    `GitExecutor.optionalLocks.git.spec.ts` 用「开/关两种情形必须可分辨」锁住，避免断言退化成空断言。
+6. **P2-3 不需要两个解析函数，靠「输出里有没有 NUL」自动分流。**
+   原方案是「统一到 `-z`，v1 只留兼容分支」。实施时发现**路径不可能含 NUL**，
+   于是 `parseWorktreeStatusV2` 内部按 `raw.includes("\0")` 判定分隔符，同一套状态码映射
+   同时服务文本与 `-z` 两种输出 —— 只多一个「消费下一条记录作为旧路径」的分支，
+   比新增一个 `parseWorktreeStatusV2Z` 更省维护面，也让既有文本格式用例继续有效。
+   实测确认：`-z` 下**头部行同样以 NUL 结尾**，且 rename 是 `path\0origPath\0`（没有 TAB）。
+7. **P2-6 把「工作区必须干净」的判定提到了 fetch 之前。**
+   既然一次 `status` 就能拿到分支名，脏工作区就没必要再发一次网络请求、也不必先更新
+   远程跟踪引用。用户可感知的变化是：工作区脏时点「判断拉取」会立刻失败并提示提交/stash，
+   不再先等一次 fetch。用例用「`fetch` 调用次数必须为 0」锁住这个顺序。
 
-### 验证基线（截至 2026-11-16 下午）
+### 验证基线（截至 2026-11-17 上午）
 
 | 侧 | 命令 | 结果 |
 | --- | --- | --- |
 | 桌面 | `pnpm typecheck` | 通过 |
-| 桌面 | `pnpm test` | 64 文件 / 825 例全绿 |
-| 桌面 | `pnpm build` + `smoke:app` + `gate:it` | 全通过 |
-| 插件 | `pnpm typecheck` | 通过 |
-| 插件 | `pnpm test` | 84 文件 / 1238 例全绿（未跑 build，按 `AGENTS_BUILD.md` 交人工） |
+| 桌面 | `pnpm test` | 64 文件 / 829 例通过、7 跳过；`aheadBehind.git.spec.ts` 在全量并发下 `beforeAll` 撞 60s hookTimeout（单跑 7/7 通过，属既有并发抖动，与本次改动无关） |
+| 桌面 | `pnpm build` + `smoke:app` + `gate:it` | 2026-11-17 全通过（`gate:it` 覆盖 加项目→暂存→diff→提交→历史→Stash→切分支→行数→索引） |
+| 插件 | `pnpm typecheck` | 2026-11-16 通过；本轮改动**尚未同步**，待确认 |
+| 插件 | `pnpm test` | 同上（84 文件 / 1238 例，2026-11-16 基线） |
 
 两侧 `features/gitPush` 对账（内容级，忽略 CRLF）：**28 个同名文件不一致**（均为既有合理分叉）
 + 仅桌面 25 项 + 仅插件 7 项。
@@ -398,7 +411,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
-### P2-3 porcelain 解析两套实现，且都没有使用 `-z`　⏳ 待办
+### P2-3 porcelain 解析两套实现，且都没有使用 `-z`　✅ 已完成（2026-11-17）
 
 **证据**
 
@@ -486,7 +499,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 ---
 
-### P2-6 `SmartPullOps` 为拿分支名多付一次进程　⏳ 待办
+### P2-6 `SmartPullOps` 为拿分支名多付一次进程　✅ 已完成（2026-11-17）
 
 **证据**
 
@@ -625,11 +638,11 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 这一阶段不需要改 watcher/解析器，适合先合入并跑 `pnpm test` / `pnpm typecheck`。
 
-### 阶段 B（需要真实仓库用例与性能对照）✅ 5/5（清单内的 P2-3/P2-6 已挪到下一批）
+### 阶段 B（需要真实仓库用例与性能对照）✅ 7/7
 
 1. ✅ P1-1 watcher 目标补齐 + 事件分类 + `pushStatus` 消费（必须一起做）。
 2. ✅ P1-2 `GIT_OPTIONAL_LOCKS=0`（已 A/B 实测：注入前 status 会回写 index，注入后不回写）。
-3. ⏳ P2-3 porcelain v2 + `-z` 统一解析；⏳ P2-6 `SmartPullOps` 改 v2；✅ P2-4 执行器统一注入 `core.quotepath`。
+3. ✅ P2-3 porcelain v2 + `-z` 统一解析（2026-11-17）；✅ P2-6 `SmartPullOps` 改 v2（2026-11-17）；✅ P2-4 执行器统一注入 `core.quotepath`。
 4. ✅ P1-4 探测并发。
 5. ✅ P1-5 状态写入去重（另加 `workingTreeEpoch`，见 §0.5 偏离 1）。
 
@@ -664,6 +677,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 | 后台 status 连续 10 轮 | 10 次可能的 index 回写 | 0 次 index 回写 | 0 次（`GitExecutor.optionalLocks.git.spec.ts` 用 mtime 断言锁住） |
 | 刷新全部远程（60 项目、配置未变） | 60 次项目 JSON 全量写 | 0 次写 | 0 次（`applyRemotesToProject` 返回 `changed`） |
 | 打开设置→索引状态（40 个索引项目） | 40 个项目段全部载入内存 | 0 个项目段载入 | 0 个（旧 meta 会数一遍行数并回填，不驻留） |
+| 判断拉取（1 项目，本地进程，不含 fetch） | 3（`getCurrentBranch` + `status` + `for-each-ref`） | 2 | 2（`status --porcelain=v2 --branch -z` + `for-each-ref`；脏工作区时 fetch 也不再发） |
 
 ### 7.2 测试
 
@@ -674,8 +688,14 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 - ✅ 新增调度器用例：连续两次相同 `WorkingTreeInfo` 不替换引用；另断言查询代数仍递增。
 - ✅ 新增 `ProjectStore` 用例：`lastActivity` / 远程配置未变时不调用 `save`；`findProjectByPath` 索引四点。
 - ✅ 新增特殊文件名解析用例（空格、制表符、换行、中文、引号）。
-  其中「空格」与「中文」在 `GitExecutor.quotepath.git.spec.ts` 里用真实仓库分开断言
-  （引号规则与 quotepath 是两套机制，别混为一谈）。
+  其中「空格」与「中文」在 `GitExecutor.quotepath.git.spec.ts` / `worktreeFastPath.git.spec.ts`
+  里用真实仓库分开断言（引号规则与 quotepath 是两套机制，别混为一谈）；
+  「制表符 / 换行」这类本机文件系统会拒绝或改写的输入，改在 `gitOutput.spec.ts` 里
+  用真实 `-z` 字节结构（`path\0origPath\0`）断言解析层。
+- ✅ 新增 `-z` 断言（2026-11-17）：头部行 NUL 结尾、rename 双记录消费、
+  含换行/制表符路径不被切断、detached 归一化为空串。
+- ✅ 新增判断拉取进程级断言（2026-11-17）：`status` 只发一次且必为 `--porcelain=v2 --branch -z`、
+  无 `rev-parse`/`branch`/`symbolic-ref`、脏工作区时 `fetch` 调用次数为 0、detached 不改动仓库。
 - ✅ 新增 `GIT_OPTIONAL_LOCKS` 双向用例：注入时不回写 index、关掉开关时必须回写（否则前者是空断言）。
 - ✅ 继续跑：`pnpm test`、`pnpm typecheck`；涉及启动链路时跑 `pnpm build` + `pnpm smoke:app` / `pnpm gate:it`。
 
@@ -699,7 +719,8 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 
 按 `AGENTS.md`：
 
-1. 本轮**没有修改任何源码**，只新增本文档。
+1. 实施期间对源码的改动一律按「桌面端做完 → 逐文件 `diff` → 征得同意后同步」处理；
+   2026-11-16 的批次 A/B/C/收尾已同步，2026-11-17 的批次 D（P2-6 / P2-3）**尚未同步、待确认**。
 2. 实施任何一项前，先 `diff -rq` 两侧对应文件，确认桌面端/插件侧是否已分叉。
 3. 每项改动都要单独询问是否同步插件侧，尤其是：
    - `GitDirWatcher` / `useGitProbe`（宿主生命周期不同）；
@@ -720,6 +741,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 | B | `GitExecutor`（进程计数 + optional locks）/ `GitDirWatcher` / `gitDirDomains`(新) / `useGitProbe` / `useProjectQueryScheduler` / `useCardData` / `types/queryScheduler` / `queryStateCompare`(新) + 5 spec | typecheck + test |
 | C | `useConsistencyAudit` / `WorktreeOps.getRefSnapshot` / `gitOutput.parseRefSnapshot` / `types/gitRefs`(新) / `RepoOps.getTags` / `GitExecutor.getCurrentBranch` / `ProjectStore.pathIndex` + 5 spec | typecheck + test |
 | 收尾 | `parseCommitLog` 根提交修复（对面 bug）、`ProjectStore.writeGuard.spec` 落地、`core.quotepath` 收敛、插件 `vitest.config` 超时 60s/45s | typecheck + test |
+| **D（未同步）** | 2026-11-17：`utils/gitOutput.ts`（v2 `-z` 自动识别）、`managers/WorktreeOps.ts`（收敛到 v2 `-z`，v1 仅回退）、`managers/SmartPullOps.ts`（P2-6）、`composables/useProjectQueryScheduler.ts`（仅注释）+ 3 spec | **待用户确认后执行** |
 
 **顺带修的对面 bug**：插件侧 `parseCommitLog` 原用 `for (i + 5 < lines.length; i += 6)`
 （要求凑满 6 行），而根提交 `%p` 为空 + `execGit` 剥掉末尾换行会让最后一条只剩 5 行 →
@@ -734,8 +756,9 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 优先做 P1-6、P2-1、P2-5（低风险），再做 P1-1、P1-2、P2-3、P1-4、P1-5（需要真实仓库验证），
 最后处理 P1-3 与错误语义统一。
 
-> **2026-11-16 下午的实际结果**：除 P2-2、P2-3、P2-6 与 4 项 P3 外全部落地；
+> **2026-11-16 下午的实际结果**：除 P2-2 与 4 项 P3 外全部落地；
 > 「合并进程」这一条比预期更有效——真正省下的不是“更快的命令”，而是
 > **“sha 相等就不发命令”**（一致性分析）与 **“值没变就不写状态”**（调度器）这两类**提前退出**。
-> 后续若继续，优先 P2-6（判断拉取少一次 `status`，是唯一还能减少用户可感知延迟的项），
-> P2-3（porcelain `-z` 归一）单独一批做，别和别的混。
+>
+> **2026-11-17**：P2-6 + P2-3 收尾，阶段 B 清零。剩下的是 P2-2（读失败语义，要动 UI 空态/错误态）
+> 与 4 项 P3 收尾；再往后只有「大仓库 fsmonitor / untrackedCache 评估」这类需要单独讨论风险的可选项。

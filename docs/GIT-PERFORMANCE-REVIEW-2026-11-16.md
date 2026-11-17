@@ -114,8 +114,8 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 | 桌面 | `pnpm typecheck` | 通过 |
 | 桌面 | `pnpm test` | 66 文件 / 844 例全绿（2026-11-17；此前两处「全量并发下偶发超时」已按下面口径修正） |
 | 桌面 | `pnpm build` + `smoke:app` + `gate:it` | 2026-11-17 全通过（`gate:it` 覆盖 加项目→暂存→diff→提交→历史→Stash→切分支→行数→索引） |
-| 插件 | `pnpm typecheck` | 2026-11-17 通过（批次 D 同步后） |
-| 插件 | `pnpm test` | 2026-11-17 84 文件 / 1249 例全绿（未跑 build，按 `AGENTS_BUILD.md` 交人工） |
+| 插件 | `pnpm typecheck` | 2026-11-17 通过（批次 D / E 同步后） |
+| 插件 | `pnpm test` | 2026-11-17 86 文件 / 1257 例全绿（未跑 build，按 `AGENTS_BUILD.md` 交人工） |
 
 两侧 `features/gitPush` 对账（内容级，忽略 CRLF）：**28 个同名文件不一致**（均为既有合理分叉）
 + 仅桌面 25 项 + 仅插件 7 项。
@@ -727,7 +727,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 按 `AGENTS.md`：
 
 1. 实施期间对源码的改动一律按「桌面端做完 → 逐文件 `diff` → 征得同意后同步」处理；
-   2026-11-16 的批次 A/B/C/收尾与 2026-11-17 的批次 D（P2-6 / P2-3）**均已同步**。
+   2026-11-16 的批次 A/B/C/收尾与 2026-11-17 的批次 D（P2-6 / P2-3）、E（P3 三项）**均已同步**。
 2. 实施任何一项前，先 `diff -rq` 两侧对应文件，确认桌面端/插件侧是否已分叉。
 3. 每项改动都要单独询问是否同步插件侧，尤其是：
    - `GitDirWatcher` / `useGitProbe`（宿主生命周期不同）；
@@ -749,7 +749,10 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 | C | `useConsistencyAudit` / `WorktreeOps.getRefSnapshot` / `gitOutput.parseRefSnapshot` / `types/gitRefs`(新) / `RepoOps.getTags` / `GitExecutor.getCurrentBranch` / `ProjectStore.pathIndex` + 5 spec | typecheck + test |
 | 收尾 | `parseCommitLog` 根提交修复（对面 bug）、`ProjectStore.writeGuard.spec` 落地、`core.quotepath` 收敛、插件 `vitest.config` 超时 60s/45s | typecheck + test |
 | **D（已同步 2026-11-17）** | `utils/gitOutput.ts`（v2 `-z` 自动识别）、`managers/WorktreeOps.ts`（收敛到 v2 `-z`，v1 仅回退）、`managers/SmartPullOps.ts`（P2-6）、`composables/useProjectQueryScheduler.ts`（仅注释）+ `gitOutput.spec` / `worktreeFastPath.git.spec` / `useProjectQueryScheduler.spec`；`smartPull.git.spec.ts` 因插件侧版本落后（无 `ISOLATED_ENV` 隔离）**整文件替换为桌面版** | typecheck + test（84 文件 / 1249 例全绿） |
-| **E（未同步）** | 2026-11-17 下午 P3 清理：`managers/ProjectWriteLock.ts`（key 归一 + `chains` 回收）、`managers/GitExecutor.ts`（`execFile`/`spawn` 同步抛错回滚计数）+ `ProjectWriteLock.spec.ts`(新) / `GitExecutor.startFailure.spec.ts`(新) / `smartPull.git.spec.ts`、`aheadBehind.git.spec.ts` 的超时口径 | **待用户确认后执行** |
+| **E（已同步 2026-11-17）** | P3 清理：`managers/ProjectWriteLock.ts`（key 归一 + `chains` 回收）、`managers/GitExecutor.ts`（`execFile`/`spawn` 同步抛错回滚计数）+ `ProjectWriteLock.spec.ts`(新) / `GitExecutor.startFailure.spec.ts`(新) / `smartPull.git.spec.ts`、`aheadBehind.git.spec.ts` 的超时口径 | typecheck + test（86 文件 / 1257 例全绿） |
+
+批次 E 的同步结果：6 个文件（含 2 个新增）`git apply -p3` **全部干净应用**，无冲突、无手工套用；
+同步后逐文件比对（忽略 CRLF）两侧一致。插件侧未跑 `pnpm build`（`AGENTS_BUILD.md` 规定交人工）。
 
 批次 D 的同步口径与结果：
 

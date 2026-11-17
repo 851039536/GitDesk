@@ -36,18 +36,21 @@
 
 ## 当前未同步项
 
-**2026-11-17 性能台账收尾（P2-6 / P2-3，桌面提交 `e329f4d`）两侧已同步。**
+**2026-11-17 性能台账收尾（P2-6 / P2-3 提交 `e329f4d`；P3 三项提交 `42d7f2b`）两侧均已同步。**
 对账口径：`git diff --no-index --name-status`（CRLF 不算差异）→ 同名不一致 **28**、仅桌面 25、仅插件 7。
 
 - 2026-11-17 同步口径（可复用）：`git diff <commit>^ <commit> -- <文件列表>` → 插件仓库
   `git apply -p3`（`-p3` 正好把 `a/src/renderer/src/features/...` 剥成 `src/features/...`）；
-  冲突的文件才整文件判断。那次只有 `smartPull.git.spec.ts` 冲突（插件侧是旧版、无 `ISOLATED_ENV` 隔离），
-  确认两侧实现已一致后整文件替换。
+  冲突的文件才整文件判断。批次 D 只有 `smartPull.git.spec.ts` 冲突（插件侧是旧版、无 `ISOLATED_ENV` 隔离），
+  确认两侧实现已一致后整文件替换；批次 E 六个文件全部干净应用。
+- **注意**：桌面仓库会被外部流程自动 `git add` + commit（本次两笔都是这么产生的），
+  所以生成同步补丁前先看 `git log` / `git status`，别再假定改动还在工作区。
 - 同步后仍保留的两处宿主分叉（勿当漏同步）：
   ① 插件 `WorktreeOps.ts` 从 `../utils/diffText` / `../utils/format` / `../utils/gitOutput` 直连导入，
   不走 `../utils` 桶；② 插件 `worktreeFastPath.git.spec.ts` 的 `beforeAll` 不带桌面端 `30_000` 超时放宽。
 - 工作区状态唯一生产路径已是 `git status --porcelain=v2 --branch -z`，v1 解析器仅作旧 git 回退；
   判断拉取同理，且「工作区必须干净」判定已提到 `fetch` 之前。
+- 写锁 `chains` 已按 `normalizePathKey` 归一并在链尾 settle 后回收（插件侧同样）。
 
 **2026-11-16 P2 性能那笔（`29d8b82`）+ 审查修复，两侧均已同步。**
 对账口径：`git diff --no-index --name-status`（CRLF 不算差异）→ 同名不一致 30、仅桌面 25、仅插件 7。

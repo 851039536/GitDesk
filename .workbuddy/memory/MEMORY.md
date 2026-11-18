@@ -36,6 +36,27 @@
 
 ## 当前未同步项
 
+**2026-11-18 统计中心 · 项目状态页面审查修复已两侧同步并归档。**
+- 来源 `docs/STATS-PROJECT-STATUS-REVIEW-2026-11-18.md`；桌面提交 `a445fdf`，插件提交 `64f87743`。
+- 三项 High：①平台矩阵行来源改为「配置缺失 ∪ 可行动校验异常（mismatch/linkOnly/error）」，
+  `utils/platformAudit.ts` 纯函数 + `platformAudit.spec.ts`；仅 `remoteOnly` 的齐全项目不补行（避免全量噪音）。
+  ②审计指纹 `buildRepoAuditKey` 含四个 `*Url`；去掉 `audited` 永久门槛，切回统计页按 `runAuditIfChanged` 补审，
+  加载/刷新强制重审。③`ProjectStore.detectRemotesStrict` + manager 转发；路径失效/非仓库真正进入 `error` 行，
+  `detectRemotes` 保留吞错契约。
+- Medium：问题 chip 过滤 0 值并补 `error` chip；健康图例补互斥优先级 tooltip；刷新按钮说明「不拉取远端」。
+  **M3 跨远程合计语义保留**（现有测试锁定，镜像会重复计入），**remoteOnly 是否算问题**仍待产品确认。
+- 清理：删除 `remoteCoverage.hasRemote`、死 chip 样式、未加载态重复「加载」入口；收敛远程计数/表格行类型；
+  裁剪 `auditRows` / `displayedProjectIds` / `runSeq`。`RepoLinkAuditRow.name/path/id` 因 H1 合并行而保留。
+- 验证：桌面 `typecheck` + **71 文件 / 866 例** + build/smoke/gate；插件 `typecheck` + **92 文件 / 1290 例**
+  （插件 `pnpm build` 交人工）。两侧真实 git 用例并行跑曾 1 次超时，串行复跑全绿。
+- 同步口径：14 个文件整文件一致（StatsView 5 + 3 composable + 2 types + StatsPanel.scss + 2 新 utils 文件
+  + ProjectStore.detectRemotes.spec）；`ProjectStore.ts` / `GitPushManager.ts` / `index.vue` 按插件结构手工补丁；
+  插件 i18n 新增 `healthPriorityHint`、`statsRefreshHint`（zh/en）。
+- **仅桌面测试**：`composables/useRepoLinkAudit.spec.ts` —— 插件 vitest 无 `siyuan` 别名，无法加载该
+  composable 的桶依赖；不要为此给插件加别名（既定口径）。
+- 对账：`styles/` 仍有 **9** 处不一致，均为本次之前已存在（3 个桌面独有 + 6 个共享文件差异）。
+- 注意：桌面与插件都可能被外部流程自动 `git add` + commit，收尾前先看 `git log` / `git status`。
+
 **2026-11-17 P2-2 读失败语义（方案 A）已两侧同步（批次 F）。**
 - 约定：5 个只读方法「成功但为空 → 空集合；命令失败 → 抛出」
   （`WorktreeOps.getCommitLog/getBranches/stashList`、`RepoOps.getTags/getConflictFiles`）。

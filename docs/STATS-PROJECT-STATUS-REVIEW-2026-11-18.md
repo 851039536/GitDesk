@@ -5,7 +5,8 @@
 > `composables/useGitStats.ts`、`composables/useRepoLinkAudit.ts`、
 > `index.vue` 中统计页装配段、`styles/StatsPanel.scss`、`types/meta.ts` 统计相关类型
 > 审查方式：静态阅读 + 调用链盘点 + 与上游插件同名文件 `diff`
-> 状态：**仅审查，未修改任何源码，也未改动插件侧文件。** 待确认后再按优先级实施。
+> 状态：**已实施、已双向同步、已归档（2026-11-18）。** 实施与同步记录见 §7 / §8。
+> 归档结论：H1/H2/H3 与 M1/M2/M4、L1/L3/L4/L5/L6/L7 已处理；M3 与 L2 经评估保留并注明原因。
 
 ## 0. 结论摘要
 
@@ -531,8 +532,9 @@ diverged 项目（某远程 `ahead > 0` 且另一远程 `behind > 0`，或同一
 
 ## 6. 本次未做
 
-- 未改动上游插件任何文件。§0 的 5 个共享文件当前与上游一致，
-  但本轮已修改其中 5 个，同步范围需按 `AGENTS.md` 单独确认后再执行。
+- ~~未改动上游插件任何文件。§0 的 5 个共享文件当前与上游一致，
+  但本轮已修改其中 5 个，同步范围需按 `AGENTS.md` 单独确认后再执行。~~
+  已于 2026-11-18 经用户确认后完成同步，见 §8。
 - 不调整 M3 的跨远程合计语义（已有测试锁定），不改「全部刷新」为 fetch。
 
 ---
@@ -561,8 +563,61 @@ diverged 项目（某远程 `ahead > 0` 且另一远程 `behind > 0`，或同一
 验证：
 
 - `pnpm typecheck`：通过。
-- `pnpm test`：69 个测试文件 / 860 个用例全部通过（含新增 `utils/platformAudit.spec.ts` 8 例）。
+- `pnpm test`：71 个测试文件 / 866 个用例全部通过（新增 `platformAudit.spec.ts` 8 例、`ProjectStore.detectRemotes.spec.ts` 4 例、`useRepoLinkAudit.spec.ts` 2 例）。
 - `pnpm build` + `pnpm smoke:app`：通过（`ok: true`）。
 - `pnpm gate:it`：通过（退出码 0）。
+- 注：桌面/插件两套真实 git 测试并行执行时曾出现 1 次超时失败，串行复跑全绿；判定为并发资源竞争导致的偶发超时。
 - 手工场景（改链接后回统计页、路径失效、四平台齐全但不一致）仍需在真实面板中按 §4 走一遍。
+
+---
+
+## 8. 跨仓同步记录（2026-11-18）
+
+用户确认后，已按 `AGENTS.md` 口径同步「共享样式与纯逻辑」，宿主适配各自保留。
+
+**整文件同步（同步后两侧逐字节一致，14 个文件）**
+
+- `components/StatsView/HealthOverview.vue`
+- `components/StatsView/PendingProjectsSection.vue`
+- `components/StatsView/PlatformSection.vue`
+- `components/StatsView/common/StatsTable.vue`
+- `components/StatsView/index.vue`
+- `composables/useGitStats.ts`
+- `composables/useRepoLinkAudit.ts`
+- `composables/useProjectQueryScheduler.ts`
+- `types/meta.ts`
+- `types/index.ts`
+- `styles/StatsPanel.scss`
+- `utils/platformAudit.ts`（新增）
+- `utils/platformAudit.spec.ts`（新增）
+- `managers/ProjectStore.detectRemotes.spec.ts`（新增）
+
+**仅桌面侧的测试**
+
+- `composables/useRepoLinkAudit.spec.ts`（新增）：覆盖「指纹未变不重审 / 改 *Url 重审 / 检测失败产出 error」。
+  插件 vitest 未配置 `siyuan` 别名，无法直接加载该 composable 的桶依赖，故不复制；
+  运行时源码已双向同步，桌面侧用例覆盖的是同一份逻辑。
+
+**按插件结构手工补丁（不整文件覆盖）**
+
+- `managers/ProjectStore.ts`：补 `detectRemotesStrict`，`detectRemotes` 转调并保留原吞错契约。
+- `GitPushManager.ts`：补一行 `detectRemotesStrict` 转发。
+- `index.vue`：审计调度改为 `runAuditIfChanged` / `onlyIfChanged`，切回统计页补审；补 `displayedProjectIds` 裁剪。
+- `src/i18n/zh_CN/gitPush.json`、`src/i18n/en_US/gitPush.json`：新增 `healthPriorityHint`、`statsRefreshHint`。
+
+**未同步（两侧结构分叉）**
+
+- 桌面端 `index.vue` 的统计页装配整体、`GitPushManager.ts` 的桌面侧结构。
+
+**验证**
+
+- 插件侧 `pnpm typecheck`：通过（退出码 0）。
+- 插件侧 `pnpm test`：92 个测试文件 / 1290 个用例全部通过。
+- `pnpm build` 按上游 `AGENTS_BUILD.md` 交人工执行（AI 不执行）。
+
+**同步后分叉口径**
+
+- `styles/` 目录仍有 9 处不一致，均为本次改动前已存在（3 个桌面独有文件 + 6 个共享文件差异），
+  本次 `StatsPanel.scss` 已从差异清单中消除。
+- 字号未做任何跨仓调整；本次改动不含间距/字号/热区变更。
 

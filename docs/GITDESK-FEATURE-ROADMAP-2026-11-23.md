@@ -3,7 +3,7 @@
 > 梳理日期：2026-11-23
 > 梳理对象：`src/renderer/src/features/gitPush/**`、`src/main/**`、`src/preload/**`、`src/shared/**`
 > 梳理方式：对照同类 Git 客户端的能力清单，静态阅读现有 manager / composable / 组件 / 宿主桥接，核对可复用的命令通道与存储能力
-> 状态：**待确认、未实施。** 本文档只做能力盘点、依赖排序与验收口径，不代表开发承诺；后续由用户按 ID 领取。
+> 状态：**F0.1 已实施（2026-11-23）；其余待按需领取。** 本文档只做能力盘点、依赖排序与验收口径，不代表开发承诺；后续由用户按 ID 领取。
 
 ## 0. 结论摘要
 
@@ -71,6 +71,7 @@ GitDesk 目前的定位是「多仓库推送看板 + 变更审阅 + 代码治理
 
 #### F0.1 补丁模型
 
+- **状态**：已实施（2026-11-23）——`utils/patchModel.ts`、`utils/hunkPatch.ts` 与两份 spec；`pnpm typecheck` 通过，全量 `pnpm test` 80 文件 / 930 例通过。
 - **目标**：把原始 patch 文本切成 `Hunk[]`，并支持按行选择后重建可应用的 patch。
 - **落点**：新增 `utils/patchModel.ts`、`utils/hunkPatch.ts` 及同名 spec，纯函数。
 - **数据**：保留每个 hunk 的 raw text；选择后重算 `@@ -a,b +c,d @@` 计数；未选中的 `+` 行丢弃，未选中的 `-` 行降为上下文。

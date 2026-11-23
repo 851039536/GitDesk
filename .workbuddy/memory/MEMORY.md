@@ -37,7 +37,7 @@
 ## 当前未同步项
 
 **2026-11-18 统计中心 · 项目状态页面审查修复已两侧同步并归档。**
-- 来源 `docs/STATS-PROJECT-STATUS-REVIEW-2026-11-18.md`；桌面提交 `a445fdf`，插件提交 `64f87743`。
+- 来源 `docs/completed/STATS-PROJECT-STATUS-REVIEW-2026-11-18.md`；桌面提交 `a445fdf`，插件提交 `64f87743`。
 - 三项 High：①平台矩阵行来源改为「配置缺失 ∪ 可行动校验异常（mismatch/linkOnly/error）」，
   `utils/platformAudit.ts` 纯函数 + `platformAudit.spec.ts`；仅 `remoteOnly` 的齐全项目不补行（避免全量噪音）。
   ②审计指纹 `buildRepoAuditKey` 含四个 `*Url`；去掉 `audited` 永久门槛，切回统计页按 `runAuditIfChanged` 补审，

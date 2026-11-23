@@ -125,9 +125,10 @@ ${diffContext}`,
   async generateCommitMessageDeep(projectPath: string): Promise<CommitMsgResult> {
     try {
       // --stat=200 拓宽输出宽度，避免长路径被中间省略导致文件清单不完整
-      const diffText = await this.executor.execGit(projectPath, [
-        "diff", "--text", "--cached", "--stat=200",
-      ])
+      const diffText = await this.executor.execGit(projectPath, buildWorktreeDiffArgs({
+        staged: true,
+        statWidth: 200,
+      }))
       if (!diffText) {
         return { message: "chore: update files", source: "heuristic", fallback: "no-diff" }
       }

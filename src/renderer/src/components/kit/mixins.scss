@@ -44,3 +44,28 @@
     transform: translateY(-50%);
   }
 }
+
+// ========== 跨功能通用 mixin（单一事实源） ==========
+// 各 feature 的 _mixins.scss 曾各自复制同名实现；此处只保留一份，
+// 功能侧改为 `@include si-xxx` 委托，禁止再复制声明体。
+
+// 单行文本省略
+@mixin si-text-ellipsis {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+// 大写小号元信息标签（font-size / weight / letter-spacing / 大写 / 透明度）
+// $color 传 null 时只输出排版与透明度，由调用方自行补色。
+@mixin si-meta-caps-label($opacity: 0.45, $color: null) {
+  font-size: $t-2xs;
+  font-weight: $fw-bold;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: $opacity;
+
+  @if $color {
+    color: $color;
+  }
+}

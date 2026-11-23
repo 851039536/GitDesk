@@ -71,7 +71,7 @@ GitDesk 目前的定位是「多仓库推送看板 + 变更审阅 + 代码治理
 
 #### F0.1 补丁模型
 
-- **状态**：已实施（2026-11-23）——`utils/patchModel.ts`、`utils/hunkPatch.ts` 与两份 spec；`pnpm typecheck` 通过，全量 `pnpm test` 80 文件 / 930 例通过。
+- **状态**：已实施并同步插件（2026-11-23）。桌面 `pnpm test` 80 文件 / 930 例、插件 100 文件 / 1356 例全绿；插件 `pnpm build` 按约定交人工。
 - **目标**：把原始 patch 文本切成 `Hunk[]`，并支持按行选择后重建可应用的 patch。
 - **落点**：新增 `utils/patchModel.ts`、`utils/hunkPatch.ts` 及同名 spec，纯函数。
 - **数据**：保留每个 hunk 的 raw text；选择后重算 `@@ -a,b +c,d @@` 计数；未选中的 `+` 行丢弃，未选中的 `-` 行降为上下文。

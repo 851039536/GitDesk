@@ -12,6 +12,10 @@
 > **2026-11-17 更新**：P2-6（判断拉取改 v2）、P2-3（porcelain `-z` 归一）、
 > 3 项 P3 清理、P2-2（读失败语义，方案 A）全部落地。除「全部列表分页」这一纯 UI 项
 > 与可选的 fsmonitor 评估外，本轮审查清单已清空。
+>
+> **2026-11-23 更新**：最后一项 UI 待办落地——「全部」提交列表数据仍一次取回，
+> DOM 改为每页 500 条渐进渲染（复用 `usePagedList` + `LoadMoreButton`，数字条数模式不变）；
+> 另在 6000 文件合成仓库做了 untrackedCache / fsmonitor 对照基准，结论见 §6 阶段 C。
 
 ## 0. 结论摘要
 
@@ -51,7 +55,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 | A | 4 / 4 | — |
 | B | 7 / 7 | — |
 | C | 5 / 5 | —（「fsmonitor / untrackedCache 评估」属可选项，未启动） |
-| P3 | 8 / 9 | 「全部」提交列表分页 / 虚拟滚动（纯 UI 项，需单独评估交互） |
+| P3 | 9 / 9 | —（fsmonitor / untrackedCache 仅评估，未接入） |
 
 两侧均为「桌面端做完并跑通门禁 → 一次性同步插件侧」，每次同步前逐文件 `diff` 决定
 「整文件覆盖 / 补丁应用 / 手工套用」，`AGENTS.md` 的跨仓流程未被绕过。
@@ -604,7 +608,7 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 | `ProjectWriteLock` 用原始路径做 key | `ProjectWriteLock.ts:16` | Windows 下大小写/斜杠不同可能绕过互斥；用 `normalizePathKey` 统一 key | ✅ 改用 `normalizePathKey`（空结果退回原串），`ProjectWriteLock.spec.ts` 锁住「`E:\Repo\App` 与 `e:/repo/app/` 互斥」 |
 | `ProjectWriteLock.chains` 不回收 | `ProjectWriteLock.ts:18` | 链 settle 后删除条目，避免长会话无界增长 | ✅ `tail.finally` 回收，带 `chains.get(key) === tail` 守卫（不误删期间新挂上的链尾），用例锁住回收与守卫两个方向 |
 | `execGit` / `execGitStreaming` 同步抛错可能漏减计数 | `GitExecutor.ts:246`、`:403` | 用 try/catch 包住 `execFile/spawn`，异常时递减并调度下一个；属低概率健壮性 | ✅ 两处都补了 try/catch（回滚计数 + `scheduleNext` + 可读错误）；`GitExecutor.startFailure.spec.ts` 断言计数归零且后续命令仍能跑 |
-| “全部”提交列表无分页/虚拟滚动 | `BranchCommitList.vue:70`，上限 5000 条（`WorktreeOps.ts:428`） | 默认 200 条不受影响；选“全部”时建议分页或虚拟滚动 | ⏳ 未做（纯 UI 项，需单独评估交互） |
+| “全部”提交列表无分页/虚拟滚动 | `BranchCommitList.vue:70`，上限 5000 条（`WorktreeOps.ts:428`） | 默认 200 条不受影响；选“全部”时建议分页或虚拟滚动 | ✅ 已做（2026-11-23：「全部」模式每页 500 条渐进渲染，数字条数模式不变） |
 | `recordLastActivity` 的 UI 侧无早退 | `useCardData.ts:226`、`index.vue:452` | 时间未变时直接 return，连 store 调用都省掉（与 P2-1 配套） | ✅ 已加早退；`useCardData` 改为不 await 该副作用 |
 
 ---
@@ -667,7 +671,11 @@ porcelain v2 单调用、`for-each-ref` 批量 ahead/behind、文件监听 + sta
 1. ✅ P1-3 一致性分析批量 ahead/behind + 独立并发（改为 sha 相等短路，见 §0.5 偏离 3）。
 2. ⏳ P2-2 读失败语义统一（需要评估 UI 调用面）。
 3. ✅ P2-7 / ✅ P2-8 / ✅ P2-9 的小优化。
-4. ⏳ 大仓库可选项：评估 `core.untrackedCache` / fsmonitor（需单独讨论风险，不建议默认开启）。
+4. ⏳ 大仓库可选项：`core.untrackedCache` / fsmonitor —— 2026-11-23 在 6000 文件合成仓库
+   （30 个已改文件、无未跟踪文件）测得：冷基线约 2.5s，`untrackedCache` 约 1.0–1.4s，
+   内置 fsmonitor 约 1.5–1.6s；热缓存下三者差距收窄到 0.1–0.6s，且 fsmonitor 需要常驻守护进程。
+   结论：**暂不接入**；只有「大仓库 + 未跟踪文件多」的真实场景复测出明显收益时再单独讨论。
+   （评测日期基准：git 2.53.0.windows.3）
 
 ---
 

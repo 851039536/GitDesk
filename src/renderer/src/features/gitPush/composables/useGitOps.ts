@@ -8,6 +8,7 @@ import type {
   ProjectQueryKind,
 } from "../types"
 import type { CommitMsgResult } from "../managers/CommitMsgGenerator"
+import type { NumstatEntry } from "../utils"
 import { onUnmounted, ref } from "vue"
 import {
   findProject,
@@ -122,6 +123,13 @@ export function useGitOps(manager: GitPushManager, projects: Ref<GitProject[]>, 
 
   async function stageAllItems(id: string) {
     await withProjectPath(id, (path) => manager.stageAll(path))
+  }
+
+  /** 暂存区变更规模（numstat）：一键提交据此选择简单/深度生成 */
+  async function getStagedOverview(id: string): Promise<Record<string, NumstatEntry> | null> {
+    const project = findProject(projects, id)
+    if (!project) return null
+    return manager.getChangesetOverview(resolveValidPath(project), true)
   }
 
   async function unstageItem(id: string, file: string) {
@@ -278,6 +286,7 @@ export function useGitOps(manager: GitPushManager, projects: Ref<GitProject[]>, 
     // 工作区
     stageItem,
     stageAllItems,
+    getStagedOverview,
     unstageItem,
     unstageAllItems,
     discardFile,

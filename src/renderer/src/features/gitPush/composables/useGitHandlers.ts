@@ -4,7 +4,8 @@ import { ref } from "vue"
 import { showMessage } from "siyuan"
 import type { GitProject, ProjectQueryKind } from "../types"
 import type { DiscardTarget } from "../types/storage"
-import { findProject, getProjectRemoteNames, pruneRecordCache, acquireFlag, releaseFlag } from "../utils"
+import { findProject, getProjectRemoteNames, pruneRecordCache, acquireFlag, releaseFlag, shouldUseDeepCommitMessage, summarizeCommitSize } from "../utils"
+import type { NumstatEntry } from "../utils"
 import { describeAiFallback } from "../utils/i18nFormat"
 import { checkCommitRule } from "../commitRuleChecker"
 import { getErrorMessage } from "@/utils/stringUtils"
@@ -23,6 +24,8 @@ export function useGitHandlers(deps: {
   discardFiles: (id: string, files: DiscardTarget[]) => Promise<void>
   /** 全部暂存 */
   stageAllItems: (id: string) => Promise<void>
+  /** 暂存区变更规模（numstat）：一键提交据此选择简单/深度生成 */
+  getStagedOverview: (id: string) => Promise<Record<string, NumstatEntry> | null>
   doCommit: (id: string, message: string) => Promise<string>
   generateCommitMsg: (id: string) => Promise<{ message: string, source: string, fallback?: string, detail?: string }>
   /** 深度生成提交信息（读取暂存区完整 diff，输出多行标题 + 改动要点） */
@@ -44,7 +47,7 @@ export function useGitHandlers(deps: {
 }) {
   const {
     projects, showConfirm, safeGitOp, tf,
-    discardFile, discardFiles, stageAllItems, doCommit, generateCommitMsg, deepGenerateCommitMsg,
+    discardFile, discardFiles, stageAllItems, getStagedOverview, doCommit, generateCommitMsg, deepGenerateCommitMsg,
     doStashSave, doStashPop, doStashApply, doStashDrop, generateStashDesc,
     createTagOp, deleteTagOp, pushTagOp,
     abortMergeOp, resolveConflictOp,
@@ -318,9 +321,12 @@ export function useGitHandlers(deps: {
       [id]: { generating: true, deepGenerating: false, text: "" },
     }
     try {
-      // 先暂存全部变更（无变更时为空操作），再基于暂存区 diff 生成
+      // 先暂存全部变更（无变更时为空操作），再按暂存区规模选择生成方式
       await stageAllItems(id)
-      const result = await generateCommitMsg(id)
+      // numstat 取规模：多文件 / 大改动走深度生成（标题 + 要点），小改动保持单行、少耗 token
+      const overview = await getStagedOverview(id)
+      const useDeep = shouldUseDeepCommitMessage(summarizeCommitSize(overview ?? {}))
+      const result = await (useDeep ? deepGenerateCommitMsg : generateCommitMsg)(id)
       generatingMsgs.value = {
         ...generatingMsgs.value,
         [id]: { generating: false, deepGenerating: false, text: result.message },

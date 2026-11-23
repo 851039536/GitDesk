@@ -383,6 +383,7 @@ const {
   loadWorkingTree,
   stageItem,
   stageAllItems,
+  getStagedOverview,
   unstageItem,
   unstageAllItems,
   discardFile,
@@ -1058,7 +1059,7 @@ const {
   handleStageGenerateCommit,
 } = useGitHandlers({
   projects, showConfirm, safeGitOp, tf,
-  discardFile, discardFiles, stageAllItems, doCommit, generateCommitMsg, deepGenerateCommitMsg,
+  discardFile, discardFiles, stageAllItems, getStagedOverview, doCommit, generateCommitMsg, deepGenerateCommitMsg,
   doStashSave, doStashPop, doStashApply, doStashDrop, generateStashDesc,
   createTagOp, deleteTagOp, pushTagOp,
   abortMergeOp, resolveConflictOp,

@@ -1,7 +1,8 @@
 // gitPush 报告数据操作：numstat 提交日志 + 仓库生命周期 + 已跟踪文件 + 文件历史补丁（代码统计报告 / 行数统计共用）
 import type { GitExecutor } from "./GitExecutor"
 import { parseNumstatBlock, parseNumstatBlocks, type NumstatCommit } from "../reportMetrics"
-import { classifyFetchFailure, fetchFailureReason, ProjectFetchError } from "../utils/errors"
+import { classifyFetchFailure, fetchFailureReason, GitBufferOverflowError, ProjectFetchError } from "../utils/errors"
+import { buildLogPatchArgs } from "../utils/gitDiffArgs"
 
 /** diff 补丁截断上限（约 5KB 文本，防止巨型文件撑爆弹窗） */
 const DIFF_MAX_CHARS = 5000
@@ -17,6 +18,8 @@ const INCREMENTAL_MAX_COMMITS = 20000
  * 故按文本识别；单独导出便于单测，不必真造 10MB 输出。
  */
 export function isGitOutputOverflow(error: unknown): boolean {
+  // 新版本 GitExecutor 已把溢出收敛成专用错误（文案不含 maxBuffer 原文），先按类型识别
+  if (error instanceof GitBufferOverflowError) return true
   const message = error instanceof Error ? error.message : String(error)
   return /maxbuffer/i.test(message)
 }
@@ -387,10 +390,16 @@ export class ReportOps {
    * 超长截断防撑爆弹窗；git 失败/路径无效时抛出错误，由调用方兜底隐藏区块。
    */
   async getFileHistoryPatch(projectPath: string, file: string, since?: string): Promise<string> {
-    const args = ["log", "-p", "--max-count=5"]
-    if (since) args.push(`--since=${since}`)
-    args.push("--", file)
-    const raw = await this.executor.execGit(projectPath, args, undefined, 10000)
+    const raw = await this.executor.execGit(
+      projectPath,
+      buildLogPatchArgs({
+        maxCount: 5,
+        since,
+        paths: [file],
+      }),
+      undefined,
+      10000,
+    )
     if (!raw) return ""
     return raw.length > DIFF_MAX_CHARS ? raw.slice(0, DIFF_MAX_CHARS) + "\n…(truncated)" : raw
   }

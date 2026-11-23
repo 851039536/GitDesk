@@ -4,6 +4,7 @@ import type { CommitTemplate, FileChange, GitPushStorage } from "../types/storag
 import type { CommitRuleConfig } from "../types/meta"
 import { buildCommitRulePrompt, fixCommitMessageHeuristically, normalizeCommitMessageFormat } from "../commitRuleChecker"
 import { buildDiffContext } from "../utils"
+import { buildWorktreeDiffArgs } from "../utils/gitDiffArgs"
 import { callAI, getApiConfigFromPlugin } from "@/utils/aiApi"
 import { getErrorMessage } from "@/utils/stringUtils"
 import type { GitExecutor } from "./GitExecutor"
@@ -49,9 +50,10 @@ export class CommitMsgGenerator {
   async generateCommitMessage(projectPath: string): Promise<CommitMsgResult> {
     try {
       // --stat=200 拓宽输出宽度，避免长路径被中间省略导致文件清单不完整
-      const diffText = await this.executor.execGit(projectPath, [
-        "diff", "--text", "--cached", "--stat=200",
-      ])
+      const diffText = await this.executor.execGit(projectPath, buildWorktreeDiffArgs({
+        staged: true,
+        statWidth: 200,
+      }))
       if (!diffText) {
         return { message: "chore: update files", source: "heuristic", fallback: "no-diff" }
       }
@@ -61,9 +63,7 @@ export class CommitMsgGenerator {
         return { message: this.heuristicCommitMessage(diffText), source: "heuristic", fallback: "no-key" }
       }
 
-      const fullDiff = await this.executor.execGit(projectPath, [
-        "diff", "--text", "--cached",
-      ])
+      const fullDiff = await this.executor.execGit(projectPath, buildWorktreeDiffArgs({ staged: true }))
       const ruleConfig = await this.getRuleConfig()
       const diffContext = fullDiff ? buildDiffContext(fullDiff, ruleConfig.diffContextBudget) : diffText
 

@@ -60,4 +60,4 @@
 | --- | --- | --- | --- |
 | 2026-11-24 | 初审 | 产出 A1 / A2 两项候选，待点名 | — |
 | 2026-11-24 | A1 热力图指标控件 | 桌面已实施并同步插件 | typecheck / build / smoke 通过；插件 typecheck 通过 |
-| 2026-11-24 | A2 CodeReport 工具条按钮 | 桌面已实施，待视觉确认后同步插件 | typecheck / build / smoke 通过 |
+| 2026-11-24 | A2 CodeReport 工具条按钮 | 桌面已实施并同步插件（含 i18n 废弃键 `reportExporting` 清理与重新合并） | typecheck / build / smoke 通过；插件 i18n:verify + typecheck 通过 |

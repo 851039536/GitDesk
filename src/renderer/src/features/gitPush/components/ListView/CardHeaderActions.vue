@@ -210,8 +210,9 @@
         </button>
       </MenuPopover>
     </div>
-    <!-- 悬停提示："浏览工作区文件"（只读文件树弹窗：整库文件 + 类型预览 + 变更角标） -->
+    <!-- 悬停提示："浏览工作区文件"（只读文件树弹窗：整库文件 + 类型预览 + 变更角标；头部悬停/聚焦时浮现） -->
     <Button
+      class="gp-hover-action"
       variant="ghost"
       size="xsmall"
       dense
@@ -221,6 +222,7 @@
     />
     <!-- 悬停提示："编辑项目（标签/备注）" -->
     <Button
+      class="gp-hover-action"
       variant="ghost"
       size="xsmall"
       dense
@@ -230,6 +232,7 @@
     />
     <!-- 悬停提示："查看项目 Git 配置" -->
     <Button
+      class="gp-hover-action"
       variant="ghost"
       size="xsmall"
       dense
@@ -239,6 +242,7 @@
     />
     <!-- 悬停提示："Reflog 浏览器"（找回 reset / 变基后丢失的提交） -->
     <Button
+      class="gp-hover-action"
       variant="ghost"
       size="xsmall"
       dense

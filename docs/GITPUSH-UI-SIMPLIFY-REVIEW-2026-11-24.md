@@ -92,3 +92,4 @@
 | 2026-11-24 | U1 工作区摘要条动作分组 | 桌面已实施并同步插件 | typecheck / build / smoke 通过；插件 typecheck 通过 |
 | 2026-11-24 | U2 Stash 行内操作收起 | 桌面已实施并同步插件 | typecheck / build / smoke 通过；插件 typecheck 通过 |
 | 2026-11-24 | U5 分支管理入口 | 桌面已实施并同步插件 | typecheck / build / smoke 通过 |
+| 2026-11-24 | U3 卡片顶栏常规操作 | 桌面已实施（含 hover 能力降级），待视觉确认后同步插件 | typecheck / build / smoke 通过 |

@@ -65,6 +65,8 @@ import { RepoOps } from "./managers/RepoOps"
 import { ReportOps } from "./managers/ReportOps"
 import { scriptSessions } from "./managers/ScriptSessionStore"
 import { WorktreeOps } from "./managers/WorktreeOps"
+import { WriteJournal, journalLabel, parsePreWriteState } from "./managers/WriteJournal"
+import type { PreWriteState } from "./managers/WriteJournal"
 import { loadIndexedCommitLog, logIndexCall } from "./managers/IndexedCommitLogOps"
 import type { IndexedCommitLogResult } from "./managers/IndexedCommitLogOps"
 import { scanProjectLineStats as runLineStatsScan } from "./managers/LineStatsScanOps"
@@ -139,6 +141,11 @@ export class GitPushManager {
   private commitIndex: CommitIndex | null = null
   /** 索引初始化 Promise（并发调用共享同一次初始化，失败只告警一次） */
   private indexInit: Promise<CommitIndex | null> | null = null
+  /**
+   * 写操作日志（延迟构造，与索引共用目录但**不受** indexEnabled 开关影响）。
+   * null = 目录不可用 → 提交时跳过采集，不为一条日志线索白付两次 git 进程。
+   */
+  private writeJournalInit: Promise<WriteJournal | null> | null = null
 
   /**
    * 行数统计 SQLite 存储（延迟构造，理由同 commitIndex）。
@@ -228,6 +235,58 @@ export class GitPushManager {
     if (!index && this.indexInit === init) this.indexInit = null
     this.commitIndex = index
     return index
+  }
+
+  /**
+   * 获取写操作日志（首次调用解析目录并构造；不可用返回 null 且下次调用重试）。
+   *
+   * 与 `getIndex` 的差别：不受 `indexEnabled` 影响 —— 索引是可选加速，写日志是撤销功能的
+   * 唯一线索，两者生命周期独立；只共用同一个目录。
+   */
+  async getWriteJournal(): Promise<WriteJournal | null> {
+    if (this.destroyed) return null
+    if (this.writeJournalInit) return this.writeJournalInit
+    const init = (async () => {
+      const io = await createIndexIo(this.plugin)
+      return io ? new WriteJournal(io) : null
+    })().catch((e) => {
+      console.warn("[gitPush] 写操作日志初始化失败，将不记录撤销线索", e)
+      return null
+    })
+    this.writeJournalInit = init
+    const journal = await init
+    // 卸载竞态：await 期间已 destroy → 丢弃实例并允许下次重建
+    if (this.destroyed) {
+      this.writeJournalInit = null
+      return null
+    }
+    // 初始化失败不钉死缓存，允许后续（如目录暂时不可用恢复后）重试
+    if (!journal && this.writeJournalInit === init) this.writeJournalInit = null
+    return journal
+  }
+
+  /**
+   * 采集写操作前的状态快照。
+   *
+   * 只发两条本地只读命令（并行）：`log -1` 取 HEAD 与装饰（当前分支），`reflog -1` 取上一条
+   * reflog 说明。任一失败都退化为空串，不阻断主操作 —— 撤销线索缺一条优于提交失败。
+   */
+  private async capturePreWriteState(projectPath: string): Promise<PreWriteState> {
+    const read = (args: string[]) => this.executor.execGit(projectPath, args).catch(() => "")
+    const [logRaw, reflogRaw] = await Promise.all([
+      read(["log", "-1", "--format=%H%x00%D"]),
+      read(["reflog", "show", "-1", "--format=%gD%x00%gs"]),
+    ])
+    return parsePreWriteState(logRaw, reflogRaw)
+  }
+
+  /** 日志按项目隔离：优先项目 id，项目未登记（直接以路径调用）时退回路径 */
+  private async journalKeyFor(projectPath: string): Promise<string> {
+    try {
+      return (await this.store.findProjectByPath(projectPath))?.id ?? projectPath
+    } catch {
+      return projectPath
+    }
   }
 
   /**
@@ -446,6 +505,8 @@ export class GitPushManager {
     this.commitIndex?.dispose()
     this.commitIndex = null
     this.indexInit = null
+    // 写日志无长驻句柄，只需丢弃缓存的初始化结果
+    this.writeJournalInit = null
     this.gitDirCache.clear()
     this.gitDirPending.clear()
   }
@@ -633,6 +694,9 @@ export class GitPushManager {
     const project = await this.store.getProjectById(id)
     const paths = project ? [project.path, ...(project.localPaths || [])] : []
     await this.store.removeProject(id)
+    // 项目删除后撤销线索一并失效：清掉其日志文件，避免索引目录留下无主记录
+    const journal = await this.getWriteJournal()
+    await journal?.clear(id)
     // 项目删除后卡片消失，运行中的脚本会话将失去停止入口，必须一并结束
     scriptSessions.stopByProject(id)
     // 智能跳过缓存独立于 store，删除后一并失效，避免残留旧 ahead
@@ -902,8 +966,32 @@ export class GitPushManager {
     return this.writeLock.runExclusive(projectPath, () => this.worktreeOps.discardFiles(projectPath, files))
   }
 
+  /**
+   * 提交，并在提交成功后补一条写操作日志（撤销提交用，见 F6）。
+   *
+   * 采集必须在锁内（否则并发写会把 headBefore 采到别人操作后的状态）；
+   * 落盘在锁外（写日志是旁路，不占用写队列），且 `record` 内部吞掉一切失败。
+   * 日志不可用（目录解析失败）时整条旁路跳过，不为一条线索白付两次 git 进程。
+   */
   async commit(projectPath: string, message: string): Promise<string> {
-    return this.writeLock.runExclusive(projectPath, () => this.worktreeOps.commit(projectPath, message))
+    const journal = await this.getWriteJournal()
+    if (!journal) {
+      return this.writeLock.runExclusive(projectPath, () => this.worktreeOps.commit(projectPath, message))
+    }
+    const { hash, before } = await this.writeLock.runExclusive(projectPath, async () => {
+      const before = await this.capturePreWriteState(projectPath)
+      const hash = await this.worktreeOps.commit(projectPath, message)
+      return { hash, before }
+    })
+    // 空仓库首个提交没有 headBefore，撤销语义不成立，不入账
+    if (before.headBefore) {
+      await journal.record(await this.journalKeyFor(projectPath), {
+        op: "commit",
+        ...before,
+        label: journalLabel(message),
+      })
+    }
+    return hash
   }
 
   async switchBranch(projectPath: string, branch: string): Promise<string> {

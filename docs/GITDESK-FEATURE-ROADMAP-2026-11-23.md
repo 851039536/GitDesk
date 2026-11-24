@@ -3,7 +3,7 @@
 > 梳理日期：2026-11-23
 > 梳理对象：`src/renderer/src/features/gitPush/**`、`src/main/**`、`src/preload/**`、`src/shared/**`
 > 梳理方式：对照同类 Git 客户端的能力清单，静态阅读现有 manager / composable / 组件 / 宿主桥接，核对可复用的命令通道与存储能力
-> 状态：**F0.1 / F0.2 / F0.3 已同步插件（2026-11-24）；其余待按需领取。** 本文档只做能力盘点、依赖排序与验收口径，不代表开发承诺；后续由用户按 ID 领取。
+> 状态：**F0.1–F0.3 已同步插件、F0.4 仅桌面（2026-11-24）；其余待按需领取。** 本文档只做能力盘点、依赖排序与验收口径，不代表开发承诺；后续由用户按 ID 领取。
 
 ## 0. 结论摘要
 
@@ -106,6 +106,7 @@ GitDesk 目前的定位是「多仓库推送看板 + 变更审阅 + 代码治理
 - **数据**：`{op, at, headBefore, branchBefore, reflogBefore, label}`。
 - **注意**：在写锁外记录，写日志失败不得让主操作失败。
 - **跨仓**：仅桌面。工作量 S。
+- **状态**：已实施（仅桌面，2026-11-24）。新增 `managers/WriteJournal.ts`：每项目 `<项目id>.journal.ndjson`，超 200 条裁到最近 100 条，损坏行跳过、读写失败一律吞掉；`indexIo` 增加 `journal` 文件名后缀（仅桌面需要）。接入 `commit`：写锁内并行采集 `headBefore`（`log -1 --format=%H%x00%D`）、`branchBefore`（同一条命令的 `HEAD -> x` 装饰）、`reflogBefore`（`reflog show -1`），锁外落盘；空仓库首个提交无 headBefore 不入账；删除项目时清理对应日志。桌面 typecheck 通过、85 文件 / 969 例全绿、`gate:it` 通过（新增「写操作日志」步骤，验证第二次提交的 headBefore 等于前一提交）。插件侧按 F0.4「仅桌面」不引入日志功能，只补了 `indexIo` 的 `journal` 文件名后缀与对应用例（当前无使用方），插件 typecheck 与定向 9 例通过。
 
 #### F0.5 可操作 Toast
 

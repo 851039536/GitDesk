@@ -8,18 +8,22 @@
 import { getNodeModules } from "@/utils/nodeModules"
 
 /**
- * 索引目录下的文件名（三份 NDJSON + 一份小体积元数据）：
- * 注意：三份 NDJSON 是**按项目分文件**的（文件名见 projectIndexFile），
+ * 索引目录下的文件名（提交索引三份 NDJSON + 写操作日志一份 + 一份小体积元数据）：
+ * 注意：NDJSON 都是**按项目分文件**的（文件名见 projectIndexFile），
  * 此处的常量是「后缀」而非完整文件名。历史教训：早期版本三份文件全项目共用一个文件名，
  * 而 meta.json 按项目数组存多条且设计了「淘汰最旧项目」（INDEX_MAX_PROJECT_SEGMENTS），
  * 两者语义直接冲突 —— 第二个项目一写入就覆盖掉第一个项目的段，
  * 且全量分析是并发抓取（Promise.allSettled），并发覆盖后各项目数据互相串号，
  * 表现为行数排行里几十个项目的增删净/总行数大量相同。故必须按项目隔离文件。
+ *
+ * `journal` 不属于提交索引（不参与 meta / 分段 / 清盘），只是同样落在索引目录、
+ * 同样按项目分文件；放在这里是为了复用一个经过单射性验证的文件名转义。
  */
 export const INDEX_FILE = {
   commits: "commits.ndjson",
   files: "files.ndjson",
   fileLines: "filelines.ndjson",
+  journal: "journal.ndjson",
   meta: "meta.json",
 } as const
 
@@ -55,9 +59,9 @@ function safeProjectSlug(projectId: string): string {
 
 /**
  * 单项目索引文件的完整文件名（`<项目 slug>.<后缀>`）。
- * 三份 NDJSON 都走此命名，保证项目之间物理隔离、并发写互不覆盖。
+ * 三份提交索引 NDJSON 与写操作日志都走此命名，保证项目之间物理隔离、并发写互不覆盖。
  */
-export function projectIndexFile(kind: "commits" | "files" | "fileLines", projectId: string): string {
+export function projectIndexFile(kind: "commits" | "files" | "fileLines" | "journal", projectId: string): string {
   return `${safeProjectSlug(projectId)}.${INDEX_FILE[kind]}`
 }
 

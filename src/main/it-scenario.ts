@@ -52,6 +52,26 @@ export const IT_SCENARIO = `(async () => {
     const logAll = await mgr.getCommitLog(dir, "all")
     push("提交历史(all)", logAll.length > 0, logAll.length + " 条")
 
+    // 写操作日志：首个提交没有 headBefore 不入账，第二次提交必须留下可撤销线索
+    // ⚠️ mgr.commit 返回 git 的 stdout（"[master abc123] ..."），不是 oid；前一提交 oid 从提交历史取
+    const firstHash = String(log[0].hash || "")
+    fs.appendFileSync(path.join(dir, "a.txt"), "second" + String.fromCharCode(10))
+    await mgr.stageFile(dir, "a.txt")
+    await mgr.commit(dir, "feat: 第二次提交")
+    const secondHead = await mgr.getHeadHash(dir)
+    const journalDir = (await mgr.getIndexStatus()).dir
+    const entries = fs.readdirSync(journalDir)
+      .filter((f) => f.endsWith(".journal.ndjson"))
+      .flatMap((f) => {
+        try {
+          return fs.readFileSync(path.join(journalDir, f), "utf8").trim().split("\\n").filter(Boolean)
+            .map((line) => { try { return JSON.parse(line) } catch { return null } })
+        } catch { return [] }
+      })
+    const journalEntry = entries.find((e) => e && e.headBefore === firstHash && e.label === "feat: 第二次提交")
+    push("写操作日志", Boolean(journalEntry && journalEntry.op === "commit" && journalEntry.branchBefore.length > 0),
+      journalEntry ? journalEntry.headBefore.slice(0, 7) + " -> " + String(secondHead).slice(0, 7) : "无记录")
+
     fs.appendFileSync(path.join(dir, "a.txt"), "change" + String.fromCharCode(10))
     await mgr.stashSave(dir, "it stash")
     const stashes = await mgr.stashList(dir)

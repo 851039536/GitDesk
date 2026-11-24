@@ -33,25 +33,6 @@
   flex-shrink: 0;
 }
 
-// 顶栏低频操作（浏览文件 / 编辑 / Git 配置 / Reflog）：头部悬停或聚焦时浮现。
-// 仅在支持 hover 的指针设备上隐藏——触屏没有 hover，隐藏后入口不可发现，故保持常驻。
-@media (hover: hover) and (pointer: fine) {
-  .gp-card-actions .gp-hover-action {
-    opacity: 0;
-    transition: opacity 0.12s ease;
-  }
-
-  .gp-card-top:hover .gp-card-actions .gp-hover-action,
-  .gp-card-top:focus-within .gp-card-actions .gp-hover-action {
-    opacity: 0.7;
-  }
-
-  .gp-card-top .gp-card-actions .gp-hover-action:hover,
-  .gp-card-top .gp-card-actions .gp-hover-action:focus-visible {
-    opacity: 1;
-  }
-}
-
 .gp-ide-wrap {
   position: relative;
 }

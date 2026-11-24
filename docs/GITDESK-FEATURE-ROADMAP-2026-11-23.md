@@ -3,7 +3,7 @@
 > 梳理日期：2026-11-23
 > 梳理对象：`src/renderer/src/features/gitPush/**`、`src/main/**`、`src/preload/**`、`src/shared/**`
 > 梳理方式：对照同类 Git 客户端的能力清单，静态阅读现有 manager / composable / 组件 / 宿主桥接，核对可复用的命令通道与存储能力
-> 状态：**F0.1 / F0.2 已同步插件（2026-11-23）；其余待按需领取。** 本文档只做能力盘点、依赖排序与验收口径，不代表开发承诺；后续由用户按 ID 领取。
+> 状态：**F0.1 / F0.2 / F0.3 已同步插件（2026-11-24）；其余待按需领取。** 本文档只做能力盘点、依赖排序与验收口径，不代表开发承诺；后续由用户按 ID 领取。
 
 ## 0. 结论摘要
 
@@ -97,6 +97,7 @@ GitDesk 目前的定位是「多仓库推送看板 + 变更审阅 + 代码治理
 - **风险**：映射过宽会导致频繁重载；需按现有 `LOCAL_REF_KINDS` 口径收敛。
 - **验收**：`gitDirDomains.spec.ts` 增加新 kind 的断言。
 - **跨仓**：可同步（需同意）。工作量 S。
+- **状态**：已实施并同步插件（2026-11-24）。桌面 typecheck 通过、全量 84 文件 / 958 例全绿；插件 typecheck 通过、定向 12 例全绿，插件 `pnpm build` 按约定交人工。实现口径：新 kind 加入 `ALL_KINDS` 与 `LOCAL_REF_KINDS`；`logs/HEAD` 在 `logs/` 噪音前缀之前单独映射 `reflog`；`refs/remotes` 与 `refs/tags` 不触发 graph/branchCompare（避免 fetch/打 Tag 重载图，待 F7/F8 定型再议）。
 
 #### F0.4 写操作日志
 

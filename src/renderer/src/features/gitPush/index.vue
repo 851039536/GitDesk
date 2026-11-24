@@ -391,6 +391,7 @@ const {
   discardFile,
   discardFiles,
   doCommit,
+  undoLastOp,
   generateCommitMsg,
   deepGenerateCommitMsg,
   addProject,
@@ -1068,7 +1069,7 @@ const {
   handleStageGenerateCommit,
 } = useGitHandlers({
   projects, showConfirm, safeGitOp, tf,
-  discardFile, discardFiles, stageAllItems, getStagedOverview, doCommit, generateCommitMsg, deepGenerateCommitMsg,
+  discardFile, discardFiles, stageAllItems, getStagedOverview, doCommit, undoLastOp, generateCommitMsg, deepGenerateCommitMsg,
   doStashSave, doStashPop, doStashApply, doStashDrop, generateStashDesc,
   createTagOp, deleteTagOp, pushTagOp,
   abortMergeOp, resolveConflictOp,

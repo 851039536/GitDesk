@@ -5,6 +5,8 @@ import type { AllPlatformResult, PushPreflightResult, RemoteOpResult } from "./m
 import type { RepoCleanStep } from "./managers/RepoCleanOps"
 import type { FileDiffResult } from "./types/diff"
 import type { RefSyncSnapshot } from "./types/gitRefs"
+import type { RefLogEntry } from "./types/reflog"
+import type { ResetMode, UndoOutcome } from "./types/undo"
 import type { NumstatCommit } from "./reportMetrics"
 import type {
   BfgCleanPlan,
@@ -45,6 +47,7 @@ import type { AiApiConfig } from "@/utils/aiApi"
 import { getApiConfigFromPlugin } from "@/utils/aiApi"
 import { getNodeFsPathOs } from "@/utils/nodeModules"
 import { clearMarkdownScanCacheFor } from "./composables/useMarkdownFiles"
+import { BackupOps } from "./managers/BackupOps"
 import { BfgOps } from "./managers/BfgOps"
 import { CommitIndex } from "./managers/CommitIndex"
 import { CommitMsgGenerator } from "./managers/CommitMsgGenerator"
@@ -64,6 +67,7 @@ import { RepoCleanOps } from "./managers/RepoCleanOps"
 import { RepoOps } from "./managers/RepoOps"
 import { ReportOps } from "./managers/ReportOps"
 import { scriptSessions } from "./managers/ScriptSessionStore"
+import { UndoOps } from "./managers/UndoOps"
 import { WorktreeOps } from "./managers/WorktreeOps"
 import { WriteJournal, journalLabel, parsePreWriteState } from "./managers/WriteJournal"
 import type { PreWriteState } from "./managers/WriteJournal"
@@ -110,6 +114,10 @@ export class GitPushManager {
   private reportOps: ReportOps
   /** BFG 运行时层（Java 探测 + jar 下载 + 进程执行） */
   private bfgOps: BfgOps
+  /** 破坏性操作前的 bundle 备份（BFG / reset 共用） */
+  private backupOps: BackupOps
+  /** 撤销 / reset / reflog（F6） */
+  private undoOps: UndoOps
   /** 仓库清理编排（体检扫描 + BFG 六步工作流） */
   private repoCleanOps: RepoCleanOps
   /** 项目配置导出/导入编排（解析与合并规则在 utils/projectTransfer，文件 IO 在 composable） */
@@ -167,7 +175,9 @@ export class GitPushManager {
     this.commitMsgGen = new CommitMsgGenerator(plugin, this.executor, this.worktreeOps, this.storage)
     this.reportOps = new ReportOps(this.executor)
     this.bfgOps = new BfgOps(plugin, { load: () => this.storage.bfgPrefs.loadOrDefault() })
-    this.repoCleanOps = new RepoCleanOps(this.executor, this.bfgOps, this.worktreeOps, plugin.name)
+    this.backupOps = new BackupOps(this.executor)
+    this.undoOps = new UndoOps(this.executor, this.backupOps)
+    this.repoCleanOps = new RepoCleanOps(this.executor, this.bfgOps, this.worktreeOps, this.backupOps)
     this.transferOps = new ProjectTransferOps({
       store: this.store,
       getProjects: () => this.store.getProjects(),
@@ -994,6 +1004,49 @@ export class GitPushManager {
     return hash
   }
 
+  /** 读取 reflog（最新在前，供 Reflog 浏览器恢复丢失提交） */
+  async listReflog(projectPath: string, limit = 100): Promise<RefLogEntry[]> {
+    return this.undoOps.listReflog(projectPath, limit)
+  }
+
+  /**
+   * 显式重置到指定提交（soft / mixed / hard）。
+   * hard 会丢暂存与工作区改动，服务层先备份；操作本身在写锁内执行，
+   * 日志采集在锁内、落盘在锁外（与 commit 同一口径）。
+   */
+  async resetTo(projectPath: string, mode: ResetMode, ref: string): Promise<{ backupPath?: string }> {
+    const journal = await this.getWriteJournal()
+    const { result, before } = await this.writeLock.runExclusive(projectPath, async () => {
+      const before = journal ? await this.capturePreWriteState(projectPath) : undefined
+      const result = await this.undoOps.reset(projectPath, mode, ref)
+      return { result, before }
+    })
+    if (journal && before?.headBefore) {
+      await journal.record(await this.journalKeyFor(projectPath), {
+        op: "reset",
+        ...before,
+        label: `重置(${mode}) 到 ${ref.length > 10 ? `${ref.slice(0, 10)}…` : ref}`,
+      })
+    }
+    this.remoteOps.invalidatePushStatusCache(await this.journalKeyFor(projectPath))
+    return result
+  }
+
+  /**
+   * 撤销写操作日志中的最后一条操作。
+   * 日志读取在锁外；git 写入与校验在写锁内。不记录「撤销」本身 ——
+   * 否则撤销会变成可再撤销的操作，用户连点两下就回到原点。
+   */
+  async undoLastOp(projectPath: string): Promise<UndoOutcome> {
+    const journal = await this.getWriteJournal()
+    if (!journal) throw new Error("写操作日志不可用，无法撤销")
+    const key = await this.journalKeyFor(projectPath)
+    const [entry] = await journal.list(key, 1)
+    const outcome = await this.writeLock.runExclusive(projectPath, () => this.undoOps.undo(projectPath, entry))
+    this.remoteOps.invalidatePushStatusCache(key)
+    return { op: entry?.op ?? null, ...outcome }
+  }
+
   async switchBranch(projectPath: string, branch: string): Promise<string> {
     return this.writeLock.runExclusive(projectPath, () => this.worktreeOps.switchBranch(projectPath, branch))
   }
@@ -1382,19 +1435,19 @@ export class GitPushManager {
     return this.bfgOps.downloadJar(onProgress)
   }
 
-  /** 创建项目 bundle 全量备份（BFG 清理/删除历史提交等破坏性操作前调用；复用 BFG 备份目录与 3 份轮换） */
+  /** 创建项目 bundle 全量备份（BFG 清理/删除历史提交等破坏性操作前调用；bfg 目录与 3 份轮换） */
   async createProjectBackup(projectPath: string): Promise<string> {
-    return this.repoCleanOps.createBackup(projectPath)
+    return this.backupOps.createBackup(projectPath, "bfg")
   }
 
   /** 清空项目备份目录下全部 bundle 备份（删除历史提交弹窗内用户主动清理；返回清理份数） */
   async deleteProjectBackups(projectPath: string): Promise<number> {
-    return this.repoCleanOps.deleteBackups(projectPath)
+    return this.backupOps.deleteBackups(projectPath, "bfg")
   }
 
   /** 获取项目备份目录路径（删除历史提交弹窗常驻操作条展示用） */
   async getProjectBackupDir(projectPath: string): Promise<string> {
-    return this.repoCleanOps.backupDirOf(projectPath)
+    return this.backupOps.backupDirOf(projectPath, "bfg")
   }
 
   /**

@@ -24,6 +24,9 @@ const messages = computed<ToastMessageOptionsPublic[]>(() =>
     summary: item.message,
     life: item.timeout > 0 ? item.timeout : undefined,
     closable: true,
+    action: item.action
+      ? { label: item.action.label, onAction: item.action.onClick }
+      : undefined,
   })),
 )
 

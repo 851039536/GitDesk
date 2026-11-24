@@ -90,4 +90,5 @@
 | --- | --- | --- | --- |
 | 2026-11-24 | LOG 行简化（前置批次） | 桌面已实施并同步插件 | typecheck / test / build / smoke 通过；插件 typecheck + spec 通过 |
 | 2026-11-24 | U1 工作区摘要条动作分组 | 桌面已实施并同步插件 | typecheck / build / smoke 通过；插件 typecheck 通过 |
-| 2026-11-24 | U2 Stash 行内操作收起 | 桌面已实施，待视觉确认后同步插件 | typecheck / build / smoke 通过 |
+| 2026-11-24 | U2 Stash 行内操作收起 | 桌面已实施并同步插件 | typecheck / build / smoke 通过；插件 typecheck 通过 |
+| 2026-11-24 | U5 分支管理入口 | 桌面已实施并同步插件 | typecheck / build / smoke 通过 |

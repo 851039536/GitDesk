@@ -1,6 +1,6 @@
 // 写操作日志（每项目一份 NDJSON）：为撤销 / reset 提供操作前的 HEAD / 分支 / reflog 快照
 //
-// 为什么存在：撤销提交需要知道「这次操作前 HEAD 指向哪」，merge / reset 的撤销更要靠它
+// 为什么存在：撤销提交需要知道「这次操作前 HEAD 指向哪」，reset 的撤销更要靠它
 // 回到 headBefore（见路线图 F6）。reflog 本身会被 expire 与重写，不能作为唯一依据，
 // 故在操作前把关键状态冻结进本地日志。
 //
@@ -12,7 +12,11 @@
 import type { IndexFileIO } from "./indexIo"
 import { projectIndexFile } from "./indexIo"
 
-/** 写操作类型（F6 按此分派撤销策略：commit 用 --soft，merge/reset 用 --hard） */
+/**
+ * 写操作类型（F6 按此分派撤销策略：commit 用 --soft，merge/reset 用 --hard）。
+ * 当前只有 commit（GitPushManager.commit）与 reset（resetTo）会写入；`merge` 的记账
+ * 由合并能力（路线图 F4）负责，在它落地前撤销侧的 merge 分支仅经单测构造的日志覆盖。
+ */
 export type WriteJournalOp = "commit" | "merge" | "reset"
 
 /** 一条写操作记录（一条一行 JSON） */

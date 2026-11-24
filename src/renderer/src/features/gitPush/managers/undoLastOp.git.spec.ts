@@ -119,6 +119,8 @@ describe("UndoOps.undo", () => {
       .rejects.toThrow(/当前分支已从 main 切换/)
   })
 
+  // 合并条目目前没有生产写入方（记账归路线图 F4 的合并能力），此用例用合成日志
+  // 固定「F4 接入后撤销合并」的行为口径
   it("撤销合并：--hard 回到合并前 head，且先生成 bundle 备份", async () => {
     const { repo, c1, c3, backupRoot, undoOps } = setupRepo()
     git(repo, ["checkout", "-qb", "feature", c1])
@@ -141,6 +143,18 @@ describe("UndoOps.undo", () => {
     await undoOps.undo(repo, entry({ op: "reset", headBefore: c3 }))
     expect(git(repo, ["rev-parse", "HEAD"])).toBe(c3)
     expect(backupCount(join(backupRoot, "reset", "repo"))).toBe(1)
+  })
+
+  it("撤销重置：工作区有未提交改动时拒绝（硬回退会永久丢弃）", async () => {
+    const { repo, c2, c3, backupRoot, undoOps } = setupRepo()
+    // mixed 重置把 c3 的改动留在工作区；此时硬回退会把这些从未提交的内容清掉
+    git(repo, ["reset", "--mixed", c2])
+
+    await expect(undoOps.undo(repo, entry({ op: "reset", headBefore: c3 })))
+      .rejects.toThrow(/未提交改动/)
+    expect(git(repo, ["rev-parse", "HEAD"])).toBe(c2)
+    expect(git(repo, ["status", "--porcelain"]).trim()).not.toBe("")
+    expect(backupCount(join(backupRoot, "reset", "repo"))).toBe(0)
   })
 
   it("撤销重置：重置之后又提交过则拒绝（避免连带丢弃新提交）", async () => {

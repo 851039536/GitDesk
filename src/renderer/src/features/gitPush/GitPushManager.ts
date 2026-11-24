@@ -1016,35 +1016,39 @@ export class GitPushManager {
    */
   async resetTo(projectPath: string, mode: ResetMode, ref: string): Promise<{ backupPath?: string }> {
     const journal = await this.getWriteJournal()
+    const key = await this.journalKeyFor(projectPath)
     const { result, before } = await this.writeLock.runExclusive(projectPath, async () => {
       const before = journal ? await this.capturePreWriteState(projectPath) : undefined
       const result = await this.undoOps.reset(projectPath, mode, ref)
       return { result, before }
     })
     if (journal && before?.headBefore) {
-      await journal.record(await this.journalKeyFor(projectPath), {
+      await journal.record(key, {
         op: "reset",
         ...before,
         label: `重置(${mode}) 到 ${ref.length > 10 ? `${ref.slice(0, 10)}…` : ref}`,
       })
     }
-    this.remoteOps.invalidatePushStatusCache(await this.journalKeyFor(projectPath))
+    this.remoteOps.invalidatePushStatusCache(key)
     return result
   }
 
   /**
    * 撤销写操作日志中的最后一条操作。
-   * 日志读取在锁外；git 写入与校验在写锁内。不记录「撤销」本身 ——
-   * 否则撤销会变成可再撤销的操作，用户连点两下就回到原点。
+   * 取日志与 git 写入都在写锁内：锁外先读会拿到「已被后续写操作取代」的旧记录。
+   * 不记录「撤销」本身 —— 否则撤销会变成可再撤销的操作，用户连点两下就回到原点。
    */
   async undoLastOp(projectPath: string): Promise<UndoOutcome> {
     const journal = await this.getWriteJournal()
     if (!journal) throw new Error("写操作日志不可用，无法撤销")
     const key = await this.journalKeyFor(projectPath)
-    const [entry] = await journal.list(key, 1)
-    const outcome = await this.writeLock.runExclusive(projectPath, () => this.undoOps.undo(projectPath, entry))
+    const { outcome, op } = await this.writeLock.runExclusive(projectPath, async () => {
+      const [entry] = await journal.list(key, 1)
+      const outcome = await this.undoOps.undo(projectPath, entry)
+      return { outcome, op: entry?.op ?? null }
+    })
     this.remoteOps.invalidatePushStatusCache(key)
-    return { op: entry?.op ?? null, ...outcome }
+    return { op, ...outcome }
   }
 
   async switchBranch(projectPath: string, branch: string): Promise<string> {

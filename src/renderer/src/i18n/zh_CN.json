@@ -1125,7 +1125,7 @@
     "reflogEmpty": "暂无 reflog 记录",
     "reflogFailed": "读取 reflog 失败",
     "reflogRestore": "重置到此提交",
-    "reflogLoading": "加载中...",
+    "undoAction": "撤销",
     "commitFilesOpen": "查看文件",
     "commitFilesTitle": "修改的文件",
     "commitFilesCount": "共 {0} 个文件",

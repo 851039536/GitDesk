@@ -572,7 +572,7 @@ function handleResetSaved() {
         showMessage(fmtTemplate(i18n.resetUndoFailed, getErrorMessage(e)), 5000, "error")
       }
     })()
-  }, `undo-${props.project.id}`)
+  }, `undo-${props.project.id}`, i18n.undoAction)
 }
 
 /** 当前正在删除的提交条目（null = 未打开删除弹窗） */

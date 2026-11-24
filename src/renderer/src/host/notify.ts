@@ -78,11 +78,12 @@ export function showMessage(
  *
  * 10 秒后自动消失；连续同类操作只保留最新一条（同一 key 覆盖），
  * 避免旧按钮指向已被新操作覆盖的历史状态。
+ * 按钮文案由调用方给（走 i18n）；缺省值是桌面端唯一语言 zh 的兜底。
  */
-export function showUndoMessage(message: string, onUndo: () => void, key = "undo"): void {
+export function showUndoMessage(message: string, onUndo: () => void, key = "undo", label = "撤销"): void {
   showMessage(message, UNDO_TOAST_TIMEOUT_MS, "info", {
     key,
-    action: { label: "撤销", onClick: onUndo },
+    action: { label, onClick: onUndo },
   })
 }
 

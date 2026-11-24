@@ -4,7 +4,8 @@
 // 1. merge / rebase / cherry-pick / revert 进行中一律禁止 reset —— 中断状态的文件与
 //    重置后的 HEAD 不再匹配，继续操作只会把冲突状态搅成更难恢复的形态。
 // 2. `--hard` 会丢暂存与工作区改动（未跟踪文件也不会恢复），所以执行前先做 bundle 备份，
-//    并由调用方在界面上明确提示；bundle 只保提交历史，不保工作区内容。
+//    并由调用方在界面上明确提示；bundle 只保提交历史，不保工作区内容。撤销走 hard 时
+//    还要求工作区干净：soft/mixed 重置后改动仍在工作区，硬回退会把它们连根清掉。
 // 3. 撤销前必须校验「当前 HEAD 仍是那次操作的结果」。用户可能已经手动提交/切分支，
 //    再按旧日志硬回退会连后面的提交一起丢掉 —— 校验不过就拒绝，并提示去 Reflog 手动恢复。
 import type { RefLogEntry } from "../types/reflog"
@@ -55,12 +56,17 @@ export class UndoOps {
   /**
    * 撤销写操作日志中的最后一条操作。
    * - commit：`--soft` 回到父提交（暂存区保留，等同「取消提交」）；
-   * - merge / reset：`--hard` 回到 headBefore（先备份，工作区改动会丢失）。
+   * - merge / reset：`--hard` 回到 headBefore（要求工作区干净，先备份）。
+   *
+   * merge 条目由合并能力（路线图 F4）负责记账；当前版本没有合并入口，因此这条分支
+   * 只在单测构造的日志上可达 —— 保留它是因为 F6 的设计口径包含合并撤销，接入 F4
+   * 后即可生效，而不是要把硬回退逻辑再写一遍。
    */
   async undo(projectPath: string, entry: WriteJournalEntry | null | undefined): Promise<UndoResult> {
     if (!entry) throw new Error("没有可撤销的操作记录")
     if (!entry.headBefore) throw new Error("该操作没有可回退的目标（空仓库），无法撤销")
     await this.assertSameBranch(projectPath, entry.branchBefore)
+    await this.assertResettable(projectPath)
     return entry.op === "commit"
       ? this.undoCommit(projectPath, entry)
       : this.undoPointMove(projectPath, entry)
@@ -81,7 +87,6 @@ export class UndoOps {
   }
 
   private async undoPointMove(projectPath: string, entry: WriteJournalEntry): Promise<UndoResult> {
-    await this.assertResettable(projectPath)
     const head = await this.resolveCommit(projectPath, "HEAD")
     if (head === entry.headBefore) throw new Error("当前 HEAD 已在该操作之前，无需撤销")
 
@@ -97,9 +102,28 @@ export class UndoOps {
       throw new Error("该重置之后仓库又发生了变化，无法自动撤销；可在 Reflog 中手动恢复")
     }
 
+    // 最后一道闸：硬回退会清掉工作区里的已跟踪改动（bundle 备份只含提交历史）
+    await this.assertCleanWorktree(projectPath)
     const backupPath = await this.backupOps.createBackup(projectPath, "reset")
     await this.executor.execGit(projectPath, ["reset", "--hard", entry.headBefore], undefined, RESET_TIMEOUT_MS)
     return { backupPath }
+  }
+
+  /**
+   * 硬回退前要求工作区干净。
+   *
+   * soft/mixed 重置会保留工作区改动，若紧接着点「撤销」，这些**从未提交过**的内容会被
+   * `reset --hard` 永久清掉，而 bundle 只保提交、事后无法找回。未跟踪文件不受硬回退影响，
+   * 因此用 `--untracked-files=no` 只拦已跟踪改动。
+   */
+  private async assertCleanWorktree(projectPath: string): Promise<void> {
+    const raw = await this.executor.execGit(
+      projectPath,
+      ["status", "--porcelain", "--untracked-files=no"],
+    )
+    if (raw.trim()) {
+      throw new Error("工作区有未提交改动，硬回退会丢弃它们：请先提交或 stash 后再撤销")
+    }
   }
 
   /** merge / rebase / cherry-pick / revert 进行中禁止 reset（中断状态与目标 HEAD 不匹配） */

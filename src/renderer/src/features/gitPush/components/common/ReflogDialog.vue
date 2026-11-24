@@ -63,7 +63,7 @@
                 @click="copyHash(entry.hash)"
                 @keydown.enter.prevent="copyHash(entry.hash)"
                 @keydown.space.prevent="copyHash(entry.hash)"
-              >{{ shortHash(entry.hash) }}</span>
+              >{{ copiedHash === entry.hash ? i18n.copied : shortHash(entry.hash) }}</span>
               <span
                 class="gp-reflog-subject"
                 :title="entry.subject"
@@ -95,10 +95,11 @@
 // Reflog 浏览器：只读展示；「重置到此提交」把目标交回父层打开重置弹窗（模式由用户决定）
 import type { RefLogEntry } from "../../types"
 import { Icon } from "@iconify/vue"
-import { inject, onMounted, ref } from "vue"
+import { inject, onMounted, onUnmounted, ref } from "vue"
 import Loader from "@/components/Loader.vue"
 import { copyToClipboard } from "@/utils/domUtils"
 import { getErrorMessage } from "@/utils/stringUtils"
+import { TimerRegistry } from "@/utils/timerRegistry"
 import { CARD_SERVICES_KEY } from "../../types"
 
 const props = defineProps<{
@@ -116,16 +117,30 @@ const services = inject(CARD_SERVICES_KEY)!
 const entries = ref<RefLogEntry[]>([])
 const loading = ref(true)
 const error = ref("")
+/** 刚复制成功的 hash（只在该行显示「已复制」，避免整表同时高亮） */
+const copiedHash = ref("")
+const timers = new TimerRegistry()
+let copyTimer: number | null = null
 
 function shortHash(hash: string): string {
   return hash.slice(0, 7)
 }
 
 async function copyHash(hash: string): Promise<void> {
-  await copyToClipboard(hash)
+  const ok = await copyToClipboard(hash)
+  if (!ok) return
+  timers.clear(copyTimer)
+  copiedHash.value = hash
+  copyTimer = timers.setTimeout(() => { copiedHash.value = "" }, 1500)
+}
+
+/** 与其它弹窗一致：Esc 关闭（只读弹窗没有进行中的写操作需要拦截） */
+function handleKeydown(e: KeyboardEvent) {
+  if (e.key === "Escape") emit("close")
 }
 
 onMounted(async () => {
+  window.addEventListener("keydown", handleKeydown)
   try {
     entries.value = await services.manager.listReflog(props.projectPath, 100)
   } catch (e: unknown) {
@@ -133,6 +148,11 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+})
+
+onUnmounted(() => {
+  window.removeEventListener("keydown", handleKeydown)
+  timers.clearAll()
 })
 </script>
 

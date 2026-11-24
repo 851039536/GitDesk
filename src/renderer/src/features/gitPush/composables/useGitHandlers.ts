@@ -257,19 +257,18 @@ export function useGitHandlers(deps: {
    * 撤销失败只提示、不改写提交输出：那时用户更需要「为什么没撤成」而不是提交回显。
    * key 与 reset 共用 `undo-<项目>`：撤销始终针对**最新一条记账操作**，
    * 否则连续提交/重置时旧 Toast 会把点击带到已经变化的历史上。
+   * 刷新由 `undoLastOp` 内部完成（工作区 / 推送状态 / 各域脏标记），这里不再重复。
    */
   function offerCommitUndo(id: string) {
     showUndoMessage(tf("commitUndoAvailable"), () => {
       void (async () => {
         try {
           await undoLastOp(id)
-          bumpCardRefresh(id, "log", "branches")
-          await loadWorkingTree(id)
         } catch (e: unknown) {
           showMessage(tf("commitUndoFailed", getErrorMessage(e)), 5000, "error")
         }
       })()
-    }, `undo-${id}`)
+    }, `undo-${id}`, tf("undoAction"))
   }
 
   async function handleCommit(id: string, message: string) {

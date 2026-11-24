@@ -174,9 +174,9 @@ GitDesk 目前的定位是「多仓库推送看板 + 变更审阅 + 代码治理
 - **落点**：新增 `managers/UndoOps.ts`、`ResetDialog.vue`、`ReflogDialog.vue`；把 `RepoCleanOps.ts:150-168` 的 bundle 备份抽成 `managers/BackupOps.ts`；消费 F0.4 的写日志与 F0.3 的 `reflog` 查询。
 - **git**：`git reflog show --date=iso --format=%H%x00%gs%x00%gD`；`git reset --soft|--mixed|--hard <sha>`；撤销提交用 `--soft`，撤销 merge/reset 用 `--hard` 到 journal 的 `headBefore`。
 - **风险**：`--hard` 丢失暂存+工作区改动（未跟踪文件不恢复）——确认弹窗必须列出受影响文件；merge/rebase 进行中禁止 reset；detached HEAD；reflog 过期（默认 90 天）；多 worktree 各自 reflog；submodule 残留脏状态；不做静默自动撤销。
-- **验收**：`reflogParse.spec.ts`、`resetModes.git.spec.ts`（soft/mixed/hard、备份存在、merge 中拒绝）、`undoLastOp.git.spec.ts`（commit/merge/reset 三类撤销）。
+- **验收**：`reflogParse.spec.ts`、`resetModes.git.spec.ts`（soft/mixed/hard、备份存在、merge 中拒绝）、`undoLastOp.git.spec.ts`（commit / merge / reset 三类撤销；merge 为合成日志用例，生产入口待 F4 记账）。
 - **跨仓**：可同步（需同意）。工作量 M。
-- **状态**：已实施（2026-11-24）。新增 `managers/UndoOps.ts`（`listReflog` / `reset(soft|mixed|hard)` / `undo`）、`utils/reflogParse.ts`、`managers/BackupOps.ts`（从 RepoCleanOps 抽出，bfg/reset 分目录各留 3 份，测试可注入备份根）；`GitPushManager` 暴露 `listReflog` / `resetTo` / `undoLastOp`（写锁内执行、锁内采集 F0.4 状态、锁外记账；撤销本身不记账，避免撤销再被撤销）。守卫：merge/rebase/cherry-pick/revert 中禁止 reset；hard 前 bundle 备份；撤销前校验当前分支与 HEAD 仍是该操作结果，不符即拒绝并提示走 Reflog 手动恢复。UI：提交行新增「重置到此提交」、卡片顶栏新增 Reflog 浏览器（恢复交给重置弹窗选模式）、提交/重置成功后共用 `undo-<项目>` 键的 10 秒撤销 Toast（新操作覆盖旧入口）。验收：新增 16 例（reflog 3 / reset 6 / undo 7）全绿；桌面 89 文件全绿、typecheck、build、gate:it、smoke:app 通过。未做人工点击验证（无 DOM 测试环境，两个弹窗仅经类型检查）。
+- **状态**：已实施（2026-11-24）。新增 `managers/UndoOps.ts`（`listReflog` / `reset(soft|mixed|hard)` / `undo`）、`utils/reflogParse.ts`、`managers/BackupOps.ts`（从 RepoCleanOps 抽出，bfg/reset 分目录各留 3 份，测试可注入备份根）；`GitPushManager` 暴露 `listReflog` / `resetTo` / `undoLastOp`（写锁内执行、锁内采集与读取日志、锁外记账；撤销本身不记账，避免撤销再被撤销）。守卫：merge/rebase/cherry-pick/revert 中禁止 reset 与撤销；hard 前 bundle 备份；撤销前校验当前分支、HEAD 仍是该操作结果，且工作区干净（soft/mixed 重置后硬回退会永久丢弃未提交改动）；不符即拒绝并提示走 Reflog 手动恢复。merge 撤销分支已按 F6 口径实现，但合并记账归 F4，当前仅单测覆盖。UI：提交行新增「重置到此提交」、卡片顶栏新增 Reflog 浏览器（恢复交给重置弹窗选模式）、提交/重置成功后共用 `undo-<项目>` 键的 10 秒撤销 Toast（新操作覆盖旧入口）。验收：新增 17 例（reflog 3 / reset 6 / undo 8）全绿；桌面全量单测、typecheck、build、gate:it、smoke:app 通过。未做人工点击验证（无 DOM 测试环境，两个弹窗仅经类型检查）。
 
 ### 3.2 第二层：历史可视化
 

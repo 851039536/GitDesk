@@ -106,10 +106,12 @@ describe("opPipeline", () => {
     expect(lane.stages.find((s) => s.key === "writing")?.stalled).toBe(true)
   })
 
-  it("重试清空未完成阶段的百分比", () => {
+  it("重试后阶段全部回到 pending（第二轮可从枚举重新推进）", () => {
     let lane = applyStage(makeLane(), "writing", 60, "", 2000)
     lane = markRetry(lane)
-    expect(lane.stages.find((s) => s.key === "writing")?.percent).toBeUndefined()
+    expect(lane.stages.every((s) => s.status === "pending")).toBe(true)
+    lane = applyStage(lane, "enumerating", 100, "", 3000)
+    expect(lane.stages.find((s) => s.key === "enumerating")?.status).toBe("running")
   })
 
   it("终态判定", () => {

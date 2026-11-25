@@ -21,6 +21,7 @@ export const PIPELINE_STAGE_LABEL_KEY: Record<PipelineStageKey, string> = {
   compressing: "opStageCompressing",
   writing: "opStageWriting",
   receiving: "opStageReceiving",
+  unpacking: "opStageUnpacking",
   resolving: "opStageResolving",
   remote: "opStageRemote",
   updating: "opStageUpdating",
@@ -34,7 +35,6 @@ export const PIPELINE_STAGE_LABEL_KEY: Record<PipelineStageKey, string> = {
   refreshWorktree: "opStageRefreshWorktree",
   refreshSync: "opStageRefreshSync",
   refreshState: "opStageRefreshState",
-  refreshStash: "opStageRefreshStash",
   reloadViews: "opStageReloadViews",
   stashExec: "opStageStashExec",
   stashDrop: "opStageStashDrop",
@@ -50,9 +50,9 @@ export const PUSH_STAGE_PLAN: readonly PipelineStageKey[] = [
   "prepare", "enumerating", "counting", "compressing", "writing", "remote", "updating",
 ]
 
-/** 拉取 / fetch：git 按 枚举 → 计数 → 压缩 → 接收 → 解析增量 → 更新引用 输出 */
+/** 拉取 / fetch：git 按 枚举 → 计数 → 压缩 → 接收 → 解包 → 解析增量 → 更新引用 输出 */
 export const PULL_STAGE_PLAN: readonly PipelineStageKey[] = [
-  "prepare", "enumerating", "counting", "compressing", "receiving", "resolving", "updating",
+  "prepare", "enumerating", "counting", "compressing", "receiving", "unpacking", "resolving", "updating",
 ]
 
 /** 判断拉取：应用层真实步骤 */
@@ -72,9 +72,9 @@ export const STASH_STAGE_PLAN: readonly PipelineStageKey[] = ["stashExec", "refr
 /** Stash 删除：删除 → 刷新 Stash 列表与工作区 */
 export const STASH_DROP_STAGE_PLAN: readonly PipelineStageKey[] = ["stashDrop", "refreshState"]
 
-/** 切换分支：切换 → 刷新工作区 → 刷新同步状态 → 重载日志/分支 */
+/** 切换分支：切换 → 刷新工作区与同步状态 → 重载日志/分支 */
 export const SWITCH_STAGE_PLAN: readonly PipelineStageKey[] = [
-  "switchExec", "refreshWorktree", "refreshSync", "reloadViews",
+  "switchExec", "refreshState", "reloadViews",
 ]
 
 /** 丢弃更改：还原文件 → 刷新工作区 */
@@ -179,14 +179,19 @@ export function applyDetail(lane: OpPipelineLane, detail: string | undefined): O
   return { ...lane, stages }
 }
 
-/** 重试：清掉当前及之后的百分比与停滞标记，保留已完成阶段 */
+/** 重试：整条命令会从头执行，阶段全部回到 pending，避免停在上一轮的「最远阶段」 */
 export function markRetry(lane: OpPipelineLane): OpPipelineLane {
   if (isLaneTerminal(lane.status)) return lane
-  const stages = lane.stages.map((s) => {
-    if (s.status === "done" || s.status === "skipped") return s
-    return { ...s, percent: undefined, stalled: false, detail: undefined }
-  })
-  return { ...lane, stages }
+  const stages = lane.stages.map((s) => ({
+    ...s,
+    status: "pending" as const,
+    percent: undefined,
+    stalled: false,
+    detail: undefined,
+    startedAt: undefined,
+    endedAt: undefined,
+  }))
+  return { ...lane, status: "running", stages }
 }
 
 /** 智能跳过：整条 lane 标 skipped（不进入运行视图） */
@@ -225,9 +230,4 @@ export function finalizeLane(
     return s
   })
   return { ...lane, status, endedAt: now, stages }
-}
-
-/** 是否已满足可见阈值 */
-export function revealedAt(lane: OpPipelineLane): number {
-  return lane.startedAt + PIPELINE_REVEAL_DELAY_MS
 }

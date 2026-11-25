@@ -3,6 +3,7 @@
   <div
     class="gp-pipeline"
     role="group"
+    aria-live="polite"
     :aria-label="i18n.opPipelineLabel || '操作进度'"
   >
     <div

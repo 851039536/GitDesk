@@ -131,10 +131,10 @@ export function useOpPipeline() {
     return opPipelines.value[projectId]?.find((lane) => lane.id === laneId)
   }
 
-  /** 当前活跃的本地 lane（终态 lane 不算） */
-  function findActiveLocalLane(projectId: string): OpPipelineLane | undefined {
+  /** 当前活跃的同 op 本地 lane（终态 / 不同 op 都不复用） */
+  function findActiveLocalLane(projectId: string, op: PipelineOp): OpPipelineLane | undefined {
     return opPipelines.value[projectId]?.find(
-      (lane) => lane.key === "local" && !isLaneTerminal(lane.status),
+      (lane) => lane.key === "local" && lane.op === op && !isLaneTerminal(lane.status),
     )
   }
 
@@ -163,15 +163,21 @@ export function useOpPipeline() {
   ): string {
     const batchId = `remote-${++seq}`
     const now = Date.now()
-    const created = targets.map((target) => createLane({
-      id: `${batchId}:${target.key}`,
-      key: target.key,
-      batchId,
-      op,
-      label: target.label,
-      plan,
+    const created = targets.map((target) => applyStage(
+      createLane({
+        id: `${batchId}:${target.key}`,
+        key: target.key,
+        batchId,
+        op,
+        label: target.label,
+        plan,
+        now,
+      }),
+      "prepare",
+      undefined,
+      undefined,
       now,
-    }))
+    ))
     if (created.length > 0) {
       opPipelines.value = {
         ...opPipelines.value,
@@ -189,6 +195,12 @@ export function useOpPipeline() {
     )
     if (!lane || isLaneTerminal(lane.status)) return
 
+    if (event.kind === "prepare") {
+      mutateLane(projectId, lane.id, (item) =>
+        applyStage(item, "prepare", undefined, event.detail, Date.now()),
+      )
+      return
+    }
     if (event.kind === "skip") {
       clearLaneTimers(lane.id)
       mutateLane(projectId, lane.id, (item) => markSkip(item, Date.now()))
@@ -211,7 +223,6 @@ export function useOpPipeline() {
       )
       armStall(projectId, lane.id)
     }
-    // prepare：lane 创建时已在 prepare，保持等待即可
   }
 
   /**
@@ -255,7 +266,7 @@ export function useOpPipeline() {
       }
     }
 
-    const active = findActiveLocalLane(projectId)
+    const active = findActiveLocalLane(projectId, op)
     let laneId: string
     if (active) {
       laneId = active.id

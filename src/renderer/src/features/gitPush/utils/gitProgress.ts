@@ -15,8 +15,10 @@ const STAGE_RULES: { re: RegExp, stage: GitProgressStage }[] = [
   { re: /^(delta compression using|compressing objects)/i, stage: "compressing" },
   { re: /^writing objects/i, stage: "writing" },
   { re: /^receiving objects/i, stage: "receiving" },
+  { re: /^unpacking objects/i, stage: "unpacking" },
   { re: /^resolving deltas/i, stage: "resolving" },
-  { re: /^to\s+\S+/i, stage: "updating" },
+  // push 特有："To <url>" 表示已连上远端、等待服务端处理；成功后的 ref 行再推进 updating
+  { re: /^to\s+\S+/i, stage: "remote" },
   { re: /->\s*\S+/, stage: "updating" },
   // pull 快进：git 不打印 To/refspec，而是 Updating abc..def / Fast-forward
   { re: /^(updating\s+[0-9a-f]+|fast-forward)/i, stage: "updating" },
@@ -34,6 +36,11 @@ function parseLine(line: string): GitProgressLineEvent | null {
 
   const percentMatch = body.match(/(\d{1,3})%/)
   const percent = percentMatch ? Math.max(0, Math.min(100, Number(percentMatch[1]))) : undefined
+
+  // 被拒推送行（"! [rejected] main -> main"）：只作为错误 detail，不能点亮「更新引用」
+  if (/^!|\[rejected\]/i.test(body)) {
+    return { detail: body }
+  }
 
   if (DETAIL_ONLY_RE.test(body)) {
     return { detail: body }

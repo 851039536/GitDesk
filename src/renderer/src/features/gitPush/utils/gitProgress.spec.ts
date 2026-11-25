@@ -36,10 +36,23 @@ describe("createGitProgressParser", () => {
     expect(events[0].detail).toContain("failed to push")
   })
 
-  it("To 与 ref 更新行映射为 updating", () => {
+  it("To 行映射为 remote，ref 更新行映射为 updating", () => {
     const parser = createGitProgressParser()
     const events = parser.push("To github.com:user/repo.git\n   abc1234..def5678  main -> main\n")
-    expect(events.map((e) => e.stage)).toEqual(["updating", "updating"])
+    expect(events.map((e) => e.stage)).toEqual(["remote", "updating"])
+  })
+
+  it("被拒推送行不能点亮 updating", () => {
+    const parser = createGitProgressParser()
+    const events = parser.push(" ! [rejected]        main -> main (fetch first)\n")
+    expect(events[0].stage).toBeUndefined()
+    expect(events[0].detail).toContain("[rejected]")
+  })
+
+  it("Unpacking objects 映射为 unpacking", () => {
+    const parser = createGitProgressParser()
+    const events = parser.push("Unpacking objects: 100% (3/3), done.\n")
+    expect(events[0]).toMatchObject({ stage: "unpacking", percent: 100 })
   })
 
   it("pull 快进行映射为 updating", () => {

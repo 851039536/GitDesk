@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { useOpPipeline } from "./useOpPipeline"
-import { COMMIT_STAGE_PLAN, PUSH_STAGE_PLAN } from "../utils/opPipeline"
+import { COMMIT_STAGE_PLAN, FETCH_STAGE_PLAN, PUSH_STAGE_PLAN } from "../utils/opPipeline"
 
 describe("useOpPipeline", () => {
   beforeEach(() => vi.useFakeTimers())
@@ -10,6 +10,11 @@ describe("useOpPipeline", () => {
     const pipeline = useOpPipeline()
     const batchId = pipeline.beginRemote("p1", "push", [{ key: "github", label: "GitHub" }], PUSH_STAGE_PLAN)
     expect(pipeline.opPipelines.value.p1?.[0]?.visible).toBe(false)
+    // prepare 必须是 running，否则第一阶段会被渲染成「跳过」
+    expect(pipeline.opPipelines.value.p1?.[0]?.stages[0]).toMatchObject({
+      key: "prepare",
+      status: "running",
+    })
 
     vi.advanceTimersByTime(200)
     expect(pipeline.opPipelines.value.p1?.[0]?.visible).toBe(true)
@@ -65,5 +70,24 @@ describe("useOpPipeline", () => {
 
     vi.advanceTimersByTime(1500)
     expect(pipeline.opPipelines.value.p1).toBeUndefined()
+  })
+
+  it("不同本地操作不合并到同一条 lane", async () => {
+    const pipeline = useOpPipeline()
+    const fetchRun = pipeline.runLocalPipeline("p1", "fetch", "Fetch", FETCH_STAGE_PLAN, async (step) => {
+      step.step("fetchExec")
+      await new Promise<void>((resolve) => setTimeout(resolve, 300))
+    })
+    const commitRun = pipeline.runLocalPipeline("p1", "commit", "提交", COMMIT_STAGE_PLAN, async (step) => {
+      step.step("commitWrite")
+      await new Promise<void>((resolve) => setTimeout(resolve, 300))
+    })
+    await vi.advanceTimersByTimeAsync(300)
+    await Promise.all([fetchRun, commitRun])
+
+    expect((pipeline.opPipelines.value.p1 ?? []).map((lane) => lane.op).sort()).toEqual([
+      "commit",
+      "fetch",
+    ])
   })
 })

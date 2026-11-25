@@ -99,20 +99,27 @@ export class SmartPullOps {
 
           // 3. 只更新远程跟踪引用，不动工作区（失败时工作区与分支均保持原状）
           emitStage("fetch")
-          // fetch 的真实进度（枚举/接收/解析）统一映射到 fetch 阶段，避免演示型阶段
-          const fetchParser = createGitProgressParser()
+          // fetch 的真实进度统一映射到 fetch 阶段；stdout/stderr 各持一份解析器
+          const fetchParsers = {
+            stdout: createGitProgressParser(),
+            stderr: createGitProgressParser(),
+          }
           await this.executor.execGit(
             cwd,
             ["fetch", "--progress", "--prune", remoteName],
             signal,
             undefined,
-            (chunk) => {
-              for (const line of fetchParser.push(chunk)) {
+            (chunk, stream) => {
+              for (const line of fetchParsers[stream].push(chunk)) {
+                // 只有数据接收/解包/解析增量的百分比有意义；枚举/计数/压缩的 100% 不能当传输进度
+                const percent = line.stage === "receiving" || line.stage === "unpacking" || line.stage === "resolving"
+                  ? line.percent
+                  : undefined
                 opts?.onProgress?.({
                   target,
                   kind: "stage",
                   stage: "fetch",
-                  percent: line.stage ? line.percent : undefined,
+                  percent,
                   detail: line.detail,
                 })
               }

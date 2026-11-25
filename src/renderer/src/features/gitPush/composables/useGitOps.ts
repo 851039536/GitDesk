@@ -97,7 +97,7 @@ export function useGitOps(manager: GitPushManager, projects: Ref<GitProject[]>, 
         await manager.switchBranch(resolveValidPath(project), branch)
         // 分支已切换：写入新分支名，避免后续查询再发一次 rev-parse
         scheduler.setBranch(id, branch)
-        stepper.step("refreshSync")
+        stepper.step("refreshState")
         await Promise.all([
           loadWorkingTree(id, { branch }),
           loadPushStatus(id, { branch }),

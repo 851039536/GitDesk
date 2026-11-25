@@ -87,9 +87,13 @@ function createRemoteProgressSink(
   target: PlatformKey | undefined,
 ) {
   if (!onProgress || !target) return null
-  const parser = createGitProgressParser()
+  // stdout / stderr 各持一份 carry：两路分块交错时不会把半行拼成畸形阶段
+  const parsers = {
+    stdout: createGitProgressParser(),
+    stderr: createGitProgressParser(),
+  }
   const emit = (event: Omit<RemoteProgressEvent, "target">) => onProgress({ target, ...event })
-  const consume = (events: ReturnType<typeof parser.push>) => {
+  const consume = (events: ReturnType<typeof parsers.stderr.push>) => {
     for (const line of events) {
       if (line.stage) {
         emit({ kind: "stage", stage: line.stage, percent: line.percent, detail: line.detail })
@@ -100,8 +104,11 @@ function createRemoteProgressSink(
   }
   return {
     prepare: () => emit({ kind: "prepare" }),
-    push: (chunk: string) => consume(parser.push(chunk)),
-    flush: () => consume(parser.flush()),
+    push: (chunk: string, stream: "stdout" | "stderr") => consume(parsers[stream].push(chunk)),
+    flush: () => {
+      consume(parsers.stdout.flush())
+      consume(parsers.stderr.flush())
+    },
   }
 }
 
@@ -213,7 +220,7 @@ export class RemoteOps {
           args,
           signal,
           undefined,
-          sink ? (chunk) => sink.push(chunk) : undefined,
+          sink ? (chunk, stream) => sink.push(chunk, stream) : undefined,
         )
         sink?.flush()
         return stdout

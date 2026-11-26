@@ -19,6 +19,7 @@ import {
   entryForLane,
   entryLastFailure,
   entryLastTotal,
+  entryRecentRuns,
   formatDuration,
   laneSignature,
   nodeLastDuration,
@@ -180,11 +181,11 @@ describe("pipelineGraph", () => {
   it("历史耗时：唯一归属节点直接显示，共享节点需聚焦且记录一致", () => {
     const push = entryById("push")
     const history: PipelineStageHistory = {
-      [push.signature]: {
+      [push.signature]: [{
         at: 5000,
         totalMs: 2400,
         stages: { prepare: 300, writing: 800, updating: 1200 },
-      },
+      }],
     }
 
     const writing = PIPELINE_GRAPH_LAYOUT.nodeByKey.get("writing")!
@@ -200,13 +201,25 @@ describe("pipelineGraph", () => {
     const analysisSignature = entryById("analysis").signature
     expect(entryById("lineStats").signature).toBe(analysisSignature)
     const shared: PipelineStageHistory = {
-      [analysisSignature]: { at: 1, totalMs: 900, stages: { analysisScan: 600 } },
+      [analysisSignature]: [{ at: 1, totalMs: 900, stages: { analysisScan: 600 } }],
     }
     const scan = PIPELINE_GRAPH_LAYOUT.nodeByKey.get("analysisScan")!
     expect(nodeLastDuration(scan, ["analysis", "lineStats"], shared)).toBe(600)
 
     expect(entryLastTotal("push", history)).toBe(2400)
     expect(entryLastTotal("pull", history)).toBeUndefined()
+
+    // 多次运行时，徽标只取最新一次；时间线取完整列表
+    const multi: PipelineStageHistory = {
+      [push.signature]: [
+        { at: 9000, totalMs: 1800, stages: { writing: 500 } },
+        { at: 5000, totalMs: 2400, stages: { writing: 800 } },
+      ],
+    }
+    expect(nodeLastDuration(writing, [], multi)).toBe(500)
+    expect(entryLastTotal("push", multi)).toBe(1800)
+    expect(entryRecentRuns("push", multi).map((run) => run.totalMs)).toEqual([1800, 2400])
+    expect(entryRecentRuns("pull", multi)).toEqual([])
   })
 
   it("失败记录只落在真正失败的阶段，共享节点聚焦后才可判定", () => {

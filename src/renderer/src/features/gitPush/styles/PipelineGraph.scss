@@ -186,6 +186,13 @@
     stroke-width: 2;
     stroke-dasharray: 3 2;
   }
+
+  // 时间线回放：描边脉冲，不改节点自身的状态色
+  &.is-replay .gpg-node-box {
+    stroke: var(--b3-theme-primary);
+    stroke-width: 2;
+    animation: gpg-node-pulse 0.9s ease-in-out infinite;
+  }
 }
 
 .gpg-node-box {
@@ -631,6 +638,7 @@
 @media (prefers-reduced-motion: reduce) {
   .gpg-edge.is-active,
   .gpg-node--running .gpg-node-box,
+  .gpg-node.is-replay .gpg-node-box,
   .gpg-chip--running .gpg-chip-dot {
     animation: none;
   }

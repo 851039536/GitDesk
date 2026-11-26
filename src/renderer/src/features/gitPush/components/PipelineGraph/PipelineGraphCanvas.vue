@@ -61,6 +61,7 @@
               {
                 'is-dimmed': isDimmed(node.entries),
                 'is-selected': selectedKey === node.key,
+                'is-replay': playbackKey === node.key,
                 'has-failure': Boolean(nodeFailure(node)),
               },
             ]"
@@ -293,6 +294,8 @@ const props = defineProps<{
   highlight: string[]
   /** 当前选中的阶段（点击节点展开详情） */
   selectedKey: PipelineStageKey | null
+  /** 时间线回放推进到的阶段；只做高亮，不改选中态 */
+  playbackKey?: PipelineStageKey | null
 }>()
 
 const emit = defineEmits<{

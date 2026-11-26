@@ -19,6 +19,7 @@
       :live="live"
       :history="history"
       :failures="failures"
+      :playback-key="replayKey"
       :i18n="i18n"
       :entry-labels="entryLabels"
       :highlight="effectiveHighlight"
@@ -131,6 +132,15 @@
       </button>
     </div>
 
+    <!-- 最近运行时间线：甘特对比 + 逐阶段回放（回放只在画布高亮，不改选中） -->
+    <PipelineTimeline
+      :i18n="i18n"
+      :history="history"
+      :highlight="effectiveHighlight"
+      @replay="onReplay"
+      @select-node="onSelectNode"
+    />
+
     <section
       class="gpg-legend"
       :aria-label="i18n.pipelineGraphView"
@@ -236,6 +246,7 @@ import {
 } from "../../utils/pipelineGraph"
 import { resolveStageDoc } from "../../utils/stageDocs"
 import PipelineGraphCanvas from "./PipelineGraphCanvas.vue"
+import PipelineTimeline from "./PipelineTimeline.vue"
 
 const props = defineProps<{
   i18n: Record<string, any>
@@ -263,6 +274,8 @@ const hoveredEntries = ref<string[]>([])
 const lockedEntries = ref<string[]>([])
 /** 展开详情的阶段节点 */
 const selectedNodeKey = ref<PipelineStageKey | null>(null)
+/** 时间线回放当前阶段：只高亮画布节点，不打开详情 */
+const replayKey = ref<PipelineStageKey | null>(null)
 
 /** 实际高亮集合：有锁定看锁定，否则跟随悬停 */
 const effectiveHighlight = computed(() =>
@@ -339,6 +352,10 @@ function onHoverEntries(entryIds: string[]): void {
 
 function onSelectNode(key: PipelineStageKey | null): void {
   selectedNodeKey.value = key
+}
+
+function onReplay(key: PipelineStageKey | null): void {
+  replayKey.value = key
 }
 
 /** 点击图例 chip：锁定 / 解锁该入口路径（可多选叠加） */

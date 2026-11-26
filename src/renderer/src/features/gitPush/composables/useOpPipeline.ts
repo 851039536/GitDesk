@@ -320,7 +320,17 @@ export function useOpPipeline() {
       }
       removeLane(projectId, lane.id)
     }
-    for (const lane of finalizedLanes) recordHistory(lane)
+    // 同一批次多远程共用签名：只记最慢的一条作为「这一次运行」，避免时间线出现重复行
+    const doneBySignature = new Map<string, OpPipelineLane>()
+    for (const lane of finalizedLanes) {
+      if (lane.status !== "done") continue
+      const signature = laneSignature(lane)
+      const previous = doneBySignature.get(signature)
+      const currentMs = (lane.endedAt ?? 0) - lane.startedAt
+      const previousMs = previous ? (previous.endedAt ?? 0) - previous.startedAt : -1
+      if (!previous || currentMs > previousMs) doneBySignature.set(signature, lane)
+    }
+    for (const lane of doneBySignature.values()) recordHistory(lane)
     for (const lane of finalizedLanes) {
       if (lane.status === "fail") recordFailure(lane, messages?.[lane.key])
     }

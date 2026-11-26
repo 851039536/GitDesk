@@ -108,14 +108,32 @@ describe("useOpPipeline", () => {
     const doneBatch = pipeline.beginRemote("p1", "push", [{ key: "github", label: "GitHub" }], PUSH_STAGE_PLAN)
     vi.advanceTimersByTime(500)
     pipeline.finishRemote("p1", doneBatch, { github: "done" })
-    const first = pipeline.stageHistory.value[signature]
-    expect(first?.totalMs).toBe(500)
-    expect(first?.stages.prepare).toBe(500)
+    const runs = pipeline.stageHistory.value[signature]
+    expect(runs?.[0]?.totalMs).toBe(500)
+    expect(runs?.[0]?.stages.prepare).toBe(500)
 
     const failBatch = pipeline.beginRemote("p1", "push", [{ key: "github", label: "GitHub" }], PUSH_STAGE_PLAN)
     vi.advanceTimersByTime(800)
     pipeline.finishRemote("p1", failBatch, { github: "fail" })
-    expect(pipeline.stageHistory.value[signature]).toBe(first)
+    expect(pipeline.stageHistory.value[signature]).toBe(runs)
+  })
+
+  it("同一操作保留最近多次运行，最新在前", () => {
+    const pipeline = useOpPipeline()
+    const signature = PUSH_STAGE_PLAN.join(">")
+
+    const firstBatch = pipeline.beginRemote("p1", "push", [{ key: "github", label: "GitHub" }], PUSH_STAGE_PLAN)
+    vi.advanceTimersByTime(300)
+    pipeline.finishRemote("p1", firstBatch, { github: "done" })
+
+    const secondBatch = pipeline.beginRemote("p1", "push", [{ key: "github", label: "GitHub" }], PUSH_STAGE_PLAN)
+    vi.advanceTimersByTime(700)
+    pipeline.finishRemote("p1", secondBatch, { github: "done" })
+
+    const runs = pipeline.stageHistory.value[signature] ?? []
+    expect(runs).toHaveLength(2)
+    expect(runs[0]?.totalMs).toBe(700)
+    expect(runs[1]?.totalMs).toBe(300)
   })
 
   it("本地成功操作写入耗时历史，dispose 清空", async () => {
@@ -128,7 +146,7 @@ describe("useOpPipeline", () => {
     await vi.advanceTimersByTimeAsync(300)
     await run
 
-    const record = pipeline.stageHistory.value[COMMIT_STAGE_PLAN.join(">")]
+    const record = pipeline.stageHistory.value[COMMIT_STAGE_PLAN.join(">")]?.[0]
     expect(record?.totalMs).toBe(300)
     expect(record?.stages.commitWrite).toBe(300)
     expect(record?.stages.refreshState).toBe(0)
@@ -181,7 +199,9 @@ describe("useOpPipeline", () => {
     )
 
     expect(pipeline.lastFailures.value[signature]?.detail).toContain("non-fast-forward")
-    expect(pipeline.stageHistory.value[signature]?.totalMs).toBe(400)
+    // 同批多远程只记最慢的一条，时间线不会出现重复行
+    expect(pipeline.stageHistory.value[signature]).toHaveLength(1)
+    expect(pipeline.stageHistory.value[signature]?.[0]?.totalMs).toBe(400)
   })
 
   it("取消不进入失败记录", () => {

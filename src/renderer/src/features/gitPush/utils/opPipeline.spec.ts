@@ -139,11 +139,11 @@ describe("opPipeline", () => {
     expect(laneRunTimings(makeLane())).toBeNull()
   })
 
-  it("历史裁剪按记录时间保留最新若干条签名", () => {
+  it("历史裁剪按各自最新一次运行时间保留最新若干条签名", () => {
     const history = {
-      a: { at: 100, totalMs: 1, stages: {} },
-      b: { at: 300, totalMs: 2, stages: {} },
-      c: { at: 200, totalMs: 3, stages: {} },
+      a: [{ at: 100, totalMs: 1, stages: {} }],
+      b: [{ at: 300, totalMs: 2, stages: {} }, { at: 250, totalMs: 2, stages: {} }],
+      c: [{ at: 200, totalMs: 3, stages: {} }],
     }
     expect(Object.keys(capStageHistory(history, 2)).sort()).toEqual(["b", "c"])
     expect(capStageHistory(history, 5)).toBe(history)

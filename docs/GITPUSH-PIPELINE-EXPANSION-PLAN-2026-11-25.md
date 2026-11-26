@@ -1,7 +1,7 @@
 # GitPush 操作流水线扩展计划（覆盖面 + 视觉强度）
 
 > 日期：2026-11-25
-> 状态：**P0/P1 已落地并验证**（P2 由用户点名后再做；插件同步待用户确认）
+> 状态：**P0/P1 已落地并验证，已同步插件**（P2 由用户点名后再做；插件构建待人工）
 > 前置：提交 `6293baf` 的流水线实现与审查修复已完成（远程 push/pull + 本地写操作，卡片 OutputPanel 内真实阶段）
 > 范围：桌面端优先。共享层（`composables/`、`utils/`、`types/`、`components/`、`styles/`）改动后
 > 同步到思源插件须逐次确认；插件构建仍交人工。
@@ -189,4 +189,4 @@ pnpm gate:it
 | 2026-11-25 | P0 | 全局保留槽 + `runGlobalPipeline`、新阶段键与计划、`OpPipeline` compact/详情/耗时、`PipelineDock`、`usePipelineScope` | typecheck 通过；流水线相关单测 30/30 |
 | 2026-11-25 | P1 | 统计刷新、提交分析/行数统计、代码报告、仓库体检、Tag 推送接入真实 lane；分析/报告聚合阶段下沉到真实边界 | 全量单测 1027/1027；`pnpm build`、`smoke:app`、`gate:it` 全绿 |
 | 2026-11-25 | 视觉修正 | Dock 改为单行状态条（compact 隐藏阶段链、去掉重复计数 chip）；当前视图自己的全局任务不再进 Dock | typecheck / build / smoke / gate 全绿 |
-| 2026-11-25 | 跨仓 | 桌面端共享层已改动，插件侧未动 | 待用户确认后按「共享样式/纯逻辑同步，宿主适配保留」执行；插件 `pnpm build` 交人工 |
+| 2026-11-25 | 跨仓 | 共享层与 i18n 已同步插件；保留 `../notify` 宿主路径与 JSON 槽注释；`index.vue` / `GitPushManager.ts` 方法级补丁 | 插件 `pnpm typecheck` + 111 文件 / 1445 用例通过；插件 `pnpm build` 交人工 |

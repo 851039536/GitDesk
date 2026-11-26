@@ -1,0 +1,277 @@
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// 流水线关系图：静态阶段网络（SVG）+ 图例 + 运行中高亮
+.gpg-panel {
+  @include panel-base;
+  display: flex;
+  flex-direction: column;
+  gap: $s-2;
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface);
+}
+
+.gpg-head {
+  display: flex;
+  flex-direction: column;
+  gap: $s-px3;
+  padding: $s-1 $s-2 0 0;
+}
+
+.gpg-title {
+  display: flex;
+  align-items: center;
+  gap: $s-1;
+  font-size: $t-xs;
+  font-weight: $fw-semibold;
+  color: var(--b3-theme-on-background);
+}
+
+.gpg-hint {
+  margin: 0;
+  color: var(--b3-theme-secondary);
+  line-height: $lh-normal;
+}
+
+// 画布容器：固定像素画布，窄面板横向滚动，不做缩放
+.gpg-stage {
+  overflow: auto;
+  padding: $s-px6;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-base;
+  background: var(--b3-theme-surface);
+}
+
+.gpg-canvas {
+  display: block;
+  font-family: $ff-zh;
+}
+
+.gpg-edge {
+  fill: none;
+  stroke: var(--b3-theme-outline);
+  stroke-width: 1.2;
+  transition: opacity 0.15s ease, stroke 0.15s ease;
+
+  &.is-active {
+    stroke: var(--b3-theme-primary);
+    stroke-width: 2;
+    stroke-dasharray: 6 4;
+    animation: gpg-flow 1.2s linear infinite;
+  }
+
+  &.is-fail {
+    stroke: var(--b3-theme-error);
+  }
+
+  &.is-dimmed {
+    opacity: 0.22;
+  }
+}
+
+.gpg-node {
+  cursor: default;
+  outline: none;
+  transition: opacity 0.15s ease;
+
+  &.is-dimmed {
+    opacity: 0.22;
+  }
+
+  &:hover .gpg-node-box,
+  &:focus-visible .gpg-node-box {
+    stroke-width: 2;
+  }
+}
+
+.gpg-node-box {
+  fill: var(--b3-theme-background);
+  stroke: var(--b3-border-color);
+  stroke-width: 1;
+}
+
+.gpg-node-label {
+  font-size: 11px;
+  fill: var(--b3-theme-on-surface);
+  user-select: none;
+}
+
+.gpg-node--running {
+  .gpg-node-box {
+    fill: rgba(var(--b3-theme-primary-rgb, 59, 130, 246), 0.12);
+    stroke: var(--b3-theme-primary);
+    animation: gpg-node-pulse 1.8s ease-in-out infinite;
+  }
+
+  .gpg-node-label {
+    fill: var(--b3-theme-primary);
+    font-weight: $fw-medium;
+  }
+}
+
+.gpg-node--done {
+  .gpg-node-box {
+    stroke: var(--b3-theme-success);
+  }
+}
+
+.gpg-node--fail {
+  .gpg-node-box {
+    stroke: var(--b3-theme-error);
+  }
+
+  .gpg-node-label {
+    fill: var(--b3-theme-error);
+  }
+}
+
+.gpg-node--skipped,
+.gpg-node--canceled {
+  opacity: 0.65;
+}
+
+// 分类色条：远程 / 本地写 / 统计分析
+.gpg-cat--remote {
+  fill: var(--b3-theme-primary);
+}
+
+.gpg-cat--local {
+  fill: var(--b3-theme-warning);
+}
+
+.gpg-cat--stats {
+  fill: var(--b3-theme-info);
+}
+
+// 悬停信息条：固定占位高度，避免出现/消失时画布跳动
+.gpg-info {
+  min-height: 1.5em;
+  margin: 0;
+  padding-right: $s-2;
+  color: var(--b3-theme-secondary);
+  line-height: $lh-normal;
+}
+
+.gpg-legend {
+  display: flex;
+  flex-direction: column;
+  gap: $s-2;
+  padding-right: $s-2;
+}
+
+.gpg-legend-title {
+  margin: 0 0 $s-1;
+  font-size: $t-2xs;
+  font-weight: $fw-medium;
+  color: var(--b3-theme-secondary);
+}
+
+.gpg-legend-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $s-1;
+}
+
+.gpg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: $s-px6;
+  padding: $s-px3 $s-2;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-full;
+  background: var(--b3-theme-background);
+  color: var(--b3-theme-on-surface);
+  font: inherit;
+  white-space: nowrap;
+  cursor: default;
+  transition: border-color 0.15s ease, background 0.15s ease;
+
+  &:hover,
+  &:focus-visible,
+  &.is-active {
+    border-color: var(--b3-theme-primary);
+    outline: none;
+  }
+}
+
+.gpg-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: $r-full;
+  background: var(--b3-theme-outline);
+}
+
+.gpg-chip--running .gpg-chip-dot {
+  background: var(--b3-theme-primary);
+  animation: gpg-node-pulse 1.8s ease-in-out infinite;
+}
+
+.gpg-chip--done .gpg-chip-dot {
+  background: var(--b3-theme-success);
+}
+
+.gpg-chip--fail .gpg-chip-dot {
+  background: var(--b3-theme-error);
+}
+
+.gpg-chip--skipped .gpg-chip-dot,
+.gpg-chip--canceled .gpg-chip-dot {
+  opacity: 0.55;
+}
+
+.gpg-chip-stage {
+  color: var(--b3-theme-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.gpg-chip--running .gpg-chip-stage {
+  color: var(--b3-theme-primary);
+}
+
+.gpg-chip-count {
+  color: var(--b3-theme-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.gpg-status-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $s-2;
+  padding-right: $s-2;
+  color: var(--b3-theme-secondary);
+}
+
+.gpg-status-item {
+  display: inline-flex;
+  align-items: center;
+  gap: $s-px5;
+}
+
+.gpg-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: $r-full;
+  background: var(--b3-theme-outline);
+
+  &--running { background: var(--b3-theme-primary); }
+  &--done { background: var(--b3-theme-success); }
+  &--fail { background: var(--b3-theme-error); }
+  &--skipped,
+  &--canceled { opacity: 0.55; }
+}
+
+@keyframes gpg-flow {
+  to { stroke-dashoffset: -20; }
+}
+
+@keyframes gpg-node-pulse {
+  50% { opacity: 0.55; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gpg-edge.is-active,
+  .gpg-node--running .gpg-node-box,
+  .gpg-chip--running .gpg-chip-dot {
+    animation: none;
+  }
+}

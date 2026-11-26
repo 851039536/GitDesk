@@ -1,5 +1,13 @@
 // 流水线关系图纯逻辑：入口目录、DAG 分层与坐标、运行中高亮聚合（无 Vue / DOM 依赖）
-import type { OpPipelineLane, PipelineOp, PipelineStageKey, PipelineStatus } from "../types/pipeline"
+import type {
+  OpFailureInfo,
+  OpFailureMap,
+  OpPipelineLane,
+  PipelineOp,
+  PipelineStageHistory,
+  PipelineStageKey,
+  PipelineStatus,
+} from "../types/pipeline"
 import {
   ANALYSIS_STAGE_PLAN,
   COMMIT_STAGE_PLAN,
@@ -33,11 +41,12 @@ export const GRAPH_CATEGORY_LABEL_KEY: Record<GraphCategory, string> = {
   stats: "pipelineGraphCatStats",
 }
 
-/** 节点固定尺寸（像素）：窄面板靠横向滚动，不随容器缩放 */
+/** 节点固定尺寸（像素）：窄面板靠横向平移，不随容器缩放 */
 export const GRAPH_NODE_W = 88
-export const GRAPH_NODE_H = 28
+/** 节点高度：底部留给「上次耗时」小字，不挤占阶段名 */
+export const GRAPH_NODE_H = 38
 export const GRAPH_COL_GAP = 24
-export const GRAPH_ROW_GAP = 8
+export const GRAPH_ROW_GAP = 12
 export const GRAPH_PAD = 8
 
 /** 一个可被高亮的操作入口（analysis / lineStats 共用同一计划，但保留各自 label） */
@@ -434,4 +443,88 @@ export function buildPipelineGraphLive(
   }
 
   return { entries: entryLive, stages, activeNodeKeys, activeEdgeIds }
+}
+
+/**
+ * 节点归属的唯一取值：共享节点只有在能唯一确定归属时才给值。
+ * - 未聚焦：只认唯一归属入口（如 writing 仅属于 push）；
+ * - 有聚焦：只看聚焦集合内经过该节点的入口，且各入口取到的值必须完全一致
+ *   （analysis / lineStats 共用同一计划签名，天然一致）。
+ */
+function resolveNodeValue<T>(
+  node: GraphNode,
+  focused: readonly string[],
+  entries: readonly GraphEntryDef[],
+  valueOf: (entry: GraphEntryDef) => T | undefined,
+): T | undefined {
+  const owners = focused.length > 0
+    ? node.entries.filter((id) => focused.includes(id))
+    : node.entries
+  if (owners.length === 0) return undefined
+  if (focused.length === 0 && owners.length > 1) return undefined
+
+  const values = owners.map((id) => {
+    const entry = entries.find((item) => item.id === id)
+    return entry ? valueOf(entry) : undefined
+  })
+  const first = values[0]
+  if (first === undefined) return undefined
+  return values.every((value) => value === first) ? first : undefined
+}
+
+/** 节点「最近一次」阶段耗时（毫秒）；归属无法唯一确定时返回 undefined */
+export function nodeLastDuration(
+  node: GraphNode,
+  focused: readonly string[],
+  history: PipelineStageHistory,
+  entries: readonly GraphEntryDef[] = PIPELINE_GRAPH_ENTRIES,
+): number | undefined {
+  return resolveNodeValue(node, focused, entries, (entry) => history[entry.signature]?.stages[node.key])
+}
+
+/**
+ * 节点「最近一次」失败记录：归属规则与耗时一致，且只落在真正失败的那个阶段，
+ * 避免整条路径上的每个节点都被染红。失败时未记录阶段则不返回（图例仍会提示）。
+ */
+export function nodeLastFailure(
+  node: GraphNode,
+  focused: readonly string[],
+  failures: OpFailureMap,
+  entries: readonly GraphEntryDef[] = PIPELINE_GRAPH_ENTRIES,
+): OpFailureInfo | undefined {
+  const failure = resolveNodeValue(node, focused, entries, (entry) => failures[entry.signature])
+  return failure?.stage === node.key ? failure : undefined
+}
+
+/** 入口最近一次失败记录；成功一次后由状态层清除 */
+export function entryLastFailure(
+  entryId: string,
+  failures: OpFailureMap,
+  entries: readonly GraphEntryDef[] = PIPELINE_GRAPH_ENTRIES,
+): OpFailureInfo | undefined {
+  const entry = entries.find((item) => item.id === entryId)
+  return entry ? failures[entry.signature] : undefined
+}
+
+/** 入口最近一次整条流水线耗时（毫秒）；无记录返回 undefined */
+export function entryLastTotal(
+  entryId: string,
+  history: PipelineStageHistory,
+  entries: readonly GraphEntryDef[] = PIPELINE_GRAPH_ENTRIES,
+): number | undefined {
+  const entry = entries.find((item) => item.id === entryId)
+  return entry ? history[entry.signature]?.totalMs : undefined
+}
+
+/** 耗时文案：120ms / 1.2s / 10s / 1m05s */
+export function formatDuration(ms: number): string {
+  const value = Math.max(0, Math.round(ms))
+  if (value < 1000) return `${value}ms`
+  if (value < 60_000) {
+    const seconds = value / 1000
+    return `${seconds < 10 ? seconds.toFixed(1) : String(Math.round(seconds))}s`
+  }
+  const minutes = Math.floor(value / 60_000)
+  const seconds = Math.round((value % 60_000) / 1000)
+  return `${minutes}m${String(seconds).padStart(2, "0")}s`
 }

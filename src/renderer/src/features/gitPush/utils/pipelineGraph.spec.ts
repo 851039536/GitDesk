@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 import zhCN from "../../../i18n/zh_CN.json"
-import type { OpPipelineLane, PipelineStageKey } from "../types/pipeline"
+import type {
+  OpFailureMap,
+  OpPipelineLane,
+  PipelineStageHistory,
+  PipelineStageKey,
+} from "../types/pipeline"
 import {
   applyStage,
   createLane,
@@ -12,7 +17,12 @@ import {
   buildPipelineGraph,
   buildPipelineGraphLive,
   entryForLane,
+  entryLastFailure,
+  entryLastTotal,
+  formatDuration,
   laneSignature,
+  nodeLastDuration,
+  nodeLastFailure,
   PIPELINE_GRAPH_ENTRIES,
   PIPELINE_GRAPH_LAYOUT,
   planSignature,
@@ -165,6 +175,74 @@ describe("pipelineGraph", () => {
       3000,
     )
     expect(buildPipelineGraphLive([failedLane, doneLane]).entries.get("push")?.status).toBe("fail")
+  })
+
+  it("历史耗时：唯一归属节点直接显示，共享节点需聚焦且记录一致", () => {
+    const push = entryById("push")
+    const history: PipelineStageHistory = {
+      [push.signature]: {
+        at: 5000,
+        totalMs: 2400,
+        stages: { prepare: 300, writing: 800, updating: 1200 },
+      },
+    }
+
+    const writing = PIPELINE_GRAPH_LAYOUT.nodeByKey.get("writing")!
+    expect(nodeLastDuration(writing, [], history)).toBe(800)
+
+    // updating 由 push / pull 共用：无聚焦不猜，单入口聚焦才取值
+    const updating = PIPELINE_GRAPH_LAYOUT.nodeByKey.get("updating")!
+    expect(nodeLastDuration(updating, [], history)).toBeUndefined()
+    expect(nodeLastDuration(updating, ["push"], history)).toBe(1200)
+    expect(nodeLastDuration(updating, ["pull"], history)).toBeUndefined()
+
+    // analysis / lineStats 共用同一计划签名，两个入口聚焦时取值天然一致
+    const analysisSignature = entryById("analysis").signature
+    expect(entryById("lineStats").signature).toBe(analysisSignature)
+    const shared: PipelineStageHistory = {
+      [analysisSignature]: { at: 1, totalMs: 900, stages: { analysisScan: 600 } },
+    }
+    const scan = PIPELINE_GRAPH_LAYOUT.nodeByKey.get("analysisScan")!
+    expect(nodeLastDuration(scan, ["analysis", "lineStats"], shared)).toBe(600)
+
+    expect(entryLastTotal("push", history)).toBe(2400)
+    expect(entryLastTotal("pull", history)).toBeUndefined()
+  })
+
+  it("失败记录只落在真正失败的阶段，共享节点聚焦后才可判定", () => {
+    const push = entryById("push")
+    const failures: OpFailureMap = {
+      [push.signature]: {
+        at: 6000,
+        stage: "remote",
+        detail: "! [rejected] main -> main (non-fast-forward)",
+      },
+    }
+
+    const remote = PIPELINE_GRAPH_LAYOUT.nodeByKey.get("remote")!
+    expect(remote.entries).toEqual(["push"])
+    expect(nodeLastFailure(remote, [], failures)?.stage).toBe("remote")
+
+    // 同一条路径上的其他节点不染红
+    expect(nodeLastFailure(PIPELINE_GRAPH_LAYOUT.nodeByKey.get("writing")!, [], failures)).toBeUndefined()
+
+    // 共享节点（updating）无聚焦不猜，聚焦 push 且阶段一致时才给值
+    const updating = PIPELINE_GRAPH_LAYOUT.nodeByKey.get("updating")!
+    expect(nodeLastFailure(updating, [], failures)).toBeUndefined()
+    const atUpdating: OpFailureMap = {
+      [push.signature]: { at: 7000, stage: "updating", detail: "remote: error: hook declined" },
+    }
+    expect(nodeLastFailure(updating, ["push"], atUpdating)?.at).toBe(7000)
+
+    expect(entryLastFailure("push", failures)?.detail).toContain("non-fast-forward")
+    expect(entryLastFailure("pull", failures)).toBeUndefined()
+  })
+
+  it("耗时文案：毫秒 / 秒 / 分钟", () => {
+    expect(formatDuration(999)).toBe("999ms")
+    expect(formatDuration(1234)).toBe("1.2s")
+    expect(formatDuration(10_400)).toBe("10s")
+    expect(formatDuration(65_000)).toBe("1m05s")
   })
 
   it("无 lane 时返回空高亮", () => {

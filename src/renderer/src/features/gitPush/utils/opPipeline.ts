@@ -2,6 +2,8 @@
 import type {
   OpPipelineLane,
   PipelineOp,
+  PipelineRunTimings,
+  PipelineStageHistory,
   PipelineStageKey,
   PipelineStageState,
   PipelineStatus,
@@ -283,4 +285,42 @@ export function finalizeLane(
     return s
   })
   return { ...lane, status, endedAt: now, stages }
+}
+
+/**
+ * 提取一次成功流水线的阶段耗时快照。
+ * 只接受 done 且有结束时间：失败 / 取消的耗时会把异常值混进「上次」参考，
+ * 被跳过的阶段没有 startedAt，一并排除。
+ */
+export function laneRunTimings(lane: OpPipelineLane): PipelineRunTimings | null {
+  if (lane.status !== "done" || lane.endedAt === undefined) return null
+  const stages: Partial<Record<PipelineStageKey, number>> = {}
+  for (const stage of lane.stages) {
+    if (stage.startedAt === undefined || stage.endedAt === undefined) continue
+    stages[stage.key] = Math.max(0, stage.endedAt - stage.startedAt)
+  }
+  return {
+    at: lane.endedAt,
+    totalMs: Math.max(0, lane.endedAt - lane.startedAt),
+    stages,
+  }
+}
+
+/** 按记录时间裁剪「签名 → { at }」映射，保留最新 limit 条，异常签名不会无限堆积 */
+export function capTimedRecord<T extends { at: number }>(
+  record: Record<string, T>,
+  limit: number,
+): Record<string, T> {
+  const items = Object.entries(record)
+  if (items.length <= limit) return record
+  items.sort((a, b) => b[1].at - a[1].at)
+  return Object.fromEntries(items.slice(0, Math.max(1, limit)))
+}
+
+/** 历史裁剪：按记录时间保留最新 limit 条签名 */
+export function capStageHistory(
+  history: PipelineStageHistory,
+  limit: number,
+): PipelineStageHistory {
+  return capTimedRecord(history, limit)
 }

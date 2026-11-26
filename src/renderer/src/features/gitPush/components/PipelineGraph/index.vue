@@ -14,18 +14,18 @@
       </p>
     </header>
 
-    <div class="gpg-stage">
-      <PipelineGraphCanvas
-        :layout="layout"
-        :live="live"
-        :i18n="i18n"
-        :entry-labels="entryLabels"
-        :highlight="effectiveHighlight"
-        :selected-key="selectedNodeKey"
-        @hover-node="onHoverEntries"
-        @select-node="onSelectNode"
-      />
-    </div>
+    <PipelineGraphCanvas
+      :layout="layout"
+      :live="live"
+      :history="history"
+      :failures="failures"
+      :i18n="i18n"
+      :entry-labels="entryLabels"
+      :highlight="effectiveHighlight"
+      :selected-key="selectedNodeKey"
+      @hover-node="onHoverEntries"
+      @select-node="onSelectNode"
+    />
 
     <section
       v-if="selectedNode"
@@ -46,6 +46,47 @@
           ×
         </button>
       </div>
+      <div
+        v-if="selectedFailure"
+        class="gpg-detail-fail"
+      >
+        <div class="gpg-detail-row">
+          <span class="gpg-detail-label">{{ i18n.pipelineGraphDiagTitle }}</span>
+          <span class="gpg-fail-title">{{ selectedDiagnosis?.title }}</span>
+        </div>
+        <p
+          v-if="selectedDiagnosis?.hint"
+          class="gpg-doc-hint"
+        >
+          {{ selectedDiagnosis.hint }}
+        </p>
+        <div class="gpg-doc-row">
+          <span class="gpg-detail-label">{{ i18n.pipelineGraphDiagRaw }}</span>
+          <code class="gpg-doc-code">{{ selectedFailure.detail }}</code>
+        </div>
+      </div>
+      <div
+        v-if="stageDoc"
+        class="gpg-detail-doc"
+      >
+        <p class="gpg-doc-what">
+          {{ stageDoc.what }}
+        </p>
+        <div
+          v-if="stageDoc.cmd"
+          class="gpg-doc-row"
+        >
+          <span class="gpg-detail-label">{{ i18n.pipelineGraphDocCmd }}</span>
+          <code class="gpg-doc-code">{{ stageDoc.cmd }}</code>
+        </div>
+        <div
+          v-if="stageDoc.pitfall"
+          class="gpg-doc-row"
+        >
+          <span class="gpg-detail-label">{{ i18n.pipelineGraphDocPitfall }}</span>
+          <span class="gpg-doc-text">{{ stageDoc.pitfall }}</span>
+        </div>
+      </div>
       <div class="gpg-detail-row">
         <span class="gpg-detail-label">{{ i18n.pipelineGraphDetailOps }} · {{ selectedNode.entries.length }}</span>
         <div class="gpg-detail-ops">
@@ -60,7 +101,7 @@
               :class="`gpg-status-dot--${entryStatus(entryId)}`"
               aria-hidden="true"
             />
-            {{ entryLabels[entryId] }}<template v-if="runningSummary(entryId)"> · {{ runningSummary(entryId) }}</template>
+            {{ entryLabels[entryId] }}<template v-if="runningSummary(entryId)"> · {{ runningSummary(entryId) }}</template><template v-else-if="lastStageText(entryId)"> · {{ lastStageText(entryId) }}</template>
           </span>
         </div>
       </div>
@@ -131,6 +172,16 @@
               class="gpg-chip-stage"
             >{{ chipStageText(entry.id) }}</span>
             <span
+              v-if="entryFailure(entry.id)"
+              class="gpg-chip-fail"
+              :title="entryFailureTitle(entry.id)"
+            >!</span>
+            <span
+              v-if="entryTotalText(entry.id)"
+              class="gpg-chip-total"
+              :title="entryTotalTitle(entry.id)"
+            >{{ entryTotalText(entry.id) }}</span>
+            <span
               v-if="laneCount(entry.id) > 1"
               class="gpg-chip-count"
             >×{{ laneCount(entry.id) }}</span>
@@ -157,25 +208,43 @@
 </template>
 
 <script setup lang="ts">
-import type { OpPipelineLane, PipelineStageKey, PipelineStatus } from "../../types/pipeline"
+import type {
+  OpFailureInfo,
+  OpFailureMap,
+  OpPipelineLane,
+  PipelineStageHistory,
+  PipelineStageKey,
+  PipelineStatus,
+} from "../../types/pipeline"
 import { Icon } from "@iconify/vue"
 import { computed, onMounted, onUnmounted, ref } from "vue"
 import { TimerRegistry } from "@/utils/timerRegistry"
 import { fmtTemplate } from "../../utils/i18nFormat"
 import { PIPELINE_STAGE_LABEL_KEY } from "../../utils/opPipeline"
+import { diagnosePipelineFailure } from "../../utils/pipelineDiagnosis"
 import {
   buildPipelineGraphLive,
+  entryLastFailure,
+  entryLastTotal,
+  formatDuration,
   GRAPH_CATEGORY_LABEL_KEY,
   GRAPH_CATEGORY_ORDER,
+  nodeLastDuration,
+  nodeLastFailure,
   PIPELINE_GRAPH_ENTRIES,
   PIPELINE_GRAPH_LAYOUT,
 } from "../../utils/pipelineGraph"
+import { resolveStageDoc } from "../../utils/stageDocs"
 import PipelineGraphCanvas from "./PipelineGraphCanvas.vue"
 
 const props = defineProps<{
   i18n: Record<string, any>
   /** 全量可见 lane（项目 lane + 全局 lane），由面板统一传入 */
   lanes: OpPipelineLane[]
+  /** 计划签名 → 最近一次成功耗时（lane 清理后仍保留） */
+  history: PipelineStageHistory
+  /** 计划签名 → 最近一次失败（成功一次即清除） */
+  failures: OpFailureMap
 }>()
 
 const layout = PIPELINE_GRAPH_LAYOUT
@@ -206,6 +275,24 @@ const selectedNode = computed(() =>
 
 const selectedStage = computed(() =>
   selectedNodeKey.value ? live.value.stages.get(selectedNodeKey.value) : undefined,
+)
+
+/** 选中阶段的「是什么 / 对应命令 / 常见问题」教学卡 */
+const stageDoc = computed(() =>
+  selectedNodeKey.value ? resolveStageDoc(selectedNodeKey.value, props.i18n) : null,
+)
+
+/** 选中节点所属入口的最近一次失败；归属判定与耗时徽标一致 */
+const selectedFailure = computed<OpFailureInfo | undefined>(() =>
+  selectedNode.value
+    ? nodeLastFailure(selectedNode.value, effectiveHighlight.value, props.failures)
+    : undefined,
+)
+
+const selectedDiagnosis = computed(() =>
+  selectedFailure.value
+    ? diagnosePipelineFailure(selectedFailure.value.detail, props.i18n)
+    : null,
 )
 
 const selectedStageStatus = computed<PipelineStatus>(() => selectedStage.value?.status ?? "pending")
@@ -296,6 +383,37 @@ function chipStageText(entryId: string): string {
   return runningSummary(entryId)
 }
 
+/** 图例 chip 的「上次总耗时」：运行中或最近一次失败时让位 */
+function entryTotalText(entryId: string): string {
+  if (live.value.entries.get(entryId)?.status === "running") return ""
+  if (entryFailure(entryId)) return ""
+  const ms = entryLastTotal(entryId, props.history)
+  return ms === undefined ? "" : formatDuration(ms)
+}
+
+function entryFailure(entryId: string): OpFailureInfo | undefined {
+  return entryLastFailure(entryId, props.failures)
+}
+
+function entryFailureTitle(entryId: string): string {
+  const failure = entryFailure(entryId)
+  if (!failure) return ""
+  const reason = diagnosePipelineFailure(failure.detail, props.i18n)?.title ?? ""
+  return fmtTemplate(props.i18n.pipelineGraphLastFailure as string, reason)
+}
+
+function entryTotalTitle(entryId: string): string {
+  return fmtTemplate(props.i18n.pipelineGraphLastTotal as string, entryTotalText(entryId))
+}
+
+/** 选中节点在某入口下的「上次此阶段耗时」 */
+function lastStageText(entryId: string): string {
+  const node = selectedNode.value
+  if (!node) return ""
+  const ms = nodeLastDuration(node, [entryId], props.history)
+  return ms === undefined ? "" : formatDuration(ms)
+}
+
 /** 阶段摘要：状态 + 真实百分比（若有）+ 阶段耗时 + 停滞提示 */
 function nodeSummary(key: PipelineStageKey): string {
   const stage = live.value.stages.get(key)
@@ -316,7 +434,19 @@ const infoText = computed(() => {
   const names = ids.map((id) => {
     const label = entryLabels.value[id] ?? id
     const item = live.value.entries.get(id)
-    if (!item) return label
+    if (!item) {
+      const failure = entryFailure(id)
+      if (failure) {
+        const reason = diagnosePipelineFailure(failure.detail, props.i18n)?.title
+          ?? (props.i18n.pipelineGraphNodeFailed as string)
+        const last = fmtTemplate(props.i18n.pipelineGraphLastFailure as string, reason)
+        return `${label}（${last}）`
+      }
+      const total = entryLastTotal(id, props.history)
+      if (total === undefined) return label
+      const last = fmtTemplate(props.i18n.pipelineGraphLastRun as string, formatDuration(total))
+      return `${label}（${last}）`
+    }
     const summary = item.status === "running" ? runningSummary(id) : statusLabel(item.status)
     return summary ? `${label}（${summary}）` : label
   })

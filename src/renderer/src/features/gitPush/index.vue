@@ -129,6 +129,8 @@
       v-if="currentView === 'pipeline'"
       :i18n="i18n"
       :lanes="allPipelines"
+      :history="stageHistory"
+      :failures="lastFailures"
     />
 
     <!-- ========== 列表视图 ========== -->
@@ -392,6 +394,8 @@ const {
   opPipelines,
   globalPipelines,
   allPipelines,
+  stageHistory,
+  lastFailures,
   runLocalPipeline,
   runGlobalPipeline,
   pushStatuses,

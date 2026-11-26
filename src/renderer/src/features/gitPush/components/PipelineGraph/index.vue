@@ -20,17 +20,75 @@
         :live="live"
         :i18n="i18n"
         :entry-labels="entryLabels"
-        :highlight="hoveredEntries"
+        :highlight="effectiveHighlight"
+        :selected-key="selectedNodeKey"
         @hover-node="onHoverEntries"
+        @select-node="onSelectNode"
       />
     </div>
 
-    <p
-      class="gpg-info"
-      aria-live="polite"
+    <section
+      v-if="selectedNode"
+      class="gpg-detail"
     >
-      {{ infoText }}
-    </p>
+      <div class="gpg-detail-head">
+        <span class="gpg-detail-title">{{ stageLabel(selectedNode.key) }}</span>
+        <span
+          class="gpg-detail-status"
+          :class="`is-${selectedStageStatus}`"
+        >{{ nodeSummary(selectedNode.key) }}</span>
+        <button
+          type="button"
+          class="gpg-detail-close"
+          :aria-label="i18n.pipelineGraphClose"
+          @click="selectedNodeKey = null"
+        >
+          ×
+        </button>
+      </div>
+      <div class="gpg-detail-row">
+        <span class="gpg-detail-label">{{ i18n.pipelineGraphDetailOps }} · {{ selectedNode.entries.length }}</span>
+        <div class="gpg-detail-ops">
+          <span
+            v-for="entryId in selectedNode.entries"
+            :key="entryId"
+            class="gpg-detail-op"
+            :class="`gpg-detail-op--${entryStatus(entryId)}`"
+          >
+            <span
+              class="gpg-chip-dot"
+              :class="`gpg-status-dot--${entryStatus(entryId)}`"
+              aria-hidden="true"
+            />
+            {{ entryLabels[entryId] }}<template v-if="runningSummary(entryId)"> · {{ runningSummary(entryId) }}</template>
+          </span>
+        </div>
+      </div>
+      <div
+        v-if="selectedStage && (selectedStage.detail || selectedStage.status === 'running')"
+        class="gpg-detail-output"
+      >
+        <span class="gpg-detail-label">{{ i18n.pipelineGraphDetailOutput }}</span>
+        <code :title="selectedStage.detail">{{ selectedStage.detail || i18n.pipelineGraphNoOutput }}</code>
+      </div>
+    </section>
+
+    <div class="gpg-info-row">
+      <p
+        class="gpg-info"
+        aria-live="polite"
+      >
+        {{ infoText }}
+      </p>
+      <button
+        v-if="lockedEntries.length > 0"
+        type="button"
+        class="gpg-clear"
+        @click="clearLocks"
+      >
+        {{ clearLockText }}
+      </button>
+    </div>
 
     <section
       class="gpg-legend"
@@ -50,7 +108,14 @@
             :key="entry.id"
             type="button"
             class="gpg-chip"
-            :class="[`gpg-chip--${entryStatus(entry.id)}`, { 'is-active': hoveredEntries.includes(entry.id) }]"
+            :class="[
+              `gpg-chip--${entryStatus(entry.id)}`,
+              {
+                'is-locked': lockedEntries.includes(entry.id),
+                'is-hovered': hoveredEntries.includes(entry.id),
+              },
+            ]"
+            @click="toggleLock(entry.id)"
             @mouseenter="onHoverEntries([entry.id])"
             @mouseleave="onHoverEntries([])"
             @focus="onHoverEntries([entry.id])"
@@ -123,8 +188,36 @@ onUnmounted(() => timers.clearAll())
 
 const live = computed(() => buildPipelineGraphLive(props.lanes))
 
-/** 当前高亮的入口 id（节点悬停可同时高亮多个入口） */
+/** 当前悬停的入口 id（节点悬停可同时高亮多个入口，离开即清空） */
 const hoveredEntries = ref<string[]>([])
+/** 常驻锁定的入口 id：点击图例切换，可多选叠加，锁定期间优先于悬停高亮 */
+const lockedEntries = ref<string[]>([])
+/** 展开详情的阶段节点 */
+const selectedNodeKey = ref<PipelineStageKey | null>(null)
+
+/** 实际高亮集合：有锁定看锁定，否则跟随悬停 */
+const effectiveHighlight = computed(() =>
+  lockedEntries.value.length > 0 ? lockedEntries.value : hoveredEntries.value,
+)
+
+const selectedNode = computed(() =>
+  selectedNodeKey.value ? layout.nodeByKey.get(selectedNodeKey.value) ?? null : null,
+)
+
+const selectedStage = computed(() =>
+  selectedNodeKey.value ? live.value.stages.get(selectedNodeKey.value) : undefined,
+)
+
+const selectedStageStatus = computed<PipelineStatus>(() => selectedStage.value?.status ?? "pending")
+
+/** 信息条优先跟随悬停，其次展示锁定集合，避免锁定后悬停无反馈 */
+const infoEntries = computed(() =>
+  hoveredEntries.value.length > 0 ? hoveredEntries.value : lockedEntries.value,
+)
+
+const clearLockText = computed(() =>
+  fmtTemplate(props.i18n.pipelineGraphClearLock as string, lockedEntries.value.length),
+)
 
 const entryLabels = computed<Record<string, string>>(() => {
   const labels: Record<string, string> = {}
@@ -155,6 +248,21 @@ const STATUS_LEGEND: readonly PipelineStatus[] = [
 
 function onHoverEntries(entryIds: string[]): void {
   hoveredEntries.value = entryIds
+}
+
+function onSelectNode(key: PipelineStageKey | null): void {
+  selectedNodeKey.value = key
+}
+
+/** 点击图例 chip：锁定 / 解锁该入口路径（可多选叠加） */
+function toggleLock(entryId: string): void {
+  lockedEntries.value = lockedEntries.value.includes(entryId)
+    ? lockedEntries.value.filter((id) => id !== entryId)
+    : [...lockedEntries.value, entryId]
+}
+
+function clearLocks(): void {
+  lockedEntries.value = []
 }
 
 function entryStatus(entryId: string): PipelineStatus {
@@ -188,9 +296,24 @@ function chipStageText(entryId: string): string {
   return runningSummary(entryId)
 }
 
+/** 阶段摘要：状态 + 真实百分比（若有）+ 阶段耗时 + 停滞提示 */
+function nodeSummary(key: PipelineStageKey): string {
+  const stage = live.value.stages.get(key)
+  if (!stage) return statusLabel("pending")
+  const percent = stage.percent !== undefined ? ` ${stage.percent}%` : ""
+  const elapsed = stage.status === "running" && stage.startedAt
+    ? ` · ${Math.max(0, Math.floor((now.value - stage.startedAt) / 1000))}s`
+    : ""
+  const stalled = stage.status === "running" && stage.stalled
+    ? ` · ${props.i18n.opStageStillWorking ?? "仍在处理"}`
+    : ""
+  return `${statusLabel(stage.status)}${percent}${elapsed}${stalled}`
+}
+
 const infoText = computed(() => {
-  if (hoveredEntries.value.length === 0) return ""
-  const names = hoveredEntries.value.map((id) => {
+  const ids = infoEntries.value
+  if (ids.length === 0) return ""
+  const names = ids.map((id) => {
     const label = entryLabels.value[id] ?? id
     const item = live.value.entries.get(id)
     if (!item) return label

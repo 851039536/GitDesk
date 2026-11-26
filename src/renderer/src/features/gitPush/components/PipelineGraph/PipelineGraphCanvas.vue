@@ -7,6 +7,7 @@
     :viewBox="`0 0 ${layout.width} ${layout.height}`"
     role="img"
     :aria-label="i18n.pipelineGraphView"
+    @click="emitSelect(null)"
   >
     <g class="gpg-edges">
       <path
@@ -24,13 +25,21 @@
         v-for="node in layout.nodes"
         :key="node.key"
         class="gpg-node"
-        :class="[`gpg-node--${nodeStatus(node.key)}`, { 'is-dimmed': isDimmed(node.entries) }]"
+        :class="[
+          `gpg-node--${nodeStatus(node.key)}`,
+          { 'is-dimmed': isDimmed(node.entries), 'is-selected': selectedKey === node.key },
+        ]"
         :transform="`translate(${node.x} ${node.y})`"
         tabindex="0"
+        role="button"
+        :aria-expanded="selectedKey === node.key"
         @mouseenter="emitHover(node.entries)"
         @mouseleave="emitHover([])"
         @focus="emitHover(node.entries)"
         @blur="emitHover([])"
+        @click.stop="emitSelect(node.key)"
+        @keydown.enter.stop.prevent="emitSelect(node.key)"
+        @keydown.space.stop.prevent="emitSelect(node.key)"
       >
         <rect
           class="gpg-node-box"
@@ -72,12 +81,21 @@ const props = defineProps<{
   entryLabels: Record<string, string>
   /** 当前高亮的入口 id；为空表示不暗淡任何路径 */
   highlight: string[]
+  /** 当前选中的阶段（点击节点展开详情） */
+  selectedKey: PipelineStageKey | null
 }>()
 
-const emit = defineEmits<{ hoverNode: [entryIds: string[]] }>()
+const emit = defineEmits<{
+  hoverNode: [entryIds: string[]]
+  selectNode: [key: PipelineStageKey | null]
+}>()
 
 function emitHover(entryIds: readonly string[]): void {
   emit("hoverNode", [...entryIds])
+}
+
+function emitSelect(key: PipelineStageKey | null): void {
+  emit("selectNode", key)
 }
 
 /** 阶段文案：走 i18n，缺失时回退到「未知阶段」再回退到键名 */

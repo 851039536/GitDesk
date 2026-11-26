@@ -82,6 +82,13 @@
   &:focus-visible .gpg-node-box {
     stroke-width: 2;
   }
+
+  // 选中节点（详情展开）：虚线圈与运行态区分
+  &.is-selected .gpg-node-box {
+    stroke: var(--b3-theme-primary);
+    stroke-width: 2;
+    stroke-dasharray: 3 2;
+  }
 }
 
 .gpg-node-box {
@@ -143,13 +150,123 @@
   fill: var(--b3-theme-info);
 }
 
-// 悬停信息条：固定占位高度，避免出现/消失时画布跳动
-.gpg-info {
+// 悬停/锁定信息条：固定占位高度，避免出现/消失时画布跳动
+.gpg-info-row {
+  display: flex;
+  align-items: center;
+  gap: $s-2;
   min-height: 1.5em;
-  margin: 0;
   padding-right: $s-2;
+}
+
+.gpg-info {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   color: var(--b3-theme-secondary);
   line-height: $lh-normal;
+}
+
+.gpg-clear {
+  flex: none;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--b3-theme-primary);
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 1px solid var(--b3-theme-primary);
+  }
+}
+
+// 节点详情：经过的操作 + 真实输出
+.gpg-detail {
+  display: flex;
+  flex-direction: column;
+  gap: $s-1;
+  padding: $s-2;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-base;
+  background: var(--b3-theme-surface);
+}
+
+.gpg-detail-head {
+  display: flex;
+  align-items: center;
+  gap: $s-2;
+}
+
+.gpg-detail-title {
+  font-size: $t-xs;
+  font-weight: $fw-semibold;
+  color: var(--b3-theme-on-background);
+}
+
+.gpg-detail-status {
+  color: var(--b3-theme-secondary);
+  font-variant-numeric: tabular-nums;
+
+  &.is-running { color: var(--b3-theme-primary); }
+  &.is-fail { color: var(--b3-theme-error); }
+  &.is-done { color: var(--b3-theme-success); }
+}
+
+.gpg-detail-close {
+  margin-left: auto;
+  padding: 0 $s-1;
+  border: none;
+  background: none;
+  color: var(--b3-theme-secondary);
+  font-size: $t-sm;
+  line-height: 1;
+  cursor: pointer;
+
+  &:hover { color: var(--b3-theme-on-surface); }
+}
+
+.gpg-detail-row,
+.gpg-detail-output {
+  display: flex;
+  align-items: baseline;
+  gap: $s-2;
+  min-width: 0;
+}
+
+.gpg-detail-label {
+  flex: none;
+  color: var(--b3-theme-secondary);
+}
+
+.gpg-detail-ops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $s-1 $s-2;
+  min-width: 0;
+}
+
+.gpg-detail-op {
+  display: inline-flex;
+  align-items: center;
+  gap: $s-px5;
+  color: var(--b3-theme-on-surface);
+
+  &.gpg-detail-op--running { color: var(--b3-theme-primary); }
+  &.gpg-detail-op--fail { color: var(--b3-theme-error); }
+}
+
+.gpg-detail-output code {
+  min-width: 0;
+  overflow: hidden;
+  font-family: $ff-mono;
+  color: var(--b3-theme-on-surface);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .gpg-legend {
@@ -187,10 +304,20 @@
   transition: border-color 0.15s ease, background 0.15s ease;
 
   &:hover,
-  &:focus-visible,
-  &.is-active {
+  &:focus-visible {
     border-color: var(--b3-theme-primary);
     outline: none;
+  }
+
+  // 图例悬停联动（悬停画布节点时高亮相关 chip）
+  &.is-hovered {
+    border-color: var(--b3-theme-primary);
+  }
+
+  // 点击锁定：常驻高亮该操作路径，可多选叠加
+  &.is-locked {
+    border-color: var(--b3-theme-primary);
+    background: rgba(var(--b3-theme-primary-rgb, 59, 130, 246), 0.08);
   }
 }
 

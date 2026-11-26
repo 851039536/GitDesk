@@ -112,8 +112,8 @@ describe("pipelineGraph", () => {
     }
   })
 
-  it("live 聚合：运行阶段、真实百分比与激活路径前缀", () => {
-    const lane = applyStage(makeLane(entryById("push")), "enumerating", 30, undefined, 2000)
+  it("live 聚合：运行阶段、真实百分比、真实输出与激活路径前缀", () => {
+    const lane = applyStage(makeLane(entryById("push")), "enumerating", 30, "Enumerating objects: 30%", 2000)
     const live = buildPipelineGraphLive([lane])
 
     expect(live.entries.get("push")).toMatchObject({
@@ -122,7 +122,12 @@ describe("pipelineGraph", () => {
       percent: 30,
       laneCount: 1,
     })
-    expect(live.stages.get("enumerating")).toMatchObject({ status: "running", percent: 30 })
+    expect(live.stages.get("enumerating")).toMatchObject({
+      status: "running",
+      percent: 30,
+      detail: "Enumerating objects: 30%",
+      startedAt: 2000,
+    })
     expect(live.activeNodeKeys.has("enumerating")).toBe(true)
     expect(live.activeEdgeIds.has("prepare>enumerating")).toBe(true)
     expect(live.activeEdgeIds.has("enumerating>counting")).toBe(false)
@@ -135,11 +140,12 @@ describe("pipelineGraph", () => {
     expect(live.stages.get("prepare")?.percent).toBeUndefined()
   })
 
-  it("同计划多 lane 合并：取真实百分比最大值并统计 lane 数", () => {
-    const slow = applyStage(makeLane(entryById("push"), { id: "a", key: "github" }), "writing", 20, undefined, 2000)
-    const fast = applyStage(makeLane(entryById("push"), { id: "b", key: "gitee" }), "writing", 55, undefined, 2000)
+  it("同计划多 lane 合并：取真实百分比最大值、最早阶段开始时间，并统计 lane 数", () => {
+    const slow = applyStage(makeLane(entryById("push"), { id: "a", key: "github" }), "writing", 20, "Writing 20%", 2000)
+    const fast = applyStage(makeLane(entryById("push"), { id: "b", key: "gitee" }), "writing", 55, "Writing 55%", 3000)
     const live = buildPipelineGraphLive([slow, fast])
     expect(live.entries.get("push")).toMatchObject({ status: "running", percent: 55, laneCount: 2 })
+    expect(live.stages.get("writing")).toMatchObject({ percent: 55, startedAt: 2000 })
   })
 
   it("状态优先级：running 高于 done，fail 高于 done", () => {

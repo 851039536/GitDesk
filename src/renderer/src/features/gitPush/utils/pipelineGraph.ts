@@ -319,6 +319,10 @@ export interface StageLive {
   status: PipelineStatus
   percent?: number
   stalled: boolean
+  /** 运行中阶段的最后一条真实输出（多 lane 取先出现者） */
+  detail?: string
+  /** 运行中阶段的开始时间（多 lane 取最早） */
+  startedAt?: number
 }
 
 /** 关系图实时高亮数据 */
@@ -366,20 +370,30 @@ export function buildPipelineGraphLive(
           status: stage.status,
           percent: running ? stage.percent : undefined,
           stalled: running ? Boolean(stage.stalled) : false,
+          detail: running ? stage.detail : undefined,
+          startedAt: running ? stage.startedAt : undefined,
         })
         continue
       }
       const status = STATUS_RANK[stage.status] > STATUS_RANK[prev.status] ? stage.status : prev.status
       const percents: number[] = []
+      const details: string[] = []
+      const starts: number[] = []
       if (status === "running") {
         if (prev.status === "running" && prev.percent !== undefined) percents.push(prev.percent)
         if (running && stage.percent !== undefined) percents.push(stage.percent)
+        if (prev.status === "running" && prev.detail) details.push(prev.detail)
+        if (running && stage.detail) details.push(stage.detail)
+        if (prev.status === "running" && prev.startedAt !== undefined) starts.push(prev.startedAt)
+        if (running && stage.startedAt !== undefined) starts.push(stage.startedAt)
       }
       stages.set(stage.key, {
         status,
         percent: percents.length > 0 ? Math.max(...percents) : undefined,
         stalled: status === "running"
           && ((prev.status === "running" && prev.stalled) || (running && Boolean(stage.stalled))),
+        detail: details.length > 0 ? details[0] : undefined,
+        startedAt: starts.length > 0 ? Math.min(...starts) : undefined,
       })
     }
 

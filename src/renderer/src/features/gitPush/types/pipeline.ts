@@ -118,8 +118,8 @@ export interface PipelineRunTimings {
   stages: Partial<Record<PipelineStageKey, number>>
 }
 
-/** 计划签名 → 最近一次成功耗时 */
-export type PipelineStageHistory = Record<string, PipelineRunTimings>
+/** 计划签名 → 最近若干次成功耗时（最新在前；会话内内存，不落盘） */
+export type PipelineStageHistory = Record<string, PipelineRunTimings[]>
 
 /**
  * 最近一次失败（诊断用）：lane 清理后仍保留，同一计划签名成功一次即清除。

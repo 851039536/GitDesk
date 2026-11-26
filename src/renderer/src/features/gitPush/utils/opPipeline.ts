@@ -317,10 +317,13 @@ export function capTimedRecord<T extends { at: number }>(
   return Object.fromEntries(items.slice(0, Math.max(1, limit)))
 }
 
-/** 历史裁剪：按记录时间保留最新 limit 条签名 */
+/** 历史裁剪：按各自最新一次运行时间保留最新 limit 个计划签名 */
 export function capStageHistory(
   history: PipelineStageHistory,
   limit: number,
 ): PipelineStageHistory {
-  return capTimedRecord(history, limit)
+  const items = Object.entries(history)
+  if (items.length <= limit) return history
+  items.sort((a, b) => (b[1][0]?.at ?? 0) - (a[1][0]?.at ?? 0))
+  return Object.fromEntries(items.slice(0, Math.max(1, limit)))
 }

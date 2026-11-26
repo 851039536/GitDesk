@@ -50,6 +50,9 @@ const LOCAL_LANE_LINGER_MS = 1500
 /** 阶段耗时历史最多保留的计划签名数（长会话防泄漏；正常只有 15 条左右） */
 const HISTORY_SIGNATURE_LIMIT = 32
 
+/** 每个计划签名保留最近几次成功运行（用于时间线对比） */
+const RUN_HISTORY_LIMIT = 6
+
 /** 远程进度桥接：useRemoteProgress 只依赖这三个方法，避免耦合整份状态 */
 export interface OpPipelineBridge {
   beginRemote: (
@@ -118,13 +121,14 @@ export function useOpPipeline() {
     opPipelines.value = copy
   }
 
-  /** 只记录成功结束的 lane；每条计划签名保留最近一次，并清除更早的失败标记 */
+  /** 只记录成功结束的 lane；每条计划签名保留最近 N 次（最新在前），并清除更早的失败标记 */
   function recordHistory(lane: OpPipelineLane) {
     const timings = laneRunTimings(lane)
     if (!timings) return
     const signature = laneSignature(lane)
+    const runs = stageHistory.value[signature] ?? []
     stageHistory.value = capStageHistory(
-      { ...stageHistory.value, [signature]: timings },
+      { ...stageHistory.value, [signature]: [timings, ...runs].slice(0, RUN_HISTORY_LIMIT) },
       HISTORY_SIGNATURE_LIMIT,
     )
     if (signature in lastFailures.value) {

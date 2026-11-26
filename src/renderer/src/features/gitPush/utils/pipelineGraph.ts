@@ -4,6 +4,7 @@ import type {
   OpFailureMap,
   OpPipelineLane,
   PipelineOp,
+  PipelineRunTimings,
   PipelineStageHistory,
   PipelineStageKey,
   PipelineStatus,
@@ -479,7 +480,12 @@ export function nodeLastDuration(
   history: PipelineStageHistory,
   entries: readonly GraphEntryDef[] = PIPELINE_GRAPH_ENTRIES,
 ): number | undefined {
-  return resolveNodeValue(node, focused, entries, (entry) => history[entry.signature]?.stages[node.key])
+  return resolveNodeValue(
+    node,
+    focused,
+    entries,
+    (entry) => history[entry.signature]?.[0]?.stages[node.key],
+  )
 }
 
 /**
@@ -513,7 +519,17 @@ export function entryLastTotal(
   entries: readonly GraphEntryDef[] = PIPELINE_GRAPH_ENTRIES,
 ): number | undefined {
   const entry = entries.find((item) => item.id === entryId)
-  return entry ? history[entry.signature]?.totalMs : undefined
+  return entry ? history[entry.signature]?.[0]?.totalMs : undefined
+}
+
+/** 入口最近若干次成功运行（最新在前）；供时间线对比 */
+export function entryRecentRuns(
+  entryId: string,
+  history: PipelineStageHistory,
+  entries: readonly GraphEntryDef[] = PIPELINE_GRAPH_ENTRIES,
+): readonly PipelineRunTimings[] {
+  const entry = entries.find((item) => item.id === entryId)
+  return entry ? history[entry.signature] ?? [] : []
 }
 
 /** 耗时文案：120ms / 1.2s / 10s / 1m05s */

@@ -175,6 +175,97 @@
   pointer-events: none;
 }
 
+// 阶段级变化：最新 vs 上一次，变慢的排在最前
+.gpt-delta {
+  display: flex;
+  flex-direction: column;
+  gap: $s-px5;
+  padding-top: $s-1;
+  border-top: 1px dashed var(--b3-border-color);
+}
+
+.gpt-delta-head {
+  display: flex;
+  align-items: baseline;
+  gap: $s-2;
+}
+
+.gpt-delta-title {
+  font-size: $t-xs;
+  font-weight: $fw-semibold;
+  color: var(--b3-theme-on-background);
+}
+
+.gpt-delta-summary {
+  margin-left: auto;
+  color: var(--b3-theme-secondary);
+  font-variant-numeric: tabular-nums;
+
+  &.is-faster {
+    color: var(--b3-theme-success);
+  }
+
+  &.is-slower {
+    color: var(--b3-theme-warning);
+  }
+}
+
+.gpt-delta-row {
+  display: grid;
+  grid-template-columns: minmax(64px, 1fr) 56px 56px 64px;
+  align-items: center;
+  gap: $s-1;
+  width: 100%;
+  padding: $s-px3 0;
+  border: none;
+  background: none;
+  color: var(--b3-theme-on-surface);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--b3-theme-hover);
+    outline: none;
+  }
+
+  &--head {
+    padding: 0;
+    color: var(--b3-theme-secondary);
+    cursor: default;
+
+    &:hover {
+      background: none;
+    }
+  }
+}
+
+.gpt-delta-value {
+  color: var(--b3-theme-secondary);
+}
+
+.gpt-delta-badge {
+  justify-self: end;
+  padding: 0 $s-px5;
+  border-radius: $r-full;
+  font-weight: $fw-medium;
+
+  &.is-faster {
+    color: var(--b3-theme-success);
+  }
+
+  &.is-slower {
+    color: var(--b3-theme-warning);
+  }
+
+  &.is-same,
+  &.is-muted {
+    color: var(--b3-theme-secondary);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .gpt-seg {
     transition: none;

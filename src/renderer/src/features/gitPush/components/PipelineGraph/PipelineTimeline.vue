@@ -83,6 +83,43 @@
         </div>
       </div>
     </div>
+
+    <!-- 阶段级变化：最新 vs 上一次，变慢排在最前 -->
+    <div
+      v-if="stageDeltas.length > 0"
+      class="gpt-delta"
+    >
+      <div class="gpt-delta-head">
+        <span class="gpt-delta-title">{{ i18n.pipelineTimelineDeltaBlockTitle }}</span>
+        <span
+          class="gpt-delta-summary"
+          :class="summaryClass"
+          :title="i18n.pipelineTimelineDeltaTitle"
+        >{{ summaryText }}</span>
+      </div>
+      <div class="gpt-delta-row gpt-delta-row--head">
+        <span>{{ i18n.pipelineTimelineColStage }}</span>
+        <span>{{ i18n.pipelineTimelineColLatest }}</span>
+        <span>{{ i18n.pipelineTimelineColPrevious }}</span>
+        <span>{{ i18n.pipelineTimelineColChange }}</span>
+      </div>
+      <button
+        v-for="row in stageDeltas"
+        :key="row.key"
+        type="button"
+        class="gpt-delta-row"
+        :title="deltaTitle(row)"
+        @click="onSegmentClick(row.key)"
+      >
+        <span class="gpt-delta-stage">{{ stageLabel(row.key) }}</span>
+        <span class="gpt-delta-value">{{ valueText(row.currentMs) }}</span>
+        <span class="gpt-delta-value">{{ valueText(row.previousMs) }}</span>
+        <span
+          class="gpt-delta-badge"
+          :class="deltaClass(row)"
+        >{{ deltaText(row) }}</span>
+      </button>
+    </div>
   </section>
 </template>
 
@@ -97,8 +134,13 @@ import {
   formatDuration,
   PIPELINE_GRAPH_ENTRIES,
 } from "../../utils/pipelineGraph"
-import type { TimelineRun, TimelineSegment } from "../../utils/pipelineTimeline"
-import { buildTimelineRuns, playbackDelays, segmentShare } from "../../utils/pipelineTimeline"
+import type { StageDelta, TimelineRun, TimelineSegment } from "../../utils/pipelineTimeline"
+import {
+  buildStageDeltas,
+  buildTimelineRuns,
+  playbackDelays,
+  segmentShare,
+} from "../../utils/pipelineTimeline"
 
 const props = defineProps<{
   i18n: Record<string, any>
@@ -137,9 +179,39 @@ const entryOptions = computed<EntryOption[]>(() =>
     .sort((a, b) => (b.runs[0]?.at ?? 0) - (a.runs[0]?.at ?? 0)),
 )
 
-const runs = computed<TimelineRun[]>(() =>
-  activeEntry.value ? buildTimelineRuns(entryRecentRuns(activeEntry.value, props.history)) : [],
+const rawRuns = computed(() =>
+  activeEntry.value ? entryRecentRuns(activeEntry.value, props.history) : [],
 )
+
+const runs = computed<TimelineRun[]>(() => buildTimelineRuns(rawRuns.value))
+
+/** 最新一次 vs 上一次的阶段变化；不足两次时为空 */
+const stageDeltas = computed<StageDelta[]>(() =>
+  buildStageDeltas(rawRuns.value[0], rawRuns.value[1]),
+)
+
+/** 总耗时变化摘要（百分比 · 绝对值） */
+const summaryText = computed(() => {
+  const latest = rawRuns.value[0]
+  const previous = rawRuns.value[1]
+  if (!latest || !previous) return ""
+  const diff = latest.totalMs - previous.totalMs
+  if (diff === 0) return "0"
+  const sign = diff > 0 ? "+" : "−"
+  const percent = previous.totalMs > 0
+    ? ` · ${Math.round((Math.abs(diff) / previous.totalMs) * 100)}%`
+    : ""
+  return `${sign}${formatDuration(Math.abs(diff))}${percent}`
+})
+
+const summaryClass = computed(() => {
+  const latest = rawRuns.value[0]
+  const previous = rawRuns.value[1]
+  if (!latest || !previous) return "is-same"
+  if (latest.totalMs > previous.totalMs) return "is-slower"
+  if (latest.totalMs < previous.totalMs) return "is-faster"
+  return "is-same"
+})
 
 /** 对比基准：最慢一次 = 100% 宽度，短的那几次自然更短 */
 const maxTotalMs = computed(() => Math.max(1, ...runs.value.map((run) => run.totalMs)))
@@ -247,6 +319,31 @@ function stop(): void {
 function onSegmentClick(key: PipelineStageKey): void {
   stop()
   emit("selectNode", key)
+}
+
+function valueText(ms: number | undefined): string {
+  return ms === undefined ? "—" : formatDuration(ms)
+}
+
+function deltaClass(row: StageDelta): string {
+  if (row.deltaMs === undefined) return "is-muted"
+  if (row.deltaMs > 0) return "is-slower"
+  if (row.deltaMs < 0) return "is-faster"
+  return "is-same"
+}
+
+function deltaText(row: StageDelta): string {
+  if (row.currentMs === undefined) return props.i18n.pipelineTimelineDeltaGone ?? "未执行"
+  if (row.previousMs === undefined) return props.i18n.pipelineTimelineDeltaNew ?? "新增"
+  const delta = row.deltaMs ?? 0
+  if (delta === 0) return "0"
+  return `${delta > 0 ? "+" : "−"}${formatDuration(Math.abs(delta))}`
+}
+
+function deltaTitle(row: StageDelta): string {
+  return row.deltaPercent === undefined
+    ? ""
+    : `${row.deltaPercent > 0 ? "+" : ""}${row.deltaPercent}%`
 }
 </script>
 

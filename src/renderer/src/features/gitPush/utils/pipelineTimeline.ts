@@ -48,6 +48,57 @@ export function buildTimelineRuns(
   })
 }
 
+/** 单阶段在「最新一次 vs 上一次」中的变化；缺失值表示该次未观测/未执行 */
+export interface StageDelta {
+  key: PipelineStageKey
+  currentMs?: number
+  previousMs?: number
+  /** 正数 = 变慢，负数 = 变快；任一侧缺失时为 undefined */
+  deltaMs?: number
+  /** 相对上一次的百分比；上一次为 0 或缺失时不计算 */
+  deltaPercent?: number
+}
+
+/**
+ * 对比最新两次运行的阶段耗时。
+ * 变慢最多的排在最前，便于直接定位回归；未配对（新增 / 本次未执行）的排在末尾。
+ */
+export function buildStageDeltas(
+  latest: PipelineRunTimings | undefined,
+  previous: PipelineRunTimings | undefined,
+): StageDelta[] {
+  if (!latest || !previous) return []
+  const keys = new Set<string>([
+    ...Object.keys(latest.stages),
+    ...Object.keys(previous.stages),
+  ])
+  const rows: StageDelta[] = []
+  for (const key of keys) {
+    const stageKey = key as PipelineStageKey
+    const currentMs = latest.stages[stageKey]
+    const previousMs = previous.stages[stageKey]
+    const deltaMs = currentMs !== undefined && previousMs !== undefined
+      ? currentMs - previousMs
+      : undefined
+    rows.push({
+      key: stageKey,
+      currentMs,
+      previousMs,
+      deltaMs,
+      deltaPercent: deltaMs !== undefined && previousMs !== undefined && previousMs > 0
+        ? Math.round((deltaMs / previousMs) * 100)
+        : undefined,
+    })
+  }
+  rows.sort((a, b) => {
+    if (a.deltaMs === undefined && b.deltaMs === undefined) return 0
+    if (a.deltaMs === undefined) return 1
+    if (b.deltaMs === undefined) return -1
+    return b.deltaMs - a.deltaMs
+  })
+  return rows
+}
+
 /** 阶段占整次运行的百分比（用于显示宽度与「是否塞得下标签」） */
 export function segmentShare(segment: TimelineSegment, run: TimelineRun): number {
   if (run.totalMs <= 0) return 100 / Math.max(1, run.segments.length)

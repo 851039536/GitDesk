@@ -118,7 +118,7 @@ export interface PipelineRunTimings {
   stages: Partial<Record<PipelineStageKey, number>>
 }
 
-/** 计划签名 → 最近若干次成功耗时（最新在前；会话内内存，不落盘） */
+/** 入口键（如 "push" / "analysis"）→ 最近若干次成功耗时（最新在前；会话内内存，不落盘） */
 export type PipelineStageHistory = Record<string, PipelineRunTimings[]>
 
 /**
@@ -132,9 +132,11 @@ export interface OpFailureInfo {
   stage?: PipelineStageKey
   /** 真实错误文本（远端 stderr / 本地异常消息） */
   detail: string
+  /** 失败所属项目（全局槽为保留值）；同项目成功只清除自己的失败记录 */
+  scope?: string
 }
 
-/** 计划签名 → 最近一次失败 */
+/** 「入口键::项目」→ 最近一次失败 */
 export type OpFailureMap = Record<string, OpFailureInfo>
 
 /** 远程执行层上报的进度事件 */

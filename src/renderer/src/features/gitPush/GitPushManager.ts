@@ -1,7 +1,7 @@
 // Git 推送任务管理门面：组合各领域协作者（managers/），对外暴露统一 API
 import type { Plugin } from "siyuan"
 import type { LineStatsStore } from "./managers/LineStatsStore"
-import type { AllPlatformResult, PushPreflightResult, RemoteOpResult } from "./managers/RemoteOps"
+import type { AllPlatformResult, PushPreflightResult, PushVerifyResult, RemoteOpResult } from "./managers/RemoteOps"
 import type { RepoCleanStep, RepoScanStage } from "./managers/RepoCleanOps"
 import type { FileDiffResult } from "./types/diff"
 import type { RefSyncSnapshot } from "./types/gitRefs"
@@ -895,6 +895,11 @@ export class GitPushManager {
   /** 推送前预检（只读 ls-remote，不占写锁；失败/超时由调用方降级直推） */
   async preflightPush(id: string, opts?: { timeoutMs?: number }): Promise<PushPreflightResult> {
     return this.remoteOps.preflightPush(id, opts)
+  }
+
+  /** 推送后逐端校验：各远程分支 head 是否已等于本地 HEAD（只读 ls-remote；失败只标「未确认」） */
+  async verifyRemoteHeads(id: string, opts?: { timeoutMs?: number }): Promise<PushVerifyResult> {
+    return this.remoteOps.verifyRemoteHeads(id, opts)
   }
 
   async forcePushToAll(id: string, opts?: RemoteOpOptions): Promise<AllPlatformResult> {

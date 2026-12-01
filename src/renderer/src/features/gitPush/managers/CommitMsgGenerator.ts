@@ -5,6 +5,7 @@ import type { CommitRuleConfig } from "../types/meta"
 import { buildCommitRulePrompt, fixCommitMessageHeuristically, normalizeCommitMessageFormat } from "../commitRuleChecker"
 import { buildDiffContext } from "../utils"
 import { buildWorktreeDiffArgs } from "../utils/gitDiffArgs"
+import type { AiApiConfig } from "@/utils/aiApi"
 import { callAI, getApiConfigFromPlugin } from "@/utils/aiApi"
 import { getErrorMessage } from "@/utils/stringUtils"
 import type { GitExecutor } from "./GitExecutor"
@@ -44,6 +45,21 @@ export class CommitMsgGenerator {
     return this.storage.getCommitRuleConfig()
   }
 
+  /** 当前 AI 供应商配置（未配置 Key 时调用方据此短路；集中一处取，避免各调用点重复拼前置） */
+  private getAiConfig(): AiApiConfig {
+    return getApiConfigFromPlugin(this.plugin)
+  }
+
+  /**
+   * 一次性取齐 AI 调用所需的前置配置（供应商配置 + 提交规则）。
+   *
+   * 注意：需要在「未配置 Key」时提前返回的方法（generateCommitMessage / generateStashDescription）
+   * 只用 getAiConfig()，不要走这里 —— 那会为一次必然失败的调用多读一次规则配置。
+   */
+  private async loadAiContext(): Promise<{ aiConfig: AiApiConfig, ruleConfig: CommitRuleConfig }> {
+    return { aiConfig: this.getAiConfig(), ruleConfig: await this.getRuleConfig() }
+  }
+
   /**
    * 根据暂存区差异自动生成提交信息
    */
@@ -58,7 +74,7 @@ export class CommitMsgGenerator {
         return { message: "chore: update files", source: "heuristic", fallback: "no-diff" }
       }
 
-      const aiConfig = getApiConfigFromPlugin(this.plugin)
+      const aiConfig = this.getAiConfig()
       if (!aiConfig.apiKey) {
         return { message: this.heuristicCommitMessage(diffText), source: "heuristic", fallback: "no-key" }
       }
@@ -133,8 +149,7 @@ ${diffContext}`,
         return { message: "chore: update files", source: "heuristic", fallback: "no-diff" }
       }
 
-      const aiConfig = getApiConfigFromPlugin(this.plugin)
-      const ruleConfig = await this.getRuleConfig()
+      const { aiConfig, ruleConfig } = await this.loadAiContext()
       const heuristic = this.heuristicCommitMessage(diffText)
       if (!aiConfig.apiKey) {
         return { message: heuristic, source: "heuristic", fallback: "no-key" }
@@ -231,8 +246,7 @@ ${diffContext}`,
 
   /** 根据原提交信息 + 完整 diff 实际改动，生成符合提交规则的单行修正提交信息（降级启发式） */
   async generateCommitFix(projectPath: string, hash: string, currentMessage: string): Promise<CommitMsgResult> {
-    const aiConfig = getApiConfigFromPlugin(this.plugin)
-    const ruleConfig = await this.getRuleConfig()
+    const { aiConfig, ruleConfig } = await this.loadAiContext()
     const heuristic = fixCommitMessageHeuristically(currentMessage, ruleConfig)
     if (!aiConfig.apiKey) {
       return { message: heuristic, source: "heuristic", fallback: "no-key" }
@@ -288,8 +302,7 @@ ${diffContext}`,
 
   /** 深度分析修正：基于完整 diff 补丁让 AI 理解实际改动，生成贴合改动的修正提交信息（降级启发式） */
   async deepAnalyzeCommitFix(projectPath: string, hash: string, currentMessage: string): Promise<CommitMsgResult> {
-    const aiConfig = getApiConfigFromPlugin(this.plugin)
-    const ruleConfig = await this.getRuleConfig()
+    const { aiConfig, ruleConfig } = await this.loadAiContext()
     const heuristic = fixCommitMessageHeuristically(currentMessage, ruleConfig)
     if (!aiConfig.apiKey) {
       return { message: heuristic, source: "heuristic", fallback: "no-key" }
@@ -356,7 +369,7 @@ ${diffContext}`,
     const more = wt.files.length > 8 ? `等${wt.files.length}个文件` : ""
     const desc = `${wt.files.length}个文件: ${names}${more}`
 
-    const aiConfig = getApiConfigFromPlugin(this.plugin)
+    const aiConfig = this.getAiConfig()
     if (!aiConfig.apiKey) {
       return desc
     }

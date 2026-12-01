@@ -300,6 +300,3 @@ export async function openLineStatsStore(plugin: Plugin): Promise<LineStatsStore
   const db = await openWithRetry(plugin, (d) => LineStatsStore.prepare(d), { logTag: LOG_TAG })
   return db ? new LineStatsStore(db) : null
 }
-
-/** 供单测/排障使用的表名导出（避免测试里硬编码字符串漂移） */
-export const LINE_STATS_TABLES = TABLE

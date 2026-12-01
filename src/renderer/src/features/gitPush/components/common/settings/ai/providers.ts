@@ -63,10 +63,3 @@ export const PROVIDER_MAP: Record<string, ProviderMeta> = Object.fromEntries(
 export function getDefaultModel(providerId: string): string {
   return PROVIDER_MAP[providerId]?.defaultModel ?? ""
 }
-
-/** 取供应商显示名（i18n 优先，回退中文名） */
-export function getProviderDisplayName(providerId: string, i18n: Record<string, any>): string {
-  const meta = PROVIDER_MAP[providerId]
-  if (!meta) return providerId
-  return i18n[meta.i18nKey] || meta.fallbackName
-}

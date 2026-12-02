@@ -5,6 +5,7 @@ import type { BfgOps } from "./BfgOps"
 import type { BackupOps } from "./BackupOps"
 import type { WorktreeOps } from "./WorktreeOps"
 import { getNodeFsPathOs } from "@/utils/nodeModules"
+import { extractBfgWarnings } from "../utils/bfgOutput"
 
 /** 体检扫描超时（大仓库对象遍历耗时较长） */
 const SCAN_TIMEOUT_MS = 120000
@@ -321,7 +322,10 @@ export class RepoCleanOps {
       }
       const bfgArgs = this.buildBfgArgs(plan, replaceFile)
       if (bfgArgs.length === 0) throw new Error("清理计划为空：至少配置一项清理策略")
-      await this.bfgOps.runBfg(pre.jarPath, pre.javaPath, [...bfgArgs, mirrorPath], path.dirname(mirrorPath), callbacks.onOutput)
+      const bfg = await this.bfgOps.runBfg(pre.jarPath, pre.javaPath, [...bfgArgs, mirrorPath], path.dirname(mirrorPath), callbacks.onOutput)
+      // BFG 内部错误（典型：杀软占住临时对象导致 jgit 写盘 AccessDenied）不改变退出码，
+      // 这里显式提取后带回结果页，避免「日志里有 ERROR 但结果页显示成功」掩盖未完整重写。
+      const bfgWarnings = extractBfgWarnings(`${bfg.stdout}\n${bfg.stderr}`)
       stepEnd("bfg")
 
       // ── 步骤 4：镜像内 gc 压缩（reflog 过期 + 立即 prune，物理清除被替换 blob）──
@@ -376,6 +380,7 @@ export class RepoCleanOps {
         sizeAfter,
         backupPath,
         durations,
+        warnings: bfgWarnings,
       }
     } finally {
       try { fs.rmSync(tmpDir, { recursive: true, force: true }) } catch { /* 忽略清理失败 */ }

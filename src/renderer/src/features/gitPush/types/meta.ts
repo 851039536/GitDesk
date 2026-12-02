@@ -699,8 +699,6 @@ export interface RepoBlobItem {
 export interface RepoScanResult {
   /** .git 打包体积（count-objects size-pack，字节） */
   packSize: number
-  /** 松散对象体积（count-objects size，字节） */
-  looseSize: number
   /** 全部对象总数（count-objects count + in-pack） */
   objectCount: number
   /** 最大 blob Top N（降序，默认 50） */
@@ -724,6 +722,24 @@ export interface RepoCleanPrefs {
 /** BFG 运行时探测状态（Java + bfg.jar 就绪情况，供清理向导检查清单展示） */
 export interface BfgRuntimeState {
   /** Java 可用 */
+  javaOk: boolean
+  /** Java 版本串（如 openjdk 17.0.2） */
+  javaVersion: string
+  /** 实际解析的 java 可执行文件路径 */
+  javaPath: string
+  /** bfg.jar 已就绪（文件存在） */
+  jarOk: boolean
+  /** jar 实际路径 */
+  jarPath: string
+}
+
+/** BFG 前置检查结果（向导检查页展示 + cleanRepo 执行前判定共用同一份口径） */
+export interface BfgPreflight {
+  /** 仓库处于 rebase 中断状态（必须先把 rebase 处理完） */
+  rebaseStuck: boolean
+  /** 工作区有未提交变更（清理前必须先提交或 stash） */
+  dirty: boolean
+  /** Java 运行时可用 */
   javaOk: boolean
   /** Java 版本串（如 openjdk 17.0.2） */
   javaVersion: string

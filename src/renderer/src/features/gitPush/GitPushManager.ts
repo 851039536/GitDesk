@@ -11,6 +11,7 @@ import type { NumstatCommit } from "./reportMetrics"
 import type {
   BfgCleanPlan,
   BfgCleanResult,
+  BfgPreflight,
   BfgRuntimeState,
   PlatformKey,
   RepoScanResult,
@@ -119,7 +120,7 @@ export class GitPushManager {
   private backupOps: BackupOps
   /** 撤销 / reset / reflog（F6） */
   private undoOps: UndoOps
-  /** 仓库清理编排（体检扫描 + BFG 六步工作流） */
+  /** 仓库清理编排（体检扫描 + BFG 五步工作流） */
   private repoCleanOps: RepoCleanOps
   /** 项目配置导出/导入编排（解析与合并规则在 utils/projectTransfer，文件 IO 在 composable） */
   private transferOps: ProjectTransferOps
@@ -1508,7 +1509,7 @@ export class GitPushManager {
     })
   }
 
-  // ── 仓库清理（RepoCleanOps：体检扫描 + BFG 六步工作流）──
+  // ── 仓库清理（RepoCleanOps：体检扫描 + BFG 五步工作流）──
 
   /** 仓库体检：.git 体积汇总 + 可达大文件 Top N（纯 git，只读；onStage 供操作流水线展示真实命令） */
   async scanRepoObjects(
@@ -1553,14 +1554,23 @@ export class GitPushManager {
   }
 
   /**
-   * BFG 清理执行（六步：备份→镜像→重写→压缩→回写）。
+   * BFG 前置检查（向导检查页与 cleanRepo 共用同一份判定，避免两处口径漂移）。
+   * 只读：工作区状态 / rebase 残留 / Java / jar 就绪情况。
+   */
+  async preflightBfg(projectPath: string): Promise<BfgPreflight> {
+    return this.repoCleanOps.preflight(projectPath)
+  }
+
+  /**
+   * BFG 清理执行（五步：备份→镜像→重写→压缩→回写）。
    * 写锁串行 + 完成后失效推送状态缓存（与 rewriteCommitMessage 同模式）。
    */
   async runBfgClean(
     projectPath: string,
     plan: BfgCleanPlan,
     callbacks: {
-      onStep?: (step: RepoCleanStep, current: number, total: number) => void
+      /** 只回传步骤标识：序号由 UI 的 STEPS 顺序推导 */
+      onStep?: (step: RepoCleanStep) => void
       onOutput?: (chunk: string) => void
     } = {},
   ): Promise<BfgCleanResult> {

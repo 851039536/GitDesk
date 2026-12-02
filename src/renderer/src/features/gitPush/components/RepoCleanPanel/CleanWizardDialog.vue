@@ -144,7 +144,7 @@
 
           <!-- ── 阶段 3：执行中 ── -->
           <template v-else-if="phase === 'running'">
-            <!-- 六步步骤条 -->
+            <!-- 五步步骤条 -->
             <div class="grcp-steps">
               <div
                 v-for="(step, i) in STEPS"
@@ -262,7 +262,7 @@
               size="xsmall"
               dense
               :disabled="forcePushing || finalizing"
-              @click="finishWizard"
+              @click="emit('close')"
             >
               <!-- 按钮文案："完成" -->
               {{ i18n.bfgDone }}
@@ -276,7 +276,7 @@
 
 <script setup lang="ts">
 // gitPush BFG 历史清理向导弹窗（策略表单 → 前置检查 → 执行 → 结果，自包含调 manager）
-import type { GitProject, BfgCleanPlan, BfgCleanResult } from "../../types"
+import type { GitProject, BfgCleanPlan, BfgCleanResult, BfgPreflight } from "../../types"
 import type { GitPushManager } from "../../GitPushManager"
 import type { StatCardItem } from "../common/StatCardGrid.vue"
 import { Icon } from "@iconify/vue"
@@ -287,14 +287,14 @@ import Button from "@/components/Button.vue"
 import Input from "@/components/Input.vue"
 import Select from "@/components/Select.vue"
 import StatCardGrid from "../common/StatCardGrid.vue"
-import { formatBytes } from "./format"
+import { formatBytes } from "@/utils/format"
 import { useCloneLog } from "../../composables/useCloneLog"
 import { useDialogClose } from "../../composables/useDialogClose"
 
 /** 清理阶段标识 */
 type Phase = "plan" | "check" | "running" | "result"
 
-/** 六步工作流步骤定义（onStep 回传 step 标识对齐） */
+/** 五步工作流步骤定义（onStep 只回传 step 标识，序号由本数组推导；新增步骤须与 RepoCleanOps 的阶段顺序一致） */
 const STEPS: { key: string, labelKey: string }[] = [
   { key: "backup", labelKey: "bfgStepBackup" },
   { key: "mirror", labelKey: "bfgStepMirror" },
@@ -344,20 +344,21 @@ const hasAnyStrategy = computed(() =>
   || parseGlobs(deleteFolders.value).length > 0 || replaceText.value.trim().length > 0,
 )
 
-// ── 前置检查状态 ──
-const runtime = ref<Awaited<ReturnType<GitPushManager["getBfgRuntime"]>> | null>(null)
-const wtClean = ref(false)
-const rebaseStuck = ref(true)
+// ── 前置检查状态（与 cleanRepo 执行前的判定同源：都走 manager.preflightBfg）──
+const preflight = ref<BfgPreflight | null>(null)
 const jarDownloading = ref(false)
 const jarProgress = ref(0)
 
 /** 检查清单条目（key 对齐 i18n 键 bfgCheckWorkspace 等） */
-const checkItems = computed(() => [
-  { key: "workspace", ok: wtClean.value, label: props.i18n.bfgCheckWorkspace },
-  { key: "rebase", ok: !rebaseStuck.value, label: props.i18n.bfgCheckRebase },
-  { key: "java", ok: runtime.value?.javaOk ?? false, label: runtime.value?.javaOk ? `${props.i18n.bfgCheckJava} (${runtime.value.javaVersion})` : props.i18n.bfgCheckJava },
-  { key: "jar", ok: runtime.value?.jarOk ?? false, label: props.i18n.bfgCheckJar },
-])
+const checkItems = computed(() => {
+  const pre = preflight.value
+  return [
+    { key: "workspace", ok: !!pre && !pre.dirty, label: props.i18n.bfgCheckWorkspace },
+    { key: "rebase", ok: !!pre && !pre.rebaseStuck, label: props.i18n.bfgCheckRebase },
+    { key: "java", ok: pre?.javaOk ?? false, label: pre?.javaOk ? `${props.i18n.bfgCheckJava} (${pre.javaVersion})` : props.i18n.bfgCheckJava },
+    { key: "jar", ok: pre?.jarOk ?? false, label: props.i18n.bfgCheckJar },
+  ]
+})
 
 /** 检查项是否全部通过 */
 const allChecksOk = computed(() => checkItems.value.every((c) => c.ok))
@@ -380,14 +381,14 @@ const resultCards = computed<StatCardItem[]>(() => {
   const after = resultData.value?.sizeAfter ?? 0
   const shrunk = after < before
   return [
-    { key: "before", value: formatBytes(before), label: props.i18n.bfgResultBefore },
+    { key: "before", value: formatBytes(before, 1), label: props.i18n.bfgResultBefore },
     {
       key: "after",
-      value: formatBytes(after),
+      value: formatBytes(after, 1),
       label: props.i18n.bfgResultAfter,
       valueCls: shrunk ? "gp-statgrid-value--add" : undefined,
       // 缩减量直接可见，免去用户心算差值
-      sub: shrunk ? `−${formatBytes(before - after)}` : "",
+      sub: shrunk ? `−${formatBytes(before - after, 1)}` : "",
     },
   ]
 })
@@ -409,19 +410,12 @@ const { onMaskClick } = useDialogClose({
   busy: running,
 })
 
-/** 进入检查阶段：并行拉取运行时 + 工作区状态 */
+/** 进入检查阶段：一次取齐工作区 / rebase / Java / jar 状态（与执行前判定同源） */
 async function goCheck() {
   phase.value = "check"
-  runtime.value = null
+  preflight.value = null
   try {
-    const [rt, wt, stuck] = await Promise.all([
-      props.manager.getBfgRuntime(),
-      props.manager.getWorkingTreeStatus(props.project.path),
-      props.manager.isInRebaseState(props.project.path),
-    ])
-    runtime.value = rt
-    wtClean.value = !wt.hasChanges
-    rebaseStuck.value = stuck
+    preflight.value = await props.manager.preflightBfg(props.project.path)
   } catch (e) {
     actionError.value = getErrorMessage(e)
   }
@@ -433,7 +427,7 @@ async function downloadJar() {
   jarProgress.value = 0
   try {
     await props.manager.downloadBfgJar((pct) => { jarProgress.value = pct })
-    runtime.value = await props.manager.getBfgRuntime()
+    preflight.value = await props.manager.preflightBfg(props.project.path)
   } catch (e) {
     actionError.value = getErrorMessage(e)
   } finally {
@@ -441,7 +435,7 @@ async function downloadJar() {
   }
 }
 
-/** 组装清理计划并开始六步执行 */
+/** 组装清理计划并开始五步执行 */
 function startClean() {
   if (!allChecksOk.value) return
   const plan: BfgCleanPlan = {
@@ -512,10 +506,5 @@ async function runFinalize(prefixMsg?: string) {
   } finally {
     finalizing.value = false
   }
-}
-
-/** 完成关闭 */
-function finishWizard() {
-  emit("close")
 }
 </script>

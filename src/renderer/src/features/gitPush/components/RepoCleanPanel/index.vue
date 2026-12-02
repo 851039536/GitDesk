@@ -103,7 +103,7 @@
       :manager="manager"
       :project="currentProject"
       :threshold-mb="thresholdMb"
-      @close="showWizard = false"
+      @close="onWizardClose"
     />
   </div>
 </template>
@@ -229,6 +229,17 @@ function updateProject(id: string) {
 function updateThreshold(mb: number) {
   thresholdMb.value = mb
   void persistPrefs()
+}
+
+/**
+ * 关闭清理向导。
+ * 只有真正跑完过本地重写（cleaned=true）才重扫：此时体积/对象数/锚定状态都已变化，
+ * 不重扫会让用户继续看到清理前的旧数字；中途取消则保持原结果不动。
+ * 复用 runScan，当前项目与阈值沿用页面状态。
+ */
+function onWizardClose(cleaned: boolean) {
+  showWizard.value = false
+  if (cleaned) void runScan()
 }
 
 /** 执行体检扫描（纯 git 只读，无需写锁） */

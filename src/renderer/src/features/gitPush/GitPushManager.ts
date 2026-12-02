@@ -11,8 +11,9 @@ import type { NumstatCommit } from "./reportMetrics"
 import type {
   BfgCleanPlan,
   BfgCleanResult,
+  BfgHeadResidue,
   BfgPreflight,
-  BfgRuntimeState,
+  BfgRefCoverage,
   PlatformKey,
   RepoScanResult,
 } from "./types/meta"
@@ -1520,17 +1521,19 @@ export class GitPushManager {
     return this.repoCleanOps.scan(projectPath, thresholdMb, onStage)
   }
 
-  /** BFG 运行时探测（Java + jar 就绪状态，供清理向导检查清单） */
-  async getBfgRuntime(): Promise<BfgRuntimeState> {
-    const java = await this.bfgOps.detectJava()
-    const jar = await this.bfgOps.getJarState()
-    return {
-      javaOk: java.ok,
-      javaVersion: java.version,
-      javaPath: java.path,
-      jarOk: jar.jarOk,
-      jarPath: jar.jarPath,
-    }
+  /** BFG 强推覆盖不到的本地引用统计（其它分支 + 标签，结果页「未推送范围」提示用） */
+  async getBfgRefCoverage(projectPath: string): Promise<BfgRefCoverage> {
+    return this.repoCleanOps.countUnpushedRefs(projectPath)
+  }
+
+  /** 清理后复查「目标文件是否仍在 HEAD 最新提交里」（BFG 默认保护 HEAD，命中即本轮清不掉） */
+  async getBfgHeadResidue(projectPath: string, plan: BfgCleanPlan): Promise<BfgHeadResidue | null> {
+    return this.repoCleanOps.findPlanResidueInHead(projectPath, plan)
+  }
+
+  /** 测量仓库 .git 打包体积（强推收尾后刷新结果卡用） */
+  async measureRepoSize(projectPath: string): Promise<number> {
+    return this.repoCleanOps.measureRepoSize(projectPath)
   }
 
   /** 下载 bfg.jar 到插件数据目录（主源失败切备源；进度回调 0~100） */

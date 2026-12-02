@@ -1,5 +1,5 @@
 // 仓库清理编排：体检扫描（纯 git 可达大文件统计）+ BFG mirror 五步清理工作流
-import type { RepoBlobItem, RepoScanResult, BfgCleanPlan, BfgCleanResult, BfgPreflight } from "../types/meta"
+import type { RepoBlobItem, RepoScanResult, BfgCleanPlan, BfgCleanResult, BfgPreflight, BfgRefCoverage, BfgHeadResidue } from "../types/meta"
 import type { GitExecutor } from "./GitExecutor"
 import type { BfgOps } from "./BfgOps"
 import type { BackupOps } from "./BackupOps"
@@ -30,7 +30,7 @@ function parseHumanSizeToBytes(s: string): number {
 /**
  * 解析 `git count-objects -vH` 输出：打包体积 + 对象总数（count + in-pack）。
  *
- * 原先同一段解析在 scan / sizeAfter / measureGitSize 三处各写一遍（只取字段不同），
+ * 原先同一段解析在 scan / sizeAfter / measureRepoSize 三处各写一遍（只取字段不同），
  * 抽出来后新增字段只需改这里。
  */
 function parseCountObjects(raw: string): { packSize: number, objectCount: number } {
@@ -42,6 +42,18 @@ function parseCountObjects(raw: string): { packSize: number, objectCount: number
     else if (k === "count" || k === "in-pack") objectCount += Number(v) || 0
   }
   return { packSize, objectCount }
+}
+
+/**
+ * 把清理计划里的 glob 转成正则（只做文件名/目录名匹配，与 BFG 的 `--delete-files` /
+ * `--delete-folders` 语义对齐：BFG 匹配的是**名字**而不是完整路径）。
+ *
+ * 有意只支持 `*` 与 `?`：`parseGlobs` 已按逗号拆过值，`{a,b}` 这类花括号语法进不来；
+ * 大小写不敏感（Windows 用户预期），与 BFG 在 Windows 上的行为一致。
+ */
+function globToRegExp(glob: string): RegExp {
+  const escaped = glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")
+  return new RegExp(`^${escaped}$`, "i")
 }
 
 export class RepoCleanOps {
@@ -158,8 +170,7 @@ export class RepoCleanOps {
    * BFG 前置检查（向导检查页与 cleanRepo 共用，避免两处判定口径漂移）。
    * 只读：工作区状态 / rebase 残留 / Java / jar 就绪情况一次取齐。
    */
-  async preflight(projectPath: string): Promise<BfgPreflight> {
-    const [wt, rebaseStuck, java, jar] = await Promise.all([
+  async preflight(projectPath: string): Promise<BfgPreflight> {    const [wt, rebaseStuck, java, jar] = await Promise.all([
       this.worktreeOps.getWorkingTreeStatus(projectPath),
       this.worktreeOps.isInRebaseState(projectPath),
       this.bfgOps.detectJava(),
@@ -176,9 +187,71 @@ export class RepoCleanOps {
     }
   }
 
+  /**
+   * 统计「本地已重写、但强推覆盖不到」的引用：其它本地分支 + 全部本地标签。
+   *
+   * 背景：强推只推当前分支（`RemoteOps.forcePushToAll` → `push --force-with-lease <remote> <branch>`），
+   * 这两类引用不会随强推更新，结果页需要把它们显式列出来，否则用户会以为「强推完就都干净了」。
+   */
+  async countUnpushedRefs(projectPath: string): Promise<BfgRefCoverage> {
+    const [branch, headsRaw, tagsRaw] = await Promise.all([
+      this.executor.getCurrentBranch(projectPath).catch(() => ""),
+      this.executor.execGit(projectPath, ["for-each-ref", "--format=%(refname:short)", "refs/heads"]),
+      this.executor.execGit(projectPath, ["for-each-ref", "--format=%(refname:short)", "refs/tags"]),
+    ])
+    const heads = headsRaw.split("\n").map((s) => s.trim()).filter(Boolean)
+    const tags = tagsRaw.split("\n").map((s) => s.trim()).filter(Boolean)
+    return {
+      currentBranch: branch,
+      otherBranches: heads.filter((name) => name !== branch).length,
+      tags: tags.length,
+    }
+  }
+
+  /**
+   * 清理后复查「目标文件是否仍被 HEAD 的最新提交引用」。
+   *
+   * BFG 默认保护最新提交（未传 `--no-blob-protection`），目标文件若在 HEAD 里就根本不会被清；
+   * 这里直接拿 HEAD 的树按清理计划复判一次，给结果页一个可观测结论。
+   *
+   * @returns null = 无法复查（空仓库 / 输出超过缓冲区 / 计划里没有可判定的策略）
+   */
+  async findPlanResidueInHead(projectPath: string, plan: BfgCleanPlan, limit = 20): Promise<BfgHeadResidue | null> {
+    const minBytes = plan.stripBiggerThanMb * 1024 * 1024
+    const fileMatchers = plan.deleteFileGlobs.map(globToRegExp)
+    const folderMatchers = plan.deleteFolderGlobs.map(globToRegExp)
+    if (minBytes <= 0 && fileMatchers.length === 0 && folderMatchers.length === 0) return null
+
+    let raw: string
+    try {
+      // `-l` 带 blob 体积；超大仓库可能触发 maxBuffer，按「无法复查」降级而不是报错
+      raw = await this.executor.execGit(projectPath, ["ls-tree", "-r", "-l", "HEAD"], undefined, SCAN_TIMEOUT_MS)
+    } catch {
+      return null
+    }
+
+    const sample: string[] = []
+    let count = 0
+    for (const line of raw.split("\n")) {
+      const tab = line.indexOf("\t")
+      if (tab < 0) continue
+      const meta = line.slice(0, tab).split(/\s+/)
+      const path = line.slice(tab + 1)
+      const size = Number(meta[3]) || 0
+      const name = path.slice(path.lastIndexOf("/") + 1)
+      const folders = path.split("/").slice(0, -1)
+      const hit = (minBytes > 0 && size > minBytes)
+        || fileMatchers.some((re) => re.test(name))
+        || folderMatchers.some((re) => folders.some((seg) => re.test(seg)))
+      if (!hit) continue
+      count++
+      if (sample.length < limit) sample.push(path)
+    }
+    return count > 0 ? { count, sample } : null
+  }
+
   /** 依据清理计划组装 bfg 命令行参数（多 glob 合并为单值 {g1,g2} — BFG fileMatcher 单值语义） */
-  private buildBfgArgs(plan: BfgCleanPlan, replaceRulesFile?: string): string[] {
-    const args: string[] = []
+  private buildBfgArgs(plan: BfgCleanPlan, replaceRulesFile?: string): string[] {    const args: string[] = []
     if (plan.stripBiggerThanMb > 0) args.push("--strip-blobs-bigger-than", `${plan.stripBiggerThanMb}M`)
     if (plan.deleteFileGlobs.length > 0) args.push("--delete-files", `{${plan.deleteFileGlobs.join(",")}}`)
     if (plan.deleteFolderGlobs.length > 0) args.push("--delete-folders", `{${plan.deleteFolderGlobs.join(",")}}`)
@@ -217,7 +290,7 @@ export class RepoCleanOps {
     const mirrorPath = path.join(tmpDir, "mirror.git")
 
     // 清理前体积（必须在任何重写/gc 之前测量，否则前后对比失真）
-    const sizeBefore = await this.measureGitSize(projectPath)
+    const sizeBefore = await this.measureRepoSize(projectPath)
 
     try {
       // ── 步骤 1：bundle 全量备份（单文件可用 git clone 恢复）──
@@ -309,8 +382,8 @@ export class RepoCleanOps {
     }
   }
 
-  /** 测量仓库 .git 体积（size-pack，字节；扫描前记录用） */
-  private async measureGitSize(projectPath: string): Promise<number> {
+  /** 测量仓库 .git 打包体积（size-pack，字节）：清理前后对比、强推收尾后刷新结果卡都走这里 */
+  async measureRepoSize(projectPath: string): Promise<number> {
     return this.readPackSize(projectPath)
   }
 

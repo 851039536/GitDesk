@@ -15,9 +15,6 @@ export interface ProviderModels {
   all: ModelOption[]
 }
 
-/** DeepSeek V4 系列模型名前缀（思考模式等前缀判断依赖） */
-export const DEEPSEEK_V4_MODEL_PREFIX = "deepseek-v4-"
-
 /** DeepSeek V4 Pro（需要最强模型的场景默认使用） */
 export const DEEPSEEK_V4_PRO = "deepseek-v4-pro"
 

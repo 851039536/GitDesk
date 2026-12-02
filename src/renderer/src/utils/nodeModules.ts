@@ -21,8 +21,6 @@ type NodeChildProcess = typeof import("node:child_process")
 type NodeUtil = typeof import("node:util")
 /** Node.js crypto 模块类型 */
 type NodeCrypto = typeof import("node:crypto")
-/** Node.js stream 模块类型 */
-type NodeStream = typeof import("node:stream")
 /** Node.js http 模块类型 */
 type NodeHttp = typeof import("node:http")
 /** Node.js https 模块类型 */
@@ -119,17 +117,6 @@ export function getNodeCrypto(): { crypto: NodeCrypto } | null {
   }
 }
 
-/** 获取 Node.js stream 模块 */
-export function getNodeStream(): { stream: NodeStream } | null {
-  try {
-    const stream = requireNode<NodeStream>("node:stream")
-    if (!isUsableModule(stream, ["Readable"])) return null
-    return { stream }
-  } catch {
-    return null
-  }
-}
-
 /** 获取 Node.js http/https 模块（绕过浏览器 Mixed Content 限制的直连请求用） */
 export function getNodeHttp(): { http: NodeHttp, https: NodeHttps } | null {
   try {
@@ -154,14 +141,4 @@ export function getElectronModules(): { shell: ElectronShell } | null {
   } catch {
     return null
   }
-}
-
-/**
- * 获取可删除到回收站的 shell。
- *
- * 本应用没有 @electron/remote；渲染进程直接调 shell.trashItem 在部分内核版本会失败，
- * 因此这里固定返回 null，让调用方走「直接删除 / 提示用户」的兜底分支。
- */
-export function getElectronRemoteShell(): ElectronShell | null {
-  return null
 }

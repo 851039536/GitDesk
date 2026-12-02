@@ -42,13 +42,13 @@ export type MegaMenuOrientation = "horizontal" | "vertical"
 export type MegaMenuSize = OverlaySize
 
 /** 响应式断点（px）：视口宽度小于该值时折叠为单按钮 + 弹层，对齐官方 `breakpoint` 默认 960 */
-export const DEFAULT_BREAKPOINT = 960
+const DEFAULT_BREAKPOINT = 960
 
 /** 面板最大高度（超出时面板内部滚动），对齐官方 `scrollHeight` 默认 20rem */
-export const DEFAULT_SCROLL_HEIGHT = "20rem"
+const DEFAULT_SCROLL_HEIGHT = "20rem"
 
 /** 面板内分组列的最小宽度（px）：多列并排时每列的下限，窄容器下自动换列 */
-export const COLUMN_MIN_WIDTH = 160
+const COLUMN_MIN_WIDTH = 160
 
 /** 默认中文文案（可被调用方覆盖为 i18n 文案 ⇒ 零 i18n 分片改动） */
-export const DEFAULT_MOBILE_BUTTON_LABEL = "菜单"
+const DEFAULT_MOBILE_BUTTON_LABEL = "菜单"

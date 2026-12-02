@@ -34,7 +34,7 @@ export const DEFAULT_POSITION: ToastPosition = "top-right"
 export type ToastSize = OverlaySize
 
 /** 单条消息上的操作按钮（如「撤销」）：点击后执行回调并自动关闭该条 */
-export interface ToastAction {
+interface ToastAction {
   /** 按钮文案 */
   label: string
   /** 点击回调；抛错只告警，消息仍会关闭 */

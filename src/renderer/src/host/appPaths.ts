@@ -35,11 +35,6 @@ export function getDbFile(): string {
   return getAppPaths().dbFile
 }
 
-/** 提交索引目录 */
-export function getIndexDir(): string {
-  return getAppPaths().indexDir
-}
-
 /** 外部二进制目录（bfg.jar 等） */
 export function getBinDir(): string {
   return getAppPaths().binDir

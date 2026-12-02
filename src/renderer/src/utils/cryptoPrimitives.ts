@@ -40,14 +40,6 @@ export function generateIV(): Uint8Array {
 }
 
 /**
- * 生成随机盐值
- * @param length 盐值字节长度，默认 16
- */
-export function generateSalt(length: number = 16): Uint8Array {
-  return crypto.getRandomValues(new Uint8Array(length))
-}
-
-/**
  * 使用 PBKDF2 派生 AES-GCM 密钥
  * @param keyMaterial 密钥材料（原始字节）
  * @param salt 盐值

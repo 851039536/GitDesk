@@ -27,8 +27,6 @@ export const PROJECT_SLOT_KEYS = [
   "git-push-commit-templates",
 ] as const
 
-export type ProjectSlotKey = (typeof PROJECT_SLOT_KEYS)[number]
-
 /** 导出载荷的 slots 部分（tags / templates 为可选项：不带则该槽不被覆盖） */
 export interface ProjectExportSlots {
   "git-push-projects": GitProject[]

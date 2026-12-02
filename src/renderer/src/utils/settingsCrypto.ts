@@ -127,11 +127,3 @@ export async function decryptSetting(encryptedValue: string): Promise<string> {
     return encryptedValue
   }
 }
-
-/**
- * 清除缓存的加密密钥（内存安全）
- * 在插件卸载时调用
- */
-export function clearCachedKey(): void {
-  cachedKey = null
-}

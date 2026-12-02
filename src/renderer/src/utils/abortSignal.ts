@@ -55,11 +55,6 @@ export function createTimeoutSignal(
   }
 }
 
-/** 是否为用户主动取消（超时以 TimeoutError 表示，不在此列） */
-export function isAbortError(error: unknown): boolean {
-  return (error as { name?: string } | null)?.name === "AbortError"
-}
-
 /** 构造超时错误，避免与主动取消的 AbortError 混同 */
 export function createTimeoutError(message: string): DOMException {
   return new DOMException(message, "TimeoutError")

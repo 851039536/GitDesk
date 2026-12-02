@@ -47,13 +47,13 @@ export type TieredMenuSize = "xsmall" | "small" | "medium" | "large"
  * - `left`：子菜单出现在父项左侧（菜单靠近视口右缘时用）
  * 由组件按可用空间**自动翻转**（`auto` 行为内置，不作为 prop 暴露）。
  */
-export type TieredSubmenuSide = "left" | "right"
+type TieredSubmenuSide = "left" | "right"
 
 /** 活动路径上的一环：从根层到当前展开层，记录各层选中的下标 */
-export type ActivePath = number[]
+type ActivePath = number[]
 
 /** 供子菜单递归渲染的上下文（模板内逐层传递，不依赖 provide/inject —— 递归组件天然逐层持有） */
-export interface TieredMenuNodeContext {
+interface TieredMenuNodeContext {
   /** 当前节点深度（根层为 0） */
   level: number
   /** 从根到本节点的下标路径（用于与 activePath 比对判定展开） */

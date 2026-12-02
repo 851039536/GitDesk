@@ -5,17 +5,11 @@
  * `window.desktop`（IPC 到主进程 dialog / shell）。导出签名与调用方保持一致。
  */
 import { getNodeModules } from "@/utils/nodeModules"
-import { requireNode } from "@host/node"
 
 /** 保存对话框的文件类型过滤 */
 export interface SaveDialogFilter {
   name: string
   extensions: string[]
-}
-
-/** Electron webUtils 最小接口（用于取拖入文件的磁盘路径） */
-interface ElectronWebUtils {
-  getPathForFile?: (file: File) => string
 }
 
 /** 选择目录（取消返回 null） */
@@ -54,35 +48,6 @@ export async function pickSavePath(
     console.error("[dialog] 选择保存路径失败:", error)
     return null
   }
-}
-
-/** 获取 Electron webUtils（Electron 32+ 用 getPathForFile 取拖入文件路径） */
-function getWebUtils(): ElectronWebUtils | null {
-  try {
-    return requireNode<{ webUtils?: ElectronWebUtils }>("electron").webUtils ?? null
-  } catch {
-    return null
-  }
-}
-
-/** 从拖入的 File 列表解析绝对磁盘路径（不可解析的项跳过） */
-export function getPathsFromFiles(files: File[]): string[] {
-  const webUtils = getWebUtils()
-  const paths: string[] = []
-  for (const file of files) {
-    const legacyPath = (file as File & { path?: string }).path
-    if (legacyPath) {
-      paths.push(legacyPath)
-      continue
-    }
-    try {
-      const resolved = webUtils?.getPathForFile?.(file)
-      if (resolved) paths.push(resolved)
-    } catch {
-      // 单个文件解析失败则跳过
-    }
-  }
-  return paths
 }
 
 /**

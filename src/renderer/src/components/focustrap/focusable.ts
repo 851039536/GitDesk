@@ -46,7 +46,7 @@ export function getFocusableElements(container: HTMLElement): HTMLElement[] {
 }
 
 /** 容器是否对焦点完全「封闭」（无任何可聚焦后代）—— 此时焦点只能留在容器自身 */
-export function hasFocusableElement(container: HTMLElement): boolean {
+function hasFocusableElement(container: HTMLElement): boolean {
   return getFocusableElements(container).length > 0
 }
 

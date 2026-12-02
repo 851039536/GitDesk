@@ -99,7 +99,7 @@ export const MONTH_LABELS: string[] = [
 ]
 
 /** 月份全名（`MM` 令牌），索引 0 = 一月 */
-export const MONTH_FULL_LABELS: string[] = [
+const MONTH_FULL_LABELS: string[] = [
   "一月",
   "二月",
   "三月",

@@ -222,13 +222,6 @@ function getRenderer(codeHighlight: boolean, inlineStyles: boolean): Renderer | 
   return cachedRenderers[key]
 }
 
-/**
- * 清除缓存的 Renderer 实例（HMR / 测试 / onunload 时调用）
- */
-export function clearRendererCache(): void {
-  cachedRenderers = {}
-}
-
 // ============================================================
 // 核心渲染函数
 // ============================================================

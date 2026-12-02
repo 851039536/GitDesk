@@ -11,14 +11,10 @@ import type { DesktopBridge, PickDirectoryOptions, PickFilesOptions, PickSaveOpt
 
 const bridge: DesktopBridge = {
   getPaths: () => ipcRenderer.invoke(IPC.getPaths),
-  getInfo: () => ipcRenderer.invoke(IPC.getInfo),
-  quit: () => ipcRenderer.send(IPC.quit),
   pickDirectory: (options?: PickDirectoryOptions) => ipcRenderer.invoke(IPC.pickDirectory, options),
   pickFiles: (options?: PickFilesOptions) => ipcRenderer.invoke(IPC.pickFiles, options),
   pickSavePath: (options?: PickSaveOptions) => ipcRenderer.invoke(IPC.pickSavePath, options),
-  openExternal: (url: string) => ipcRenderer.invoke(IPC.openExternal, url),
   openPath: (target: string) => ipcRenderer.invoke(IPC.openPath, target),
-  showItemInFolder: (target: string) => ipcRenderer.send(IPC.showItemInFolder, target),
 }
 
 // nodeIntegration 下页面本就有 require，这里再显式固化一次：

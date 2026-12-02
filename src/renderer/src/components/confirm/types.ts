@@ -45,7 +45,7 @@ export const DEFAULT_REJECT_LABEL = "取消"
 export { DEFAULT_CLOSE_LABEL } from "../overlay/types"
 
 /** `message` 插槽作用域（扁平字段；官方给 ConfirmationOptions 对象，受控驱动下无从提供，属有意差异） */
-export interface ConfirmMessageScope {
+interface ConfirmMessageScope {
   /** 消息文本（按 `\n` 分行的原始值） */
   message: string
   /** 标题图标 */
@@ -53,7 +53,7 @@ export interface ConfirmMessageScope {
 }
 
 /** `icon` 插槽作用域 */
-export interface ConfirmIconScope {
+interface ConfirmIconScope {
   /** 图标容器类名钩子 */
   class: string
 }

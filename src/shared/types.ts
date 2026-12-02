@@ -44,26 +44,11 @@ export interface PickFilesOptions {
   multi?: boolean
 }
 
-/** 应用与运行时版本信息 */
-export interface AppInfo {
-  name: string
-  version: string
-  electron: string
-  chrome: string
-  node: string
-  platform: string
-  portable: boolean
-}
-
 /** 预加载脚本暴露给渲染进程的桥接接口 */
 export interface DesktopBridge {
   getPaths: () => Promise<AppPaths>
-  getInfo: () => Promise<AppInfo>
-  quit: () => void
   pickDirectory: (options?: PickDirectoryOptions) => Promise<string | null>
   pickFiles: (options?: PickFilesOptions) => Promise<string[] | null>
   pickSavePath: (options?: PickSaveOptions) => Promise<string | null>
-  openExternal: (url: string) => Promise<boolean>
   openPath: (target: string) => Promise<string>
-  showItemInFolder: (target: string) => void
 }

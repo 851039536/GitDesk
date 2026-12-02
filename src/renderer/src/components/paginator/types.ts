@@ -59,7 +59,7 @@ export interface PaginatorChangePayload {
 }
 
 /** 报告模板占位符 */
-export interface PaginatorReportTokens {
+interface PaginatorReportTokens {
   page: number
   totalPages: number
   rows: number

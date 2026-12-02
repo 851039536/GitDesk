@@ -123,6 +123,25 @@ pnpm gate:it        # 集成门禁：临时仓库跑 加项目→暂存→diff�
 
 包管理固定 pnpm（`pnpm-lock.yaml` + `pnpm-workspace.yaml`）。无 ESLint 配置，风格靠本文约定。
 
+## 验证分级：按改动面选门禁，别动辄全量
+
+全量 `pnpm test` 在这台机器上约 4–6 分钟（111 文件 / 1167 用例），而且真实 git 用例在机器负载高时会撞 60s 超时假红。
+所以**按改动面选验证范围**，不是每改一行都全量跑；反过来，动了该跑全量的地方也不能省。
+
+| 改动面 | 最少要跑 |
+| --- | --- |
+| 单个 `.vue` 组件 / 单个纯函数，不动导出与公共接口 | `pnpm typecheck` + 目标 spec（`npx vitest run <文件或目录>`） |
+| `features/gitPush` 内的 composable / manager 内部逻辑 | `pnpm typecheck` + `npx vitest run src/renderer/src/features/gitPush` |
+| 公共层：`types/`、`utils/`、`components/kit/`、`shared/`、别名、构建配置 | `pnpm typecheck` + `pnpm test` 全量 |
+| 红线区：写锁 / 提交索引 / 行数统计口径 | 全量 + `pnpm gate:it` |
+| `src/main`、`src/preload`、IPC、启动链路 | 全量 + `pnpm build` + `pnpm smoke:app` |
+| 打包配置（electron-builder / NSIS / 签名） | 上述 + `pnpm build:win`，再对 release 产物跑 `--smoke` / `--it` |
+
+底线（不论改动多小）：**提交前 `pnpm typecheck` 必须绿，改到哪块就跑那块相关的 spec**。
+
+只在合并前、跨模块重构、或要确认「到底是不是抖动」时才跑全量。全量假红先复跑失败的那几个文件，
+两次都在同一处复现才当真问题；不要一红就把全量再跑两遍。纯只读审计不跑门禁。
+
 ## 目录导航
 
 | 位置 | 职责 |

@@ -36,6 +36,7 @@ import type {
   CommitTemplate,
   ConflictFile,
   DiscardTarget,
+  DivergedCommitsInfo,
   GitProject,
   GitRemoteInfo,
   ProjectCategory,
@@ -918,6 +919,29 @@ export class GitPushManager {
 
   async pullSingle(id: string, target: PlatformKey, opts?: RemoteOpOptions): Promise<RemoteOpResult> {
     return this.remoteOps.pullSingle(id, target, opts)
+  }
+
+  /**
+   * 「远程差异提交」明细：远程有本地没有 / 本地有远程没有的提交（只读，不联网）。
+   * 供卡片远程徽章点击后的弹窗展示，也是分叉时「合并远程提交」的决策依据。
+   */
+  async getDivergedCommits(
+    id: string,
+    target: PlatformKey,
+    limit?: number,
+  ): Promise<DivergedCommitsInfo> {
+    return this.remoteOps.getDivergedCommits(id, target, limit)
+  }
+
+  /**
+   * 分叉处置：把远程跟踪分支合并进当前分支（`merge --no-ff --no-edit`，保留双方历史）。
+   * 冲突不回退：MERGE_HEAD 已建立，交由卡片冲突区块处理（失败结果带 `conflicts: true`）。
+   */
+  async mergeRemoteIntoCurrent(
+    id: string,
+    target: PlatformKey,
+  ): Promise<RemoteOpResult & { conflicts?: boolean }> {
+    return this.remoteOps.mergeRemoteIntoCurrent(id, target)
   }
 
   /** 判断拉取：内容与远端完全一致时合并（保留双方提交）；确认本地提交均为远端旧副本时，强制对齐远程（不建备份分支） */

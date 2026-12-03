@@ -14,6 +14,7 @@ export type {
   ConflictFile,
   DiffViewPrefs,
   DiscardTarget,
+  DivergedCommitsInfo,
   FileChange,
   FileChangeStatus,
   GitOpAction,

@@ -290,6 +290,30 @@ export interface PushStatusInfo {
   needsPush: boolean
 }
 
+/**
+ * 「远程差异提交」明细（远程与本地两侧各自独有的提交）。
+ *
+ * 数据源是本地 `refs/remotes/*`（上一次 fetch 的结果），**不发网络请求**：
+ * 卡片徽章只显示 ↑N / ↓N 时，用户无法知道远程到底提交了什么；本结构交给弹窗展开明细。
+ */
+export interface DivergedCommitsInfo {
+  /** 当前分支名（detached HEAD / 空仓库为空串） */
+  branch: string
+  /** 平台对应的远程名（如 origin）；该平台未配置远程时为空串 */
+  remoteName: string
+  /** 远程跟踪引用短名（如 origin/main）；远程分支尚不存在时为空串 */
+  remoteRef: string
+  /** 远程有、本地 HEAD 没有的提交（新 → 旧，至多 limit 条） */
+  remoteOnly: CommitLogEntry[]
+  /** 本地 HEAD 有、远程没有的提交（新 → 旧，至多 limit 条） */
+  localOnly: CommitLogEntry[]
+  /** 两侧提交总数（不受明细条数上限影响） */
+  remoteTotal: number
+  localTotal: number
+  /** 读取失败原因（项目不存在 / 无 HEAD / git 报错）；此时列表为空 */
+  error?: string
+}
+
 /** Conventional Commit 类型常量（单一数据源） */
 export const COMMIT_TYPE_VALUES = ["feat", "fix", "chore", "docs", "style", "refactor", "test"] as const
 export type CommitType = typeof COMMIT_TYPE_VALUES[number]

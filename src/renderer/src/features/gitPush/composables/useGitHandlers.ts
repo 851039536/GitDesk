@@ -311,8 +311,10 @@ export function useGitHandlers(deps: {
       const result = await doCommit(id, message)
       commitOutputs.value[id] = result || tf("commitSuccess")
       pruneRecordCache(commitOutputs.value)
-      // 提交日志已下沉卡片，提交后经信号通知重载
-      bumpCardRefresh(id, "log")
+      // 提交日志已下沉卡片，提交后经信号通知重载。
+      // 同时标脏 conflicts：提交可能正是「解决冲突后的合并提交」，不重查冲突列表
+      // 会让卡片上的冲突区块在提交成功后仍留在原地（界面状态与仓库真实状态相反）。
+      bumpCardRefresh(id, "log", "conflicts")
       offerCommitUndo(id)
     } catch (e: unknown) {
       reportFailure(id, tf("commitFailed", getErrorMessage(e)))
@@ -411,7 +413,8 @@ export function useGitHandlers(deps: {
           }
           commitOutputs.value[id] = output
           pruneRecordCache(commitOutputs.value)
-          bumpCardRefresh(id, "log")
+          // 同 handleCommit：提交也可能是「解决冲突后的合并提交」，冲突列表要一并重查
+          bumpCardRefresh(id, "log", "conflicts")
           offerCommitUndo(id)
         },
       )

@@ -40,7 +40,7 @@
 
   svg {
     flex: none;
-    margin-top: 1px;
+    margin-top: -px1;
   }
 }
 
@@ -171,7 +171,7 @@
 
   svg {
     flex: none;
-    margin-top: 1px;
+    margin-top: -px1;
   }
 }
 
@@ -187,7 +187,7 @@
 
   svg {
     flex: none;
-    margin-top: 1px;
+    margin-top: -px1;
   }
 }
 
@@ -216,7 +216,7 @@
 .cfr-sides {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1px;
+  gap: -px1;
   background: var(--b3-border-color);
 }
 
@@ -349,4 +349,28 @@
   color: var(--b3-theme-error, $c-danger);
   opacity: 1;
   @include text-ellipsis;
+}
+
+// 思源 Dock 常只有 300~400px 宽（桌面端窗口通常更宽）：窄容器改为上下堆叠，
+// 否则「文件列表 + 右侧冲突块」与每块左右两列都会被压到不可读。
+// 断点沿用插件既有范式（宽断点 + 粗指针兜底），避免误伤触摸屏笔记本。
+@media (max-width: $bp-mobile), (pointer: coarse) and (hover: none) {
+  .cfr-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(96px, 30%) 1fr;
+  }
+
+  .cfr-files {
+    border-right: none;
+    border-bottom: 1px solid var(--b3-border-color, $c-border);
+  }
+
+  .cfr-main-head,
+  .cfr-main-actions {
+    flex-wrap: wrap;
+  }
+
+  .cfr-sides {
+    grid-template-columns: 1fr;
+  }
 }

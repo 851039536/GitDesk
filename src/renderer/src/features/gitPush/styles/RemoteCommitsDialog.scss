@@ -144,7 +144,7 @@
 
   svg {
     flex: none;
-    margin-top: 1px;
+    margin-top: -px1;
   }
 }
 
@@ -177,4 +177,21 @@
 
   // 错误内容可能是多行 git 输出，悬停看全文由 title 承担
   white-space: nowrap;
+}
+
+// 思源 Dock 常只有 300~400px 宽：窄容器下隐藏作者/时间列，避免提交标题被挤没；
+// 合并说明独占一行，按钮换行不溢出。
+@media (max-width: $bp-mobile), (pointer: coarse) and (hover: none) {
+  .rcd-meta {
+    display: none;
+  }
+
+  .gp-dialog-footer.rcd-footer {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .rcd-merge-hint {
+    flex-basis: 100%;
+  }
 }

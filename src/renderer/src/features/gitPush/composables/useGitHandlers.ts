@@ -273,16 +273,26 @@ export function useGitHandlers(deps: {
 
   // ── 冲突操作 ──
 
+  /**
+   * 冲突相关的写操作收尾：冲突列表变了，**工作区内容也变了**（覆盖文件 / 中止合并都会改文件），
+   * 只刷新 conflicts 会让工作区面板继续显示冲突中的文件与计数。force 是必须的：
+   * 写之前发起的在飞查询会被单飞复用，把旧快照写回缓存。
+   */
+  function refreshAfterConflictWrite(id: string) {
+    bumpCardRefresh(id, "conflicts")
+    void loadWorkingTree(id, { force: true }).catch(() => {})
+  }
+
   function handleAbortMerge(id: string) {
     showConfirm(tf("abortMergeTitle"), tf("abortMergeConfirm"), () => {
-      safeGitOp(tf("abortMergeFailed"), () => abortMergeOp(id).then(() => { bumpCardRefresh(id, "conflicts") }))
+      safeGitOp(tf("abortMergeFailed"), () => abortMergeOp(id).then(() => { refreshAfterConflictWrite(id) }))
     })
   }
 
   function handleResolveConflict(id: string, file: string, strategy: "theirs" | "ours") {
     // ours/theirs 直接覆盖冲突文件，另一侧未保留的改动不可恢复，必须先确认
     showConfirm(tf("resolveConflictTitle"), tf("resolveConflictConfirm", file, strategy), () => {
-      safeGitOp(tf("resolveConflictFailed"), () => resolveConflictOp(id, file, strategy).then(() => { bumpCardRefresh(id, "conflicts") }))
+      safeGitOp(tf("resolveConflictFailed"), () => resolveConflictOp(id, file, strategy).then(() => { refreshAfterConflictWrite(id) }))
     })
   }
 

@@ -65,7 +65,7 @@
             >
               <div class="rcd-section-title">
                 <Icon
-                  icon="mdi:arrow-down-bold"
+                  icon="mdi:arrow-down"
                   height="11"
                 />
                 <span>{{ i18n.remoteCommitsRemoteSection }}</span>
@@ -128,7 +128,7 @@
             >
               <div class="rcd-section-title">
                 <Icon
-                  icon="mdi:arrow-up-bold"
+                  icon="mdi:arrow-up"
                   height="11"
                 />
                 <span>{{ i18n.remoteCommitsLocalSection }}</span>

@@ -433,7 +433,25 @@ export interface TagInfo {
 export interface ConflictFile {
   path: string
   status: "both-modified" | "added-by-us" | "added-by-them" | "deleted-by-us" | "deleted-by-them"
+  /**
+   * porcelain v1 的两位状态码（UU / AA / DU / UD / AU / UA / DD）。
+   * 冲突处理弹窗据此提示「谁删了谁改了」，也决定整文件采用某侧是否可行。
+   */
+  code?: string
 }
+
+/**
+ * 进行中的冲突操作类型（决定「终止」该用哪条命令，以及解决后是提交还是继续）。
+ * `none` = 没有任何进行中的操作（但可能仍有 stash 恢复产生的冲突文件）。
+ */
+export type ConflictOpType = "merge" | "rebase" | "cherry-pick" | "revert" | "none"
+
+/** 冲突详情（操作类型 + 冲突文件清单） */
+export interface ConflictDetails {
+  type: ConflictOpType
+  files: ConflictFile[]
+}
+
 
 // ── Git 操作类型与远程输出 ──
 

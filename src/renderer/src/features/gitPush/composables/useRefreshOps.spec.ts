@@ -81,3 +81,71 @@ describe("handleRefresh 重入语义", () => {
     expect(ops.refreshingIds.value.size).toBe(0)
   })
 })
+
+/** 批量刷新专用装配：refreshRemote 的行为由用例注入（成功 / 抛错 / 挂起） */
+function makeBatchOps(handler: (id: string) => Promise<void>) {
+  const scheduler = {
+    workingTrees: ref<Record<string, unknown>>({}),
+    refreshRemote: (id: string) => handler(id),
+    loadWorkingTree: async () => {},
+  } as unknown as ProjectQueryScheduler
+  const runBatch = (async (list: GitProject[], _label: string, fn: (p: GitProject) => Promise<void>) => {
+    for (const p of list) await fn(p)
+  }) as unknown as RunBatch
+  return useRefreshOps({
+    projects: ref([project("p1"), project("p2")]),
+    runBatchWithProgress: runBatch,
+    tf: (key: string) => key,
+    scheduler,
+    bumpCardRefresh: () => {},
+    runLocalPipeline: (async () => undefined) as never,
+  })
+}
+
+describe("handleRefreshAllRemotes 批量刷新远程", () => {
+  it("逐个项目各刷新一次，并返回总数 / 失败数", async () => {
+    const refreshed: string[] = []
+    const ops = makeBatchOps(async (id) => { refreshed.push(id) })
+
+    const summary = await ops.handleRefreshAllRemotes([project("p1"), project("p2")])
+
+    expect(refreshed).toEqual(["p1", "p2"])
+    expect(summary).toEqual({ total: 2, failed: 0 })
+    expect(ops.refreshingAllRemotes.value).toBe(false)
+  })
+
+  it("单项目失败只计数，不中断其余项目", async () => {
+    const ops = makeBatchOps(async (id) => {
+      if (id === "p1") throw new Error("仓库路径已失效")
+    })
+
+    const summary = await ops.handleRefreshAllRemotes([project("p1"), project("p2")])
+
+    expect(summary).toEqual({ total: 2, failed: 1 })
+  })
+
+  it("运行中重复点击直接返回 null（防连点重复 fetch）", async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const ops = makeBatchOps(() => gate)
+
+    const first = ops.handleRefreshAllRemotes([project("p1")])
+    await Promise.resolve()
+    expect(ops.refreshingAllRemotes.value).toBe(true)
+
+    expect(await ops.handleRefreshAllRemotes([project("p1")])).toBeNull()
+
+    release()
+    expect(await first).toEqual({ total: 1, failed: 0 })
+    expect(ops.refreshingAllRemotes.value).toBe(false)
+  })
+
+  it("没有目标项目时不发请求，直接返回 null", async () => {
+    const refreshed: string[] = []
+    const ops = makeBatchOps(async (id) => { refreshed.push(id) })
+
+    expect(await ops.handleRefreshAllRemotes([])).toBeNull()
+    expect(refreshed).toEqual([])
+    expect(ops.refreshingAllRemotes.value).toBe(false)
+  })
+})

@@ -122,6 +122,8 @@
       :i18n="i18n"
       :manager="props.manager"
       :projects="projects"
+      :context-project-id="activeProjectId"
+      @update:project-id="activeProjectId = $event"
     />
 
     <!-- ========== 流水线关系图（静态阶段网络 + 运行中高亮） ========== -->
@@ -159,6 +161,7 @@
       @clear-search="clearSearch"
       @batch-push="handleBatchPush"
       @cancel-batch-push="cancelBatchPush"
+      @focus-project="activeProjectId = $event"
     />
     <!-- 列表视图结束 -->
 
@@ -645,6 +648,14 @@ async function runProjectLoadBatch(
 
 /** 当前视图（顶层入口：列表 / 统计 / 清理；统计中心内含 stats / analysis / report 三分区） */
 const currentView = ref<PanelView>("list")
+
+/**
+ * 跨视图「当前项目」：列表里正在展开的项目、从统计/分析跳转的项目，都收敛到这里。
+ *
+ * 仓库清理等「单项目视图」用它决定默认展示哪个项目，切换项目时再回写，
+ * 避免各视图各自持久化一份、彼此不知道对方在看哪个项目（会话内内存态，不落盘）。
+ */
+const activeProjectId = ref("")
 
 /** 统计中心分区配置（label 已渲染为 i18n 文案；纯逻辑见 utils/statisticsTabs） */
 const statisticsTabItems = computed<SectionTabItem<StatisticsTabId>[]>(() =>
@@ -1911,6 +1922,8 @@ async function handleAddFromDialog(data: ProjectPathExtras & { name: string, pat
 function onViewProject(projectId: string) {
   const project = findProject(projects, projectId)
   if (!project) return
+  // 记为跨视图「当前项目」：随后进入单项目视图（仓库清理）默认落到它
+  activeProjectId.value = projectId
   // 切换到列表视图
   currentView.value = "list"
   // 切换到项目所属分类

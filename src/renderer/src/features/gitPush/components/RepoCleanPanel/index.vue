@@ -1,4 +1,4 @@
-<!-- gitPush 仓库清理视图入口容器（体检扫描编排 + 大文件列表 + 清理向导弹窗，自包含无跨视图状态） -->
+<!-- gitPush 仓库清理视图入口容器（体检扫描编排 + 全部项目排行 + 大文件列表 + 清理向导弹窗） -->
 <template>
   <div class="grcp-panel">
     <!-- 空状态：无项目 -->
@@ -9,7 +9,7 @@
     />
 
     <template v-else>
-      <!-- 吸附操作条：项目 / 阈值 / 体检与清理两个主操作 + 状态与概要。
+      <!-- 吸附操作条：项目 / 阈值 / 单项目与全部项目两个体检入口 + 状态与概要。
            滚动大文件列表时保持可见——原实现把「历史清理」按钮放在页面最底部，主操作要滚到底才看得到。 -->
       <div class="grcp-sticky">
         <RepoCleanToolbar
@@ -20,13 +20,16 @@
           :scanning="scanning"
           :scanned="hasRun"
           :result="result"
+          :batch-running="batchRunning"
+          :batch-progress="batchProgress"
           @update-project="updateProject"
           @update-threshold="updateThreshold"
           @run-scan="runScan"
+          @run-all="runAllProjects"
           @open-wizard="openWizard"
         />
 
-        <!-- 体检真实流水线：三条 git 命令依次推进；无大文件时锚定阶段标跳过。
+        <!-- 单项目体检真实流水线：三条 git 命令依次推进；无大文件时锚定阶段标跳过。
              放在吸附区里紧凑展示，运行中不挤占结果区。 -->
         <OpPipeline
           v-if="pipelineLanes.length"
@@ -37,7 +40,21 @@
         />
       </div>
 
-      <!-- 主体：宽窗两栏（左上概览卡、左下大文件表、右侧概览卡），窄窗单列且概览排在指标卡之后、列表之前 -->
+      <!-- 全部项目体检排行：回答「哪些项目有大文件」，点行可下钻到单项目 -->
+      <RepoCleanBatchSection
+        v-if="batchHasResult || batchRunning"
+        :i18n="i18n"
+        :rows="batchRows"
+        :running="batchRunning"
+        :progress="batchProgress"
+        :stale="batchStale"
+        :summary="batchSummary"
+        :threshold-mb="batchCachedThresholdMb"
+        @open-project="openProjectFromBatch"
+        @cancel="cancelBatch"
+      />
+
+      <!-- 主体：宽窗两栏（左上概览卡、左下大文件表、右侧风险提示），窄窗单列且概览排在指标卡之后、列表之前 -->
       <div class="grcp-body">
         <div class="grcp-overview">
           <!-- 扫描失败提示（非空时展示；替代原 alert） -->
@@ -104,15 +121,12 @@
           />
         </div>
 
-        <!-- 右栏概览：可清理范围与风险，与左栏结果同屏；窄窗落到指标卡之后、列表之前 -->
+        <!-- 右栏概览：BFG 风险提示（数字口径在工具栏与指标卡已各有一份，不在右栏重复） -->
         <aside
           class="grcp-aside"
           :aria-label="i18n.bfgTitle"
         >
-          <RepoCleanSummaryCard
-            :i18n="i18n"
-            :result="result"
-          />
+          <RepoCleanSummaryCard :i18n="i18n" />
         </aside>
       </div>
     </template>
@@ -132,21 +146,26 @@
 </template>
 
 <script setup lang="ts">
-// gitPush 仓库清理视图入口容器（体检扫描 + 大文件列表 + 清理向导入口）
+// gitPush 仓库清理视图入口容器（单项目体检 + 全部项目排行 + 大文件列表 + 清理向导入口）
+//
+// 注意：本视图由根组件以 `v-if` 挂载，切换视图即卸载、组件状态必然丢失（原注释称"保留结果"是错的）。
+// 因此：① 卸载时取消在飞扫描，避免离开后还在后台跑；② 全部项目排行把摘要写缓存，重进可恢复。
 import type { GitProject, RepoBlobItem, RepoCleanWizardPreset, RepoScanResult } from "../../types"
 import type { GitPushManager } from "../../GitPushManager"
 import type { StatCardItem } from "../common/StatCardGrid.vue"
-import { computed, ref, watch } from "vue"
+import { computed, onBeforeUnmount, ref, watch } from "vue"
 import CleanWizardDialog from "./CleanWizardDialog.vue"
 import EmptyState from "../common/EmptyState.vue"
 import OpPipeline from "../ListView/OpPipeline.vue"
 import { usePipelineScope } from "../../composables/usePipelineScope"
+import { useRepoCleanBatch } from "../../composables/useRepoCleanBatch"
 import { REPO_SCAN_STAGE_PLAN } from "../../utils/opPipeline"
 import { resolveRepoCleanProjectId } from "../../utils/repoCleanContext"
 import LargeBlobSection from "./LargeBlobSection.vue"
-import Loader from "@/components/Loader.vue"
+import RepoCleanBatchSection from "./RepoCleanBatchSection.vue"
 import RepoCleanSummaryCard from "./RepoCleanSummaryCard.vue"
 import RepoCleanToolbar from "./RepoCleanToolbar.vue"
+import Loader from "@/components/Loader.vue"
 import StatCardGrid from "../common/StatCardGrid.vue"
 import { Icon } from "@iconify/vue"
 import { formatBytes } from "@/utils/format"
@@ -155,7 +174,7 @@ import { getErrorMessage } from "@/utils/stringUtils"
 const props = defineProps<{
   i18n: Record<string, any>
   manager: GitPushManager
-  /** 项目列表（供工具栏项目选择） */
+  /** 项目列表（供工具栏项目选择与全部项目体检） */
   projects: GitProject[]
   /** 跨视图「当前项目」：列表里展开的项目 / 从统计跳转的项目（空串 = 无上下文） */
   contextProjectId?: string
@@ -173,10 +192,10 @@ const pipelineLanes = computed(() =>
   pipelineScope.lanes.value.filter((lane) => lane.op === "repoScan"),
 )
 
-/** 扫描结果（视图本地持有，切换视图保留组件状态即保留结果） */
+/** 单项目扫描结果（视图本地持有；切视图卸载即丢弃） */
 const result = ref<RepoScanResult | null>(null)
 const scanning = ref(false)
-/** 扫描失败原因（非空时展示错误条，替代原 alert —— Electron 下原生 alert 会阻塞渲染进程且与插件对话框体系脱节） */
+/** 扫描失败原因（非空时展示错误条，替代原 alert —— Electron 下原生 alert 会阻塞渲染进程） */
 const scanError = ref("")
 /** 是否已跑过体检（成功或失败都算）。派生而非独立 ref：避免与 result/scanError 三态重复。
  *  刻意不把 scanning 算进来：重扫期间保留上一轮结果，避免整块闪成 loading。 */
@@ -191,6 +210,23 @@ const projectId = ref("")
 /** 大文件阈值（MB） */
 const thresholdMb = ref(10)
 
+/**
+ * 全部项目体检：摘要排行 + 跨会话缓存。
+ * 与单项目扫描共用 manager.scanRepoObjects，区别只在范围/并发/结果承载。
+ */
+const {
+  rows: batchRows,
+  running: batchRunning,
+  progress: batchProgress,
+  stale: batchStale,
+  summary: batchSummary,
+  hasResult: batchHasResult,
+  cachedThresholdMb: batchCachedThresholdMb,
+  runAll: runBatchAll,
+  cancel: cancelBatch,
+  recordResult: recordBatchResult,
+} = useRepoCleanBatch(props.manager, computed(() => props.projects), thresholdMb)
+
 /** 当前选中项目对象 */
 const currentProject = computed(() =>
   props.projects.find((p) => p.id === projectId.value) || null,
@@ -202,7 +238,6 @@ const currentProject = computed(() =>
  * 第 3、4 张拆开是有意的：原实现把累计体积塞进第 3 张卡的 label tooltip，
  * 而「7 个超阈值文件」到底是 7×11MB（可忽略）还是 7×500MB（该清了）取决于体积 ——
  * 这是决定是否清理的主数据，必须直接可见（故用 sub 副值行而非 hint）。
- * 第 4 张独立成卡后，两数可各自纵向比较。
  */
 const overviewCards = computed<StatCardItem[]>(() => {
   const r = result.value
@@ -246,6 +281,7 @@ watch(
   () => props.projects.map((p) => p.id).join("\n"),
   () => {
     if (props.projects.some((p) => p.id === projectId.value)) return
+    cancelScan()
     projectId.value = resolveRepoCleanProjectId(props.projects, "", props.contextProjectId ?? "")
     result.value = null
     scanError.value = ""
@@ -260,7 +296,21 @@ async function persistPrefs() {
   })
 }
 
+/** 当前扫描的取消句柄与代号：切换项目/阈值、卸载视图时用它作废在飞结果 */
+let scanToken = 0
+let scanController: AbortController | null = null
+
+/** 取消在飞扫描（不改结果，调用方自行决定是否清空） */
+function cancelScan() {
+  scanToken++
+  scanController?.abort()
+  scanController = null
+  scanning.value = false
+}
+
 function updateProject(id: string) {
+  if (id === projectId.value) return
+  cancelScan()
   projectId.value = id
   result.value = null
   scanError.value = ""
@@ -270,7 +320,12 @@ function updateProject(id: string) {
 }
 
 function updateThreshold(mb: number) {
+  if (mb === thresholdMb.value) return
+  cancelScan()
   thresholdMb.value = mb
+  // 阈值变了：旧结果的「超阈值数量/累计体积」口径已不成立，回到未扫描，避免用户按旧口径判断
+  result.value = null
+  scanError.value = ""
   void persistPrefs()
 }
 
@@ -304,39 +359,89 @@ function onDeleteBlob(blob: RepoBlobItem) {
  * 关闭清理向导。
  * 只有真正跑完过本地重写（cleaned=true）才重扫：此时体积/对象数/锚定状态都已变化，
  * 不重扫会让用户继续看到清理前的旧数字；中途取消则保持原结果不动。
- * 复用 runScan，当前项目与阈值沿用页面状态。
  */
 function onWizardClose(cleaned: boolean) {
   showWizard.value = false
   wizardPreset.value = null
-  if (cleaned) void runScan()
+  if (cleaned) runScan()
 }
 
-/** 执行体检扫描（纯 git 只读，无需写锁） */
-async function runScan() {
+/** 从全部项目排行下钻：优先复用本轮明细（阈值一致时），否则对该项目重扫 */
+function openProjectFromBatch(id: string) {
+  const row = batchRows.value.find((item) => item.projectId === id)
+  const project = props.projects.find((p) => p.id === id)
+  if (!row || !project) return
+  cancelScan()
+  projectId.value = id
+  emit("update:projectId", id)
+  void persistPrefs()
+  if (row.result && !batchStale.value) {
+    result.value = row.result
+    scanError.value = ""
+    return
+  }
+  result.value = null
+  scanError.value = ""
+  runScan()
+}
+
+/** 执行单项目体检（纯 git 只读，无需写锁） */
+function runScan() {
   const project = currentProject.value
-  if (!project || scanning.value) return
+  if (!project || scanning.value || batchRunning.value) return
+  const token = ++scanToken
+  const controller = new AbortController()
+  scanController = controller
   scanning.value = true
   scanError.value = ""
-  try {
-    await pipelineScope.run(
-      "repoScan",
-      props.i18n.pipelineRepoScan,
-      REPO_SCAN_STAGE_PLAN,
-      async (stepper) => {
-        stepper.step("prepare")
-        result.value = await props.manager.scanRepoObjects(
+  void pipelineScope.run(
+    "repoScan",
+    props.i18n.pipelineRepoScan,
+    REPO_SCAN_STAGE_PLAN,
+    async (stepper) => {
+      stepper.step("prepare")
+      try {
+        const scanned = await props.manager.scanRepoObjects(
           project.path,
           thresholdMb.value,
           (stage) => stepper.step(stage),
+          controller.signal,
         )
-      },
-    )
-  } catch (e: unknown) {
+        // 切换项目/阈值/取消后，token 已变：结果作废，不写到新项目的界面上
+        if (token !== scanToken) {
+          stepper.skip()
+          return
+        }
+        result.value = scanned
+        // 排行已存在时同步这一行，避免「单项目刚扫完、排行还是旧数」
+        if (batchHasResult.value) recordBatchResult(project, scanned)
+      } catch (e: unknown) {
+        if (token !== scanToken || controller.signal.aborted) {
+          stepper.skip()
+          return
+        }
+        throw e
+      }
+    },
+  ).catch((e: unknown) => {
     // 与全站一致：错误经 getErrorMessage 归一后以错误条呈现（原为原生 alert，会阻塞渲染进程）
-    scanError.value = getErrorMessage(e) || String(e)
-  } finally {
+    if (token === scanToken) scanError.value = getErrorMessage(e) || String(e)
+  }).finally(() => {
+    if (token !== scanToken) return
     scanning.value = false
-  }
+    scanController = null
+  })
 }
+
+/** 全部项目体检（与单项目扫描互斥） */
+function runAllProjects() {
+  if (scanning.value || batchRunning.value) return
+  void runBatchAll()
+}
+
+// 视图卸载（切走）时取消在飞扫描：否则 4 条 120s 超时的 git 命令还会继续跑，结果却已无处安放
+onBeforeUnmount(() => {
+  cancelScan()
+  cancelBatch()
+})
 </script>

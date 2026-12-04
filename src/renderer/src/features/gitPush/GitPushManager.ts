@@ -11,6 +11,7 @@ import type { NumstatCommit } from "./reportMetrics"
 import type {
   BfgCleanPlan,
   BfgCleanResult,
+  BfgFetchError,
   BfgHeadResidue,
   BfgPreflight,
   BfgRefCoverage,
@@ -1572,8 +1573,9 @@ export class GitPushManager {
     projectPath: string,
     thresholdMb: number,
     onStage?: (stage: RepoScanStage) => void,
+    signal?: AbortSignal,
   ): Promise<RepoScanResult> {
-    return this.repoCleanOps.scan(projectPath, thresholdMb, onStage)
+    return this.repoCleanOps.scan(projectPath, thresholdMb, onStage, undefined, signal)
   }
 
   /** BFG 强推覆盖不到的本地引用统计（其它分支 + 标签，结果页「未推送范围」提示用） */
@@ -1648,7 +1650,7 @@ export class GitPushManager {
   async finalizeBfgClean(
     projectPath: string,
     onOutput?: (chunk: string) => void,
-  ): Promise<{ fetchErrors: { remote: string, error: string }[] }> {
+  ): Promise<{ fetchErrors: BfgFetchError[] }> {
     const result = await this.writeLock.runExclusive(projectPath, () =>
       this.repoCleanOps.finalizeBfgClean(projectPath, onOutput))
     // 远程跟踪引用已同步，推送状态缓存随之过期

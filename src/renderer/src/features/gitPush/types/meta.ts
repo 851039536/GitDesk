@@ -690,11 +690,14 @@ export interface RepoBlobItem {
   size: number
   /**
    * 锚定来源（BFG 清理后残留诊断）：
-   * undefined = 本地分支/标签可达（正常状态）；
+   * "local" = 本地分支/标签可达（正常状态）；
    * "remote" = 仅被远程跟踪引用（refs/remotes/*）锚定 → 远端仍保留旧历史或存在未重写的远程分支；
    * "other" = 被其他引用（stash 等）锚定
+   *
+   * 三态显式必填：原实现用「不赋值 = local」反推，UI 必须再写一遍 `!anchor` 判定，
+   * 两处各维护一份口径。现在 Ops 赋值、UI 只负责映射文案/样式。
    */
-  anchor?: "remote" | "other"
+  anchor: "local" | "remote" | "other"
   /**
    * 首次引入时间（ISO）。该内容第一次被提交进历史的时间；
    * 时间轴属附加信息，git log 超时/输出超限时会缺失（undefined）。
@@ -732,6 +735,42 @@ export interface RepoScanResult {
   oversizedBytes: number
   /** 扫描完成时间（ISO） */
   scannedAt: string
+}
+
+/** 全部项目体检：单个项目的状态 */
+export type RepoBatchScanStatus = "pending" | "scanning" | "ok" | "empty" | "error" | "canceled"
+
+/** 全部项目体检：持久化摘要（不存 Top N 明细，避免 N×50 条目膨胀） */
+export interface RepoBatchScanSummary {
+  packSize: number
+  objectCount: number
+  oversizedCount: number
+  oversizedBytes: number
+  /** 最大可达 blob 的路径（无则空串） */
+  topBlobPath: string
+  /** 最大可达 blob 的字节数（无则 0） */
+  topBlobSize: number
+  scannedAt: string
+}
+
+/** 全部项目体检：运行时行（`result` 只在本次会话保留，供下钻直接展示，不落盘） */
+export interface RepoBatchScanRow {
+  projectId: string
+  name: string
+  path: string
+  status: RepoBatchScanStatus
+  error?: string
+  summary?: RepoBatchScanSummary
+  result?: RepoScanResult
+}
+
+/** 全部项目体检缓存（跨会话恢复摘要；阈值变化时由 UI 标记过期） */
+export interface RepoBatchScanCache {
+  /** 本轮体检完成时间（ISO；空串 = 无缓存） */
+  scannedAt: string
+  /** 本轮使用的阈值（MB），与当前偏好不一致时提示重扫 */
+  thresholdMb: number
+  rows: Array<{ projectId: string, name: string, path: string, summary: RepoBatchScanSummary }>
 }
 
 /** 仓库清理视图偏好（上次选中项目 + 大文件阈值，持久化到 git-push-repoclean-prefs） */
@@ -808,6 +847,14 @@ export interface BfgOutputWarning {
   count: number
   /** 错误样例（截断到前若干条，供 UI 悬停查看） */
   sample: string[]
+}
+
+/** 强推后收尾阶段单个远程 `fetch --prune` 的失败记录（其余远程与 gc 继续执行） */
+export interface BfgFetchError {
+  /** 远程名（git remote 输出） */
+  remote: string
+  /** 原始错误消息 */
+  error: string
 }
 
 /** BFG 清理结果（前后体积 + 备份路径 + 各阶段耗时） */

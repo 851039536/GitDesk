@@ -9,16 +9,41 @@
 // reset --hard 丢掉的未提交内容无法从 bundle 找回，这一限制由调用方在界面上说明。
 import type { GitExecutor } from "./GitExecutor"
 import { getBackupDir } from "@host/appPaths"
-import { getNodeFsPathOs } from "@/utils/nodeModules"
+import { getNodeCrypto, getNodeFsPathOs } from "@/utils/nodeModules"
 
 /** 备份用途：决定目录命名与清理范围 */
 export type BackupKind = "bfg" | "reset"
 
 /** 每项目保留份数（超出按文件名时间戳轮换删除最旧） */
-export const BACKUP_KEEP = 3
+const BACKUP_KEEP = 3
 
 /** bundle 生成超时（视仓库大小放宽） */
 const BUNDLE_TIMEOUT_MS = 600000
+
+/**
+ * 备份目录名：`<basename>-<pathHash8>`。
+ *
+ * 只用 basename 会让 `E:\a\proj` 与 `E:\b\proj` 命中同一个目录，pruneBackups 只留 3 份时
+ * 两个项目会互相删掉对方备份（丢的是不可再生的恢复点）。哈希取规范化后的完整路径：
+ * Windows 下大小写不敏感，故先 toLowerCase，避免同一项目换写法后目录漂移。
+ */
+function backupDirName(base: string, normalizedPath: string): string {
+  const safeBase = base.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_") || "repo"
+  const node = getNodeCrypto()
+  let suffix: string
+  if (node) {
+    suffix = node.crypto.createHash("sha1").update(normalizedPath).digest("hex").slice(0, 8)
+  } else {
+    // 极端兜底（node:crypto 不可用）：FNV-1a，仍保证不同路径几乎不会同目录
+    let hash = 0x811c9dc5
+    for (let i = 0; i < normalizedPath.length; i++) {
+      hash ^= normalizedPath.charCodeAt(i)
+      hash = Math.imul(hash, 0x01000193)
+    }
+    suffix = (hash >>> 0).toString(16).padStart(8, "0")
+  }
+  return `${safeBase}-${suffix}`
+}
 
 export class BackupOps {
   /**
@@ -70,7 +95,11 @@ export class BackupOps {
     if (!node) throw new Error("Node 环境不可用")
     const { path } = node
     const workspaceRoot = await this.getWorkspaceRoot()
-    return path.join(workspaceRoot, kind, path.basename(projectPath))
+    const resolved = path.resolve(projectPath)
+    const normalized = process.platform === "win32" ? resolved.toLowerCase() : resolved
+    // basename 也按平台归一：Windows 上同一项目大小写写法不同时，目录名也不该漂移
+    const base = path.basename(process.platform === "win32" ? resolved.toLowerCase() : resolved)
+    return path.join(workspaceRoot, kind, backupDirName(base, normalized))
   }
 
   /** 备份根目录（懒加载缓存） */

@@ -13,6 +13,7 @@
         :max-height="200"
         :filterable="projects.length >= 10"
         :filter-placeholder="i18n.searchPlaceholder"
+        :disabled="scanning || batchRunning"
         @change="onProjectChange"
       />
       <!-- 大文件阈值选择（tooltip："扫描大于该体积的文件"） -->
@@ -22,9 +23,10 @@
         size="xsmall"
         :options="thresholdOptions"
         :title="i18n.repoCleanThresholdTitle"
+        :disabled="scanning || batchRunning"
         @change="onThresholdChange"
       />
-      <!-- 主操作：体检（次要）+ 历史清理（主色）。
+      <!-- 主操作：单项目体检 + 全部项目体检（次要）+ 历史清理（主色）。
            原实现把清理入口放在页面最底部，滚动列表时就看不见；这里是全视图唯一 CTA。 -->
       <div class="grcp-toolbar-actions">
         <!-- 按钮文案："开始体检"/"重新体检"（扫描中走共享 Button 的 loading 态保宽；
@@ -35,14 +37,25 @@
           dense
           :icon="scanning ? 'loading' : 'magnify'"
           :loading="scanning"
-          :disabled="scanning"
+          :disabled="scanning || batchRunning"
           @click="emit('runScan')"
         >{{ scanned ? i18n.auditRerun : i18n.repoCleanRun }}</Button>
+        <!-- 全部项目体检：逐个仓库只读扫描，列出哪些项目存在超阈值大文件（与单项目扫描互斥） -->
+        <Button
+          variant="ghost"
+          size="xsmall"
+          dense
+          icon="magnify"
+          :loading="batchRunning"
+          :disabled="scanning || batchRunning"
+          @click="emit('runAll')"
+        >{{ batchRunning ? i18n.repoCleanBatchRunning : i18n.repoCleanBatchRun }}</Button>
         <Button
           variant="primary"
           size="xsmall"
           dense
           icon="databaseRemoveOutline"
+          :disabled="scanning || batchRunning"
           @click="emit('openWizard')"
         >{{ i18n.bfgOpenWizard }}</Button>
       </div>
@@ -83,6 +96,8 @@ import Button from "@/components/Button.vue"
 import Select from "@/components/Select.vue"
 import { formatBytes } from "@/utils/format"
 import { relativeTime } from "../../utils"
+import { fmtTemplate } from "../../utils/i18nFormat"
+import { thresholdOptionsOf } from "../../utils/repoClean"
 
 const props = defineProps<{
   i18n: Record<string, any>
@@ -97,36 +112,41 @@ const props = defineProps<{
   scanned: boolean
   /** 体检结果（null = 未扫描或扫描失败；用于第二行概要数字） */
   result: RepoScanResult | null
+  /** 全部项目体检是否在跑（与单项目扫描互斥） */
+  batchRunning: boolean
+  /** 全部项目体检进度（已处理 / 总数） */
+  batchProgress: { done: number, total: number }
 }>()
 
 const emit = defineEmits<{
   runScan: []
+  runAll: []
   updateProject: [projectId: string]
   updateThreshold: [mb: number]
   openWizard: []
 }>()
-
-/** 阈值档位（MB） */
-const THRESHOLD_OPTIONS = [1, 5, 10, 50, 100]
 
 /** 项目下拉选项 */
 const projectOptions = computed(() =>
   props.projects.map((p) => ({ value: p.id, label: p.name })),
 )
 
-/** 阈值下拉选项（"不小于 10 MB"） */
+/** 阈值下拉选项（"≥ 10 MB"；持久化值不在档位内时由 thresholdOptionsOf 补一项） */
 const thresholdOptions = computed(() =>
-  THRESHOLD_OPTIONS.map((mb) => ({ value: mb, label: `≥ ${mb} MB` })),
+  thresholdOptionsOf(props.thresholdMb).map((mb) => ({ value: mb, label: `≥ ${mb} MB` })),
 )
 
 /**
- * 状态文案（四态：扫描中 / 上次扫描相对时间 / 扫描失败 / 未扫描）。
+ * 状态文案（五态：全部体检中 / 扫描中 / 上次扫描相对时间 / 扫描失败 / 未扫描）。
  * 失败态不再显示「未扫描」误导用户（具体原因在主栏顶部错误条里）。
  */
 const statusText = computed(() => {
+  if (props.batchRunning) {
+    return fmtTemplate(props.i18n.repoCleanBatchProgress, props.batchProgress.done, props.batchProgress.total)
+  }
   if (props.scanning) return props.i18n.repoCleanScanning
   const scannedAt = props.result?.scannedAt ?? ""
-  if (scannedAt) return props.i18n.repoCleanLastScan.replace("{0}", relativeTime(scannedAt, props.i18n))
+  if (scannedAt) return fmtTemplate(props.i18n.repoCleanLastScan, relativeTime(scannedAt, props.i18n))
   if (props.scanned) return props.i18n.repoCleanFailed
   return props.i18n.repoCleanNotRun
 })

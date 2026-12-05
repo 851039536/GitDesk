@@ -8,6 +8,7 @@ import type { GitProject, GitPushManager, RepoBatchScanRow, RepoBatchScanStatus,
 import { computed, onUnmounted, ref } from "vue"
 import { getErrorMessage } from "@/utils/stringUtils"
 import { poolProcess } from "../utils/runtime"
+import { resolveValidPath } from "../utils/project"
 
 /**
  * 项目级并发。
@@ -169,7 +170,8 @@ export function useRepoCleanBatch(
         }
         rows.value[index] = rowOf(project, "scanning")
         try {
-          const result = await manager.scanRepoObjects(project.path, threshold, undefined, signal)
+          // 多设备兼容：按本机实际存在的路径扫描（主路径 → localPaths），避免公司电脑路径在本机 ENOENT
+          const result = await manager.scanRepoObjects(resolveValidPath(project), threshold, undefined, signal)
           results[index] = {
             ...rowOf(project, result.objectCount === 0 ? "empty" : "ok"),
             summary: toSummary(result),

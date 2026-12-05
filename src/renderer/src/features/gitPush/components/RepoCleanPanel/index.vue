@@ -131,6 +131,26 @@
       </div>
     </template>
 
+    <!-- 敏感信息扫描：独立于大文件体检，手动触发；结果只在本视图内存中 -->
+    <SensitiveScanSection
+      v-if="projects.length > 0"
+      :i18n="i18n"
+      :findings="secretFindings"
+      :scanning="secretScanning"
+      :progress="secretProgress"
+      :result="secretResult"
+      :error="secretError"
+      :busy="scanning || batchRunning"
+      :stale-after-clean="secretStaleAfterClean"
+      :ignored-count="secretIgnoredCount"
+      @run="runSecretScan"
+      @cancel="cancelSecretScan"
+      @add-finding="onAddSecretFinding"
+      @add-all="onAddAllSecrets"
+      @ignore="ignoreSecret"
+      @unignore-all="unignoreAllSecrets"
+    />
+
     <!-- BFG 清理向导弹窗（自包含：前置检查 + 执行 + 结果 + 强推入口） -->
     <CleanWizardDialog
       v-if="showWizard && currentProject"
@@ -150,17 +170,21 @@
 //
 // 注意：本视图由根组件以 `v-if` 挂载，切换视图即卸载、组件状态必然丢失（原注释称"保留结果"是错的）。
 // 因此：① 卸载时取消在飞扫描，避免离开后还在后台跑；② 全部项目排行把摘要写缓存，重进可恢复。
-import type { GitProject, RepoBlobItem, RepoCleanWizardPreset, RepoScanResult } from "../../types"
+import type { GitProject, RepoBlobItem, RepoCleanWizardPreset, RepoScanResult, SecretFinding, SecretScanScope } from "../../types"
 import type { GitPushManager } from "../../GitPushManager"
 import type { StatCardItem } from "../common/StatCardGrid.vue"
 import { computed, onBeforeUnmount, ref, watch } from "vue"
 import CleanWizardDialog from "./CleanWizardDialog.vue"
 import EmptyState from "../common/EmptyState.vue"
 import OpPipeline from "../ListView/OpPipeline.vue"
+import SensitiveScanSection from "./SensitiveScanSection.vue"
 import { usePipelineScope } from "../../composables/usePipelineScope"
 import { useRepoCleanBatch } from "../../composables/useRepoCleanBatch"
+import { useRepoSecretScan } from "../../composables/useRepoSecretScan"
 import { REPO_SCAN_STAGE_PLAN } from "../../utils/opPipeline"
 import { resolveRepoCleanProjectId } from "../../utils/repoCleanContext"
+import { canCleanFinding, buildSecretCleanup } from "../../utils/secretScan"
+import { secretRuleLabel } from "../../utils/secretRules"
 import LargeBlobSection from "./LargeBlobSection.vue"
 import RepoCleanBatchSection from "./RepoCleanBatchSection.vue"
 import RepoCleanSummaryCard from "./RepoCleanSummaryCard.vue"
@@ -227,6 +251,26 @@ const {
   recordResult: recordBatchResult,
 } = useRepoCleanBatch(props.manager, computed(() => props.projects), thresholdMb)
 
+/**
+ * 敏感信息扫描（独立状态）：结果只驻留本视图内存，切项目/卸载即丢弃。
+ * 与大文件体检互斥（busy 时按钮禁用），避免两轮长扫描同时压满本地 git 池。
+ */
+const {
+  result: secretResult,
+  scanning: secretScanning,
+  error: secretError,
+  progress: secretProgress,
+  findings: secretFindings,
+  ignoredCount: secretIgnoredCount,
+  run: runSecretScanTask,
+  cancel: cancelSecretScan,
+  reset: resetSecretScan,
+  ignore: ignoreSecret,
+  unignoreAll: unignoreAllSecrets,
+} = useRepoSecretScan(props.manager)
+/** 刚跑完 BFG 清理：提示重新扫描敏感信息（不自动重扫全历史） */
+const secretStaleAfterClean = ref(false)
+
 /** 当前选中项目对象 */
 const currentProject = computed(() =>
   props.projects.find((p) => p.id === projectId.value) || null,
@@ -282,6 +326,8 @@ watch(
   () => {
     if (props.projects.some((p) => p.id === projectId.value)) return
     cancelScan()
+    resetSecretScan()
+    secretStaleAfterClean.value = false
     projectId.value = resolveRepoCleanProjectId(props.projects, "", props.contextProjectId ?? "")
     result.value = null
     scanError.value = ""
@@ -311,6 +357,8 @@ function cancelScan() {
 function updateProject(id: string) {
   if (id === projectId.value) return
   cancelScan()
+  resetSecretScan()
+  secretStaleAfterClean.value = false
   projectId.value = id
   result.value = null
   scanError.value = ""
@@ -363,7 +411,11 @@ function onDeleteBlob(blob: RepoBlobItem) {
 function onWizardClose(cleaned: boolean) {
   showWizard.value = false
   wizardPreset.value = null
-  if (cleaned) runScan()
+  if (cleaned) {
+    // 历史已重写：大文件体检立即重扫；敏感信息扫描代价高，只提示用户手动复查
+    secretStaleAfterClean.value = true
+    runScan()
+  }
 }
 
 /** 从全部项目排行下钻：优先复用本轮明细（阈值一致时），否则对该项目重扫 */
@@ -372,6 +424,8 @@ function openProjectFromBatch(id: string) {
   const project = props.projects.find((p) => p.id === id)
   if (!row || !project) return
   cancelScan()
+  resetSecretScan()
+  secretStaleAfterClean.value = false
   projectId.value = id
   emit("update:projectId", id)
   void persistPrefs()
@@ -439,9 +493,54 @@ function runAllProjects() {
   void runBatchAll()
 }
 
+/** 启动敏感信息扫描（与大文件体检互斥，避免两轮长扫描抢本地 git 池） */
+function runSecretScan(scope: SecretScanScope) {
+  const project = currentProject.value
+  if (!project || scanning.value || batchRunning.value || secretScanning.value) return
+  secretStaleAfterClean.value = false
+  void runSecretScanTask(project.path, scope)
+}
+
+/** 把命中项组装成 BFG 向导预设（只带脱敏摘要与执行规则，原文不渲染） */
+function addSecretFindings(findings: SecretFinding[]) {
+  const cleanable = findings.filter((finding) => canCleanFinding(finding))
+  if (cleanable.length === 0) return
+  const { replaceRules, deleteFileGlobs } = buildSecretCleanup(cleanable)
+  if (replaceRules.length === 0 && deleteFileGlobs.length === 0) return
+
+  wizardPreset.value = {
+    // 与「行内删除」同一语义：只处理本次选中的敏感项，不顺手清大文件
+    stripBiggerThanMb: 0,
+    deleteFileGlobs,
+    secretReplaceRules: replaceRules,
+    secretSummary: {
+      total: cleanable.length,
+      replaceCount: replaceRules.length,
+      deleteCount: deleteFileGlobs.length,
+      inHeadCount: cleanable.filter((finding) => finding.inHead).length,
+      samples: cleanable.slice(0, 5).map((finding) => ({
+        label: secretRuleLabel(props.i18n, finding.ruleId),
+        masked: finding.masked,
+      })),
+    },
+  }
+  showWizard.value = true
+}
+
+/** 单条「加入清理计划」 */
+function onAddSecretFinding(finding: SecretFinding) {
+  addSecretFindings([finding])
+}
+
+/** 「全部加入清理计划」：只取可自动处理的命中（manual 不给按钮） */
+function onAddAllSecrets() {
+  addSecretFindings(secretFindings.value.filter((finding) => canCleanFinding(finding)))
+}
+
 // 视图卸载（切走）时取消在飞扫描：否则 4 条 120s 超时的 git 命令还会继续跑，结果却已无处安放
 onBeforeUnmount(() => {
   cancelScan()
   cancelBatch()
+  resetSecretScan()
 })
 </script>

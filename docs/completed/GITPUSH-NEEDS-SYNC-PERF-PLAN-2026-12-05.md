@@ -1,8 +1,9 @@
 # 「需同步」性能与加载反馈优化计划
 
 > 日期：2026-12-05
-> 状态：**P0 + P1 已实施并验证（桌面端）**；跨仓同步待确认（本机未挂载上游仓库）
-> 范围：桌面端 `features/gitPush` 的「需同步」列表视图；插件侧同步另行确认
+> 状态：**两侧已实施（2026-12-05）**；桌面端 P0 + P1 验证通过，插件侧已同步并提交（`cef1126e` / `40473e2e`）
+> 插件侧仓库路径：`E:\demo\plugin\siyuanPluginVueSN`（此前记录的 `E:\programDevelopment\...` 在本机不存在）
+> 范围：桌面端 `features/gitPush` 的「需同步」列表视图；插件侧同步已完成，见第 11 节
 > 关联位置：`src/renderer/src/features/gitPush/index.vue`、`composables/useProjectQueryScheduler.ts`、`managers/RemoteOps.ts`、`components/ListView/*`
 
 ## 1. 结论
@@ -269,7 +270,7 @@
 - [x] 后台 fetch 只拉当前分支，且不写 FETCH_HEAD、不拉 tag、不递归子模块、不触发 auto-gc。
 - [x] 5min TTL、60s 轮次预算、失败计数生效；手动刷新行为不变。
 - [x] typecheck、定向/全量测试、build、smoke、gate 全绿。
-- [ ] 插件侧零改动（未动）；完成后按 AGENTS 对账并单独询问是否同步。
+- [x] 插件侧已按 AGENTS 对账并同步（2026-12-05），剩余差异均为既有分叉（见第 11 节）。
 
 ## 10. 假设与风险
 
@@ -278,14 +279,34 @@
 - **不持久化状态**：应用重启后首次进入仍需本地状态查询；进度可见，但不等于「秒开」。若需要秒开，另领 P2 持久化缓存。
 - **取消是尽力而为**：`AbortController` 杀掉在飞 git 子进程；已完成的 ref 更新保留。Git 自身对 fetch 中止的处理与现有超时 kill 一致。
 
-## 11. 跨仓同步
+## 11. 跨仓同步（已完成）
 
-`RemoteOps`、`useProjectQueryScheduler`、`index.vue`、`ListView`、i18n 都是两侧共享面。本次计划先桌面实现并验证，完成后按 `AGENTS.md`：
+插件侧仓库：`E:\demo\plugin\siyuanPluginVueSN`。对账口径按 `AGENTS.md`：先比 `styles/` 与组件 style 块，再逐文件比本次改动面。
 
-1. `diff` 两侧对应文件，列出本次改动文件与既有分叉；
-2. 说明哪些与宿主无关可直接搬、哪些需方法级补丁（插件 `index.vue` 结构已分叉）；
-3. 插件侧只跑 `pnpm typecheck` / `pnpm test`，`pnpm build` 交人工；
-4. **未得到明确同意前，不修改插件侧任何文件。**
+### 11.1 字节一致（16 个共享面文件）
+
+- 新增：`composables/useNeedsSyncCheck.ts` / `.spec.ts`、`types/syncProgress.ts`、`utils/fetchArgs.ts` / `.spec.ts`、
+  `components/ListView/NeedsSyncProgress.vue`、`styles/NeedsSyncProgress.scss`
+- 修改：`managers/RemoteOps.ts`、`composables/useProjectQueryScheduler.ts` / `.spec.ts`、
+  `composables/useGitProbe.ts`、`composables/useRefreshOps.ts`、`managers/fetchBehind.git.spec.ts`、
+  `types/queryScheduler.ts`、`components/ListView/index.vue`
+- i18n：7 个新键在插件侧 `zh_CN.json` / `en_US.json` 与分片 `i18n/{zh_CN,en_US}/gitPush.json` 均存在
+- 进度条样式不依赖宿主宽度或字号基线，`NeedsSyncProgress.scss` 属「与宿主无关可直接搬」一类
+
+### 11.2 剩余差异（既有分叉，非本次漏同步）
+
+| 文件 | 差异量 | 结论 |
+| --- | --- | --- |
+| `index.vue` | 96/59 | 桌面独占：浮动窗口、项目导入导出弹窗、`GitPushToaster`；needsSync 编排两侧齐全（插件侧 `handleEditSaved` 同样重排检查） |
+| `GitPushManager.ts` | 208/136 | 桌面端领域逻辑已下沉 `managers/*Ops`，插件保留原形态 |
+| `types/index.ts` | 1 行 | 桌面端多导出 `RepoBatchScanCache/Row/Status/Summary`（批量敏感信息扫描），插件 `meta.ts` 无对应类型 → 桌面独占能力 |
+
+### 11.3 插件侧提交
+
+- `cef1126e feat(gitPush): 新增需同步视图后台检查编排与进度展示`
+- `40473e2e fix(i18n): 补齐需同步进度与批量清理相关 en_US 文案`
+
+插件侧 `pnpm build` 按上游 `AGENTS_BUILD.md` 交人工验证；本次未再改动插件侧文件。
 
 ## 12. 实施记录
 
@@ -293,3 +314,4 @@
 | --- | --- | --- | --- |
 | 2026-12-05 | 计划落盘 | 仅新增本文档，未改代码 | 待实施 |
 | 2026-12-05 | P0 + P1 | 抽出 `useNeedsSyncCheck`；新增进度条组件与空态计数；本地池结束才启动远程；5min TTL 取代会话布尔；60s 预算；单分支 fetch（flag 回退）；探测层跳过 fresh；取消链路贯通 signal | typecheck / 全量 136 文件 1425 例 / build / smoke / gate 全绿 |
+| 2026-12-05 | 跨仓对账 | 上游仓库定位到 `E:\demo\plugin\siyuanPluginVueSN`；16 个共享面文件字节一致，3 个差异文件均为既有分叉，插件侧工作区干净 | 插件侧已有提交 `cef1126e` / `40473e2e`；本次未改动插件侧文件 |

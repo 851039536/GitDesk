@@ -171,6 +171,7 @@
     "opStageCmdTagPushExec": "git push <remote> <tag>",
     "opStagePitfallTagPushExec": "远端已有同名但指向不同的标签时需先删除或强推。",
     "pipelineActivity": "进行中 {0} 项",
+    "pipelineGroupCount": "{0} 项",
     "pipelineGlobalScope": "全局",
     "pipelineStatsRefresh": "刷新项目状态",
     "pipelineAnalysis": "提交分析",

@@ -3,7 +3,7 @@
 > 梳理日期：2026-11-23
 > 梳理对象：`src/renderer/src/features/gitPush/**`、`src/main/**`、`src/preload/**`、`src/shared/**`
 > 梳理方式：对照同类 Git 客户端的能力清单，静态阅读现有 manager / composable / 组件 / 宿主桥接，核对可复用的命令通道与存储能力
-> 状态：**F0.1–F0.3 已同步插件；F0.4 / F0.5 / F6 已实施（2026-11-24，Toast 等共享件已同步插件）；其余待按需领取。** 本文档只做能力盘点、依赖排序与验收口径，不代表开发承诺；后续由用户按 ID 领取。
+> 状态：**F0.1–F0.3 已同步插件；F0.4 / F0.5 / F6 已实施（2026-11-24，Toast 等共享件已同步插件）；F5 冲突逐块解决已实施（e5b92d0）；F1 hunk/行级暂存已实施（2026-12-05，两侧同步）；其余待按需领取。** 本文档只做能力盘点、依赖排序与验收口径，不代表开发承诺；后续由用户按 ID 领取。
 
 ## 0. 结论摘要
 
@@ -120,6 +120,7 @@ GitDesk 目前的定位是「多仓库推送看板 + 变更审阅 + 代码治理
 
 #### F1 hunk/行级暂存
 
+- **状态**：已实施（2026-12-05，桌面端 + 插件同步）。hunk 级与行级两种粒度均可用：`WorktreeOps` 的 `stageHunk/unstageHunk/discardHunk` 统一「先 `--check` 再 apply」，整块暂存额外做工作区反向校验（行级补丁是工作区补丁的子集，由调用方传 `worktreeCheck:false` 跳过）；补丁由 `utils/patchModel.ts` + `utils/hunkPatch.ts` 从界面上的 diff 重建。UI 入口在审阅流 hunk 行尾（按块 / 按行选择）。验收：`hunkStage.git.spec.ts` 5 例、`diffText.spec.ts` 行 id 对齐 3 例；桌面 133 文件 / 1417 例、插件定向 5 文件 / 111 例全绿；插件 `pnpm build` 按约定交人工。
 - **目标**：在 diff 视图按 hunk 或选中行执行暂存/取消暂存/丢弃，对齐 Fork/GitKraken/GitHub Desktop。
 - **落点**：`managers/WorktreeOps.ts` 增加 `stageHunk/unstageHunk/discardHunk(projectPath, file, patchText)`；`GitPushManager.ts` 增加三个上锁门面方法；UI 扩展 `components/ListView/DiffFileSection.vue`，行选择复用 `components/Checkbox.vue`（支持 indeterminate）。
 - **git**：
@@ -162,6 +163,7 @@ GitDesk 目前的定位是「多仓库推送看板 + 变更审阅 + 代码治理
 
 #### F5 冲突编辑器
 
+- **状态**：已实施（提交 `e5b92d0`，两侧同源）。`utils/conflictText.ts` 解析 `<<<<<<< / ||||||| / ======= / >>>>>>>`，`components/ListView/ConflictResolveDialog.vue` 逐块选「本地 / 远程 / 两者保留」后写回并 `git add`，同时保留整文件 ours/theirs 与终止冲突操作的入口；标记不配对时禁用按块写回，宁可回退整文件策略也不写出半截冲突文件。
 - **目标**：逐标记区解决冲突，而不是只能整文件取一侧。
 - **落点**：新增 `utils/conflictMarkers.ts` 解析 `<<<<<<< / ||||||| / ======= / >>>>>>>`；扩展 `components/ListView/ConflictSection.vue`，提供「取当前 / 取对方 / 两者保留」；写回文件后 `git add`；保留整文件 ours/theirs；提供「在外部合并工具中打开」（`git mergetool --no-prompt`）。
 - **风险**：`zdiff3` 需识别 base 段，否则回退原文视图；二进制与自定义 driver 只能整文件策略；编码与行尾；index.lock 竞争。

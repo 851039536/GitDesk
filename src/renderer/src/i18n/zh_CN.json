@@ -509,6 +509,7 @@
     "remoteCommitsBehind": "远程独有（待拉取）",
     "remoteCommitsAhead": "本地独有（待推送）",
     "remoteCommitsBarLabel": "提交数量对比",
+    "remoteCommitsAlignHint": "左右按新→旧逐行对齐，行号只用于对比，不代表同一提交。",
     "remoteCommitsVerdictSynced": "本地与远程一致，无需操作",
     "remoteCommitsVerdictNoRemoteRef": "远程分支尚不存在：推送后可对比差异",
     "remoteCommitsVerdictAhead": "本地领先 {0} 个提交：推送即可同步",

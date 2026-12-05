@@ -1,7 +1,7 @@
 # 仓库清理：复扫误报修复 + 大文件批量清理 计划
 
 > 日期：2026-12-05
-> 状态：**待实施 / 未改代码**（本文档只落计划，不代表已改动代码）
+> 状态：**两侧已实施（2026-12-05）**；插件侧仓库路径 `E:\demo\plugin\siyuanPluginVueSN`
 > 范围：桌面端 `features/gitPush` 的仓库清理视图（大文件体检 / 敏感信息扫描 / BFG 向导）；插件侧同步清单见第 7 节
 > 关联位置：`utils/secretRules.ts`、`utils/repoClean.ts`、`types/meta.ts`、
 > `components/RepoCleanPanel/{LargeBlobSection,index,CleanWizardDialog}.vue`、
@@ -268,7 +268,7 @@ function onDeleteBlobs(blobs: RepoBlobItem[]) {
 | `components/RepoCleanPanel/index.vue` | 插件无「全部项目体检排行 / 批量敏感扫描」（约 61 行差异） | 只加 `onDeleteBlobs` + 模板 `@delete-blobs`，不搬桌面端独有的 batch 区块 |
 | `types/meta.ts` | 插件少桌面端 batch 类型 | 只在同一 `RepoCleanWizardPreset` 加 1 个可选字段 |
 | `styles/RepoCleanPanel.scss` | 颜色写 `$c-warning` 而非 `var(--b3-theme-warning, ...)`；右栏区块不同 | 只改网格与新增选择器，颜色保持插件写法 |
-| `src/i18n/zh_CN.json` | 各自文件 | 同一 `gitPush` 段补同样 5 个键 |
+| `src/i18n/zh_CN.json` | 各自文件 | 桌面端直接补 5 个键；插件侧 i18n 是**分片制**，改 `src/i18n/zh_CN/gitPush.json` 后跑 `node scripts/merge-i18n.mjs` 再改合并产物 |
 
 约束与顺序：
 
@@ -321,3 +321,10 @@ pnpm test
 
 - 2026-12-05：用户确认**两侧一起改**（桌面端 + 思源插件），但插件侧改动仍是逐次确认制；本次只落文档，不动代码。
 - 2026-12-05：问题 2 采纳「复选框 + 全选 + 清理所选」方案，不做拖拽选择、不做跨视图选择持久化。
+
+## 11. 执行记录
+
+| 日期 | 范围 | 结果 | 验证 |
+| --- | --- | --- | --- |
+| 2026-12-05 | 改动 A + B（桌面端） | `secretRules` 占位符过滤、`repoClean.blobDeleteGlob`、`meta.fromPaths`、LargeBlobSection 多选、index 批量计划、向导多文件提示、样式 + i18n 5 键 | `pnpm typecheck` / `pnpm build` 通过；`utils/**` 全量 818 例 + `SecretScanOps.git.spec` 11 例通过 |
+| 2026-12-05 | 插件侧（`E:\demo\plugin\siyuanPluginVueSN`） | 共享文件直搬；`CleanWizardDialog` / `index` / `meta` / `RepoCleanPanel.scss` 按宿主差异手工套用；i18n 改分片后跑 merge | `pnpm typecheck` 通过；`pnpm test` 全量 2169 例通过（含 i18n 分片一致性护栏） |

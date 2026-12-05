@@ -1,6 +1,6 @@
 // Git 项目持久化存储与类型定义
 import type { Plugin } from "siyuan"
-import type { BfgPrefs, CardLayout, CommitAnalysisCache, CommitAnalysisViewSettings, CommitFixPrefs, CommitRuleConfig, DropCommitPrefs, LineStatsCache, PlatformKey, RepoBatchScanCache, RepoCleanPrefs, RuleCheckPrefs } from "./meta"
+import type { BfgPrefs, CardLayout, CommitAnalysisCache, CommitAnalysisViewSettings, CommitFixPrefs, CommitRuleConfig, DropCommitPrefs, LineStatsCache, PlatformKey, RepoBatchScanCache, RepoCleanPrefs, RuleCheckPrefs, SecretScanBatchCache } from "./meta"
 import { DEFAULT_COMMIT_RULE_CONFIG, readCommitRuleConfig } from "./meta"
 import type { IndexMeta } from "./indexCache"
 import { DEFAULT_INDEX_MAX_COMMITS, DEFAULT_INDEX_META } from "./indexCache"
@@ -578,6 +578,9 @@ const DEFAULT_REPO_CLEAN_PREFS: RepoCleanPrefs = { projectId: "", thresholdMb: 1
 /** 全部项目体检缓存默认值（空结果；scannedAt 为空表示从未跑过） */
 const EMPTY_REPO_BATCH_CACHE: RepoBatchScanCache = { scannedAt: "", thresholdMb: 0, rows: [] }
 
+/** 全部项目敏感信息扫描缓存默认值（不落任何密钥原文） */
+const EMPTY_SECRET_SCAN_BATCH_CACHE: SecretScanBatchCache = { scannedAt: "", scope: "all", rows: [] }
+
 /** BFG 运行时路径覆盖默认值（空 = 自动探测 java + 默认缓存 jar） */
 const DEFAULT_BFG_PREFS: BfgPrefs = { javaPath: "", jarPath: "" }
 
@@ -661,6 +664,8 @@ export class GitPushStorage {
   readonly repoCleanPrefs: TypedStorage<RepoCleanPrefs>
   /** 全部项目体检摘要缓存（跨会话恢复「哪些项目有大文件」，明细 result 不落盘） */
   readonly repoCleanBatchCache: TypedStorage<RepoBatchScanCache>
+  /** 全部项目敏感信息扫描摘要缓存（跨会话恢复排行；只存计数，不存密钥原文） */
+  readonly secretScanBatchCache: TypedStorage<SecretScanBatchCache>
   /** BFG 运行时路径覆盖（自定义 java / jar 路径，空 = 自动） */
   readonly bfgPrefs: TypedStorage<BfgPrefs>
   /** 代码统计报告结果缓存（进度视图秒开上次结果；数据新鲜度由本地提交索引的后台增量刷新保证） */
@@ -708,6 +713,7 @@ export class GitPushStorage {
     this.dropCommitPrefs = new TypedStorage(storage, "git-push-dropcommit-prefs", DEFAULT_DROP_COMMIT_PREFS)
     this.repoCleanPrefs = new TypedStorage(storage, "git-push-repoclean-prefs", DEFAULT_REPO_CLEAN_PREFS)
     this.repoCleanBatchCache = new TypedStorage(storage, "git-push-repoclean-batch", EMPTY_REPO_BATCH_CACHE)
+    this.secretScanBatchCache = new TypedStorage(storage, "git-push-secret-scan-batch", EMPTY_SECRET_SCAN_BATCH_CACHE)
     this.bfgPrefs = new TypedStorage(storage, "git-push-bfg-prefs", DEFAULT_BFG_PREFS)
     this.reportCache = new TypedStorage(storage, "git-push-report-cache", DEFAULT_REPORT_CACHE)
     this.indexMeta = new TypedStorage(storage, "git-push-index-meta", DEFAULT_INDEX_META)

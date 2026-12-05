@@ -1,10 +1,11 @@
 # GitPush 操作流水线扩展计划（覆盖面 + 视觉强度）
 
 > 日期：2026-11-25
-> 状态：**P0/P1 已落地并验证，已同步插件**（P2 由用户点名后再做；插件构建待人工）
+> 状态：**P0/P1/P2-1/P2-3 已落地并验证，桌面端与插件均已同步**（P2-2/P2-4 未做，见第 4 节；插件构建待人工）
 > 前置：提交 `6293baf` 的流水线实现与审查修复已完成（远程 push/pull + 本地写操作，卡片 OutputPanel 内真实阶段）
 > 范围：桌面端优先。共享层（`composables/`、`utils/`、`types/`、`components/`、`styles/`）改动后
 > 同步到思源插件须逐次确认；插件构建仍交人工。
+> 插件侧仓库：`E:\demo\plugin\siyuanPluginVueSN`（AGENTS.md 记录的 `E:\programDevelopment\plugin\...` 已失效）。
 
 ## 0. 结论摘要
 
@@ -52,7 +53,7 @@ useOpPipeline（按 projectId 存 lane）→ OpPipeline.vue → 卡片 OutputPan
 | C2 | 提交分析 | `index.vue` 包装 `runAnalysis` | 全量/子集项目 `git log` 抓取 → 结果聚合与落盘 | `prepare → analysisScan → analysisAggregate` |
 | C3 | 行数统计 | `index.vue` 包装 `runLineStatsAnalysis` | 存量行数扫描 → 聚合与落盘 | `prepare → analysisScan → analysisAggregate` |
 | C4 | 代码报告 | `index.vue` 包装 `runReport` / `setRange` / `setProject` | 读索引或增量补抓 → 报告聚合与缓存 | `prepare → reportScan → reportAggregate` |
-| C5 | 仓库体检 | `RepoCleanPanel.vue: runScan` | `count-objects` → `cat-file --batch-check` → `rev-list --objects` → 锚定 refs | `prepare → repoPackScan → repoObjectScan → repoPathScan → repoAnchorScan` |
+| C5 | 仓库体检 | `RepoCleanPanel.vue: runScan` | `count-objects` → `cat-file --batch-check` → `rev-list --objects` → 锚定 refs → 超大仓库时间扫描 | `prepare → repoPackScan → repoObjectScan → repoPathScan → repoAnchorScan → repoTimeScan` |
 | C6 | Tag 推送 | `useGitHandlers: handlePushTag` | 对每个远程执行 `git push tag` | `prepare → tagPushExec` |
 
 明确不做（避免伪进度）：
@@ -74,6 +75,7 @@ useOpPipeline（按 projectId 存 lane）→ OpPipeline.vue → 卡片 OutputPan
 | V4 | 根级 `PipelineDock` | `components/common/PipelineDock.vue` | 顶部聚合：全局操作完整展示，卡片操作带项目名前缀；可滚动、限高 |
 | V5 | 活动计数 | 同上 | 标题「进行中 N 项」；只有 1 项时也显示，避免用户不知道 Dock 是什么 |
 | V6 | 动画降级 | `styles/OpPipeline.scss` | 沿用 `prefers-reduced-motion`；Dock 不新增第二种动画语言 |
+| V7 | 卡片 ↔ Dock 联动高亮（P2-3） | `components/ListView/OpPipeline.vue` + `composables/usePipelineHighlight.ts` | 悬停同一 lane 两侧互亮；折叠态组头按项目通配点亮；无 scope 的全局 lane 不参与 |
 
 Dock 展示规则：
 
@@ -81,6 +83,9 @@ Dock 展示规则：
 - 卡片 lane：`push` / `pull` / `smartPull` / `fetch` / `commit` / `stash` / `switch` / `discard` / `tagPush`，
   label 前置项目名（`项目名 · 平台/操作`），compact 展示；
 - 只显示 `visible === true` 的 lane；终态 lane 由状态机清理，Dock 不单独做延时；
+- 多项目并发（≥2 个项目）时按项目折叠：组头报「项目名 + 计数」，默认折叠，展开才渲染该项目 lane；
+  单项目保持原单行平铺，不额外增加点击；
+- 卡片内 lane 与 Dock 联动高亮：悬停任一侧点亮另一侧；折叠态悬停卡片 lane 时，对应项目组头点亮；
 - 没有 lane 时整个 Dock 不渲染，避免常驻空条。
 
 ## 4. 分阶段实施
@@ -136,20 +141,24 @@ Dock 展示规则：
 6. **i18n**
    - `zh_CN.json` 的 `gitPush` 分组补 `opStageStatsQuery`、`opStageAnalysisScan`、`opStageAnalysisAggregate`、
      `opStageReportScan`、`opStageReportAggregate`、`opStageRepoPackScan`、`opStageRepoObjectScan`、
-     `opStageRepoPathScan`、`opStageRepoAnchorScan`、`opStageTagPushExec`、`pipelineActivity`、`pipelineGlobalScope`。
+     `opStageRepoPathScan`、`opStageRepoAnchorScan`、`opStageTagPushExec`、`pipelineActivity`、
+     `pipelineGroupCount`、`pipelineGlobalScope`。
 
-### P2 视觉增强（待点名）
+### P2 视觉增强（已完成 2/4，其余待点名）
 
-- Dock 内按项目分组折叠（多项目并发时先显示计数，展开看 lane）；
-- 全局 lane 的聚合百分比/速度（仅在能拿到可信总量时做，拿不到不估算）；
-- 卡片内 lane 与 Dock 的「同一操作高亮联动」；
-- 统计链接审计改为可等待 Promise 后接入 lane。
+- [x] Dock 内按项目分组折叠（已完成：≥2 个项目才折叠，单项目保持单行平铺；组头报「项目名 + 计数」，
+      展开才渲染 lane；标题计数始终报真实总数；项目收工后清掉展开态）；
+- [ ] 全局 lane 的聚合百分比/速度（仅在能拿到可信总量时做，拿不到不估算）；
+- [x] 卡片内 lane 与 Dock 的「同一操作高亮联动」（已完成：`scope + lane.id` 精确匹配 + 组头通配键，
+      跨项目同名 id 不误亮；全局 lane 无 scope 不参与）；
+- [ ] 统计链接审计改为可等待 Promise 后接入 lane。
 
 ## 5. 接口与跨仓边界
 
 - `RemoteOpOptions` / `RemoteProgressEvent` 不变；`onStage` 复用 `PipelineStageKey`，不新增事件总线。
 - `RepoCleanOps.scan` 的 `onStage` 与 `GitPushManager.scanRepoObjects` 都是**可选尾参**，旧调用零改动。
-- `PipelineDock` 仅桌面端根组件使用；`OpPipeline` 的 `compact` / `showDetail` 是可选 props，插件侧可整文件同步。
+- `PipelineDock` 只由各端根组件使用；`OpPipeline` 的 `compact` / `showDetail` / `scope` 都是可选 props，
+  两侧可整文件同步（`scope` 未传时退化为无联动）。
 - `index.vue`、`GitPushManager.ts` 两侧结构已分叉：只做方法级补丁，不整文件覆盖。
 - 插件同步必须在 P1 桌面验证通过后单独征求确认；未确认前不修改插件任何文件。
 
@@ -180,6 +189,8 @@ pnpm gate:it
 5. Tag 推送：多远程时出现单 lane（项目内），失败仍弹原有错误提示。
 6. 多卡片同时操作：Dock 显示带项目名的 compact lane；卡片内仍显示自己的完整 lane。
 7. 系统开启「减少动态效果」：连接线/圆点停止动画，阶段与详情仍可读。
+8. 两个项目并发时：Dock 出现两行折叠组头且默认收起；点开各自展开自己的 lane，标题计数不变。
+9. 悬停卡片内 lane：Dock 对应 lane（已展开）或项目组头（折叠态）点亮；反之悬停 Dock lane 时卡片内同一条 lane 点亮。
 
 ## 7. 执行记录
 
@@ -190,3 +201,6 @@ pnpm gate:it
 | 2026-11-25 | P1 | 统计刷新、提交分析/行数统计、代码报告、仓库体检、Tag 推送接入真实 lane；分析/报告聚合阶段下沉到真实边界 | 全量单测 1027/1027；`pnpm build`、`smoke:app`、`gate:it` 全绿 |
 | 2026-11-25 | 视觉修正 | Dock 改为单行状态条（compact 隐藏阶段链、去掉重复计数 chip）；当前视图自己的全局任务不再进 Dock | typecheck / build / smoke / gate 全绿 |
 | 2026-11-25 | 跨仓 | 共享层与 i18n 已同步插件；保留 `../notify` 宿主路径与 JSON 槽注释；`index.vue` / `GitPushManager.ts` 方法级补丁 | 插件 `pnpm typecheck` + 111 文件 / 1445 用例通过；插件 `pnpm build` 交人工 |
+| 2026-12-05 | P2-1 | Dock 按项目分组折叠：≥2 个项目才折叠，单项目保持单行平铺；组头报「项目名 + 计数」，展开才渲染 lane；标题计数始终报真实总数 | `typecheck` / `build` / `smoke:app` 全绿；流水线单测 39/39；桌面端人工验收通过 |
+| 2026-12-05 | P2-3 | 卡片 ↔ Dock 联动高亮：`scope + lane.id` 精确匹配加上组头通配键；跨项目同名 id 不误亮，无 scope 的全局 lane 不参与 | 同上；`opPipeline.spec.ts` 新增 4 条联动用例 |
+| 2026-12-05 | 跨仓 | P2-1/P2-3 共享层与文案同步插件（`PipelineDock`、`OpPipeline`、`OutputPanel`、`ProjectCard`、`utils/opPipeline.ts`、`usePipelineHighlight.ts`、样式与 i18n 分片）；`OpPipeline.scss` 保留插件侧 `$s-px2` / `$c-warning` 写法 | 插件 `pnpm typecheck` 绿；全量 2200 用例 2195 passed / 5 skipped；插件 `pnpm build` 交人工 |

@@ -87,6 +87,7 @@ import { FileHistoryOps } from "./managers/FileHistoryOps"
 import { ImageDiffOps } from "./managers/ImageDiffOps"
 import { CommitApplyOps } from "./managers/CommitApplyOps"
 import { CommitSearchOps } from "./managers/CommitSearchOps"
+import { RebaseOps } from "./managers/RebaseOps"
 import type { CreateBranchOptions } from "./managers/BranchOps"
 import type { MergePreview, MergeStartResult } from "./managers/MergeOps"
 import type { CompareFileDiff, CompareSummary } from "./managers/CompareOps"
@@ -94,6 +95,7 @@ import type { FileBlameResult, FileHistoryResult, FilePatchResult } from "./mana
 import type { ImageDiffResult, ImageDiffTarget } from "./managers/ImageDiffOps"
 import type { CommitApplyResult } from "./managers/CommitApplyOps"
 import type { CommitSearchQuery, CommitSearchResult } from "./managers/CommitSearchOps"
+import type { RebaseSelection } from "./utils/rebasePlan"
 import { WriteJournal, journalLabel, parsePreWriteState } from "./managers/WriteJournal"
 import type { PreWriteState } from "./managers/WriteJournal"
 import { loadIndexedCommitLog, logIndexCall } from "./managers/IndexedCommitLogOps"
@@ -142,6 +144,8 @@ export class GitPushManager {
   private repoOps: RepoOps
   private commitApplyOps: CommitApplyOps
   private commitSearchOps: CommitSearchOps
+  /** 交互式变基（F16：线性区间重排 / squash / fixup / reword / drop） */
+  private rebaseOps: RebaseOps
   private commitMsgGen: CommitMsgGenerator
   private reportOps: ReportOps
   /** BFG 运行时层（Java 探测 + jar 下载 + 进程执行） */
@@ -213,6 +217,7 @@ export class GitPushManager {
     this.repoOps = new RepoOps(this.executor)
     this.commitApplyOps = new CommitApplyOps(this.executor, this.repoOps)
     this.commitSearchOps = new CommitSearchOps(this.executor)
+    this.rebaseOps = new RebaseOps(this.executor, this.worktreeOps)
     this.commitMsgGen = new CommitMsgGenerator(plugin, this.executor, this.worktreeOps, this.storage)
     this.reportOps = new ReportOps(this.executor)
     this.bfgOps = new BfgOps(plugin, { load: () => this.storage.bfgPrefs.loadOrDefault() })
@@ -1454,6 +1459,28 @@ export class GitPushManager {
   /** 目标提交是否为当前 HEAD 的祖先（删除提交弹窗前置校验用；hash 支持短/完整） */
   async isAncestorOfHead(projectPath: string, hash: string): Promise<boolean> {
     return this.worktreeOps.isAncestorOfHead(projectPath, hash)
+  }
+
+  /**
+   * 交互式变基（F16）：在 targetHash..HEAD 的线性区间内重排 / squash / fixup / reword / drop。
+   *
+   * 写锁串行；历史改写后失效推送状态缓存与提交索引（与 rewriteCommitMessage /
+   * dropCommit 同口径，避免旧提交残留在报告与 ahead 计数里）。
+   *
+   * @param targetHash 区间最老提交（其父提交作为变基基准）
+   * @param selection 用户选择，数组顺序即新顺序（oldest → newest）
+   */
+  async rebaseCommits(
+    projectPath: string,
+    targetHash: string,
+    selection: RebaseSelection[],
+    onProgress?: (current: number, total: number) => void,
+  ): Promise<string> {
+    const result = await this.writeLock.runExclusive(projectPath, () =>
+      this.rebaseOps.run(projectPath, targetHash, selection, onProgress))
+    void this.invalidatePushStatusCacheByPath(projectPath)
+    await this.invalidateCommitIndexAfterRewrite(projectPath)
+    return result
   }
 
   // ── 仓库元操作（RepoOps；写操作经项目级写锁串行）──

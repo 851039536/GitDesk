@@ -275,6 +275,7 @@ GitDesk 目前的定位是「多仓库推送看板 + 变更审阅 + 代码治理
 
 #### F16 交互式 rebase
 
+- **状态**：两侧已实施并同步（2026-12-06）。`utils/rebasePlan.ts` 负责纯计划：校验 target→HEAD 为连续线性区间（拒绝合并提交/根提交），编译 pick / reword / squash / fixup / drop，并组合 squash 追加、fixup 丢弃的消息；`managers/RebaseOps.ts` 用仓库实时数据重建计划，原位置的提交复用原始 tree，重排/丢弃后改用临时 `GIT_INDEX_FILE` 将补丁 3-way 重放（冲突即中止且未改任何引用），最后交 `FastImportRewriter` 单进程导入 + CAS 更新 ref；新顶端 tree 变化时（drop 真正删改动）在“工作区必须干净”守卫下 `reset --hard` 同步工作区。日志格式与解析抽到 `managers/commitRecordParse.ts` 与 HistoryRewriter 共用。UI：LOG 行新增「交互式变基」入口，弹窗支持上下移排序、动作选择、reword 编辑完整 `%B`、bundle 自动备份与重建进度，区间上限 100 条。验收：`rebasePlan.spec.ts` 19 例、`rebase.git.spec.ts` 9 例（reword/squash/fixup/drop/重排/守卫）；桌面 typecheck、build、smoke:app、全量 153 文件 1559 例全绿；插件 typecheck 通过、定向 28 例 + i18n 覆盖 6 例全绿，插件 `pnpm build` 按约定交人工。同步方式：7 个新增共享文件与 HistoryRewriter / BranchCommitList.vue 整体复制（MD5 一致），GitPushManager / ProjectCard 方法级补丁，`BranchCommitList.scss` 仅加 `.bcl-rebase-btn` 两处（保留插件危险色写法），i18n 分片补 29 键后 `pnpm i18n:merge`。
 - **落点**：复用 `managers/HistoryRewriter.ts:116-154` 与 `FastImportRewriter.ts` 的计划模型，新增 squash/fixup/reword/reorder。
 - **边界**：fast-import 无法中途停下解冲突，只支持不跨 merge 的线性区间；强制 bundle 备份与中止恢复。
 - **风险**：计划执行失败后的 ref 恢复；Windows 不引入 `rebase -i` 编辑器垫片。

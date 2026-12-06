@@ -17,14 +17,37 @@ import {
 import {
   classifyWorkspaceFile,
   IMAGE_PREVIEW_LIMIT,
+  imageMimeForPath,
+  isImagePath,
   pickInitialWorkspaceFile,
   readWorkspaceFilePreviewAsync,
   readWorkspaceImageDataUrlAsync,
   resolveWorkspacePath,
   resolveWorkspaceRelative,
   TEXT_PREVIEW_LIMIT,
+  toDataUrl,
   workspaceFileIcon,
 } from "./workspaceFile"
+
+describe("imageMimeForPath / isImagePath", () => {
+  it("位图扩展名映射 MIME（大小写不敏感）", () => {
+    expect(imageMimeForPath("assets/logo.PNG")).toBe("image/png")
+    expect(imageMimeForPath("a/photo.jpeg")).toBe("image/jpeg")
+    expect(imageMimeForPath("a/b.gif")).toBe("image/gif")
+  })
+
+  it("svg 视为文本、其他扩展名不算图片", () => {
+    expect(imageMimeForPath("icon.svg")).toBeNull()
+    expect(imageMimeForPath("script.ts")).toBeNull()
+    expect(imageMimeForPath("README")).toBeNull()
+    expect(isImagePath("logo.webp")).toBe(true)
+    expect(isImagePath("logo.svg")).toBe(false)
+  })
+
+  it("toDataUrl 按 MIME 拼 base64", () => {
+    expect(toDataUrl("image/png", new Uint8Array([1, 2, 3]))).toBe("data:image/png;base64,AQID")
+  })
+})
 
 describe("classifyWorkspaceFile", () => {
   it("图片扩展名（大小写不敏感）归类为 image", () => {

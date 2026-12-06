@@ -153,6 +153,59 @@
         />
         <span>{{ i18n.loading }}</span>
       </div>
+      <!-- 图片：二进制且是位图时并排预览两版（取数失败/超限回退到可解释状态） -->
+      <div
+        v-else-if="isImageBinary"
+        class="wt-diff-image"
+      >
+        <div
+          v-if="imageLoading"
+          class="wt-diff-content wt-diff-loading"
+        >
+          <Icon
+            icon="mdi:loading"
+            height="12"
+            class="gp-spin"
+          />
+          <span>{{ i18n.loading }}</span>
+        </div>
+        <ImageDiff
+          v-else-if="imageDiff"
+          :i18n="i18n"
+          :file-path="file.path"
+          :old-path="file.oldPath"
+          :before="imageDiff.before"
+          :after="imageDiff.after"
+        />
+        <div
+          v-else
+          class="wt-diff-notice"
+          role="status"
+        >
+          <Icon
+            icon="mdi:alert-circle-outline"
+            height="12"
+          />
+          <span>{{ imageError || noticeText }}</span>
+          <Button
+            variant="ghost"
+            size="xsmall"
+            dense
+            :disabled="!projectPath"
+            @click.stop="handleOpenFolder"
+          >
+            {{ i18n.diffOpenFolder }}
+          </Button>
+          <Button
+            variant="ghost"
+            size="xsmall"
+            dense
+            @click.stop="loadImageDiff"
+          >
+            {{ i18n.diffRetry }}
+          </Button>
+        </div>
+      </div>
       <!-- 二进制 / 超限 / 失败：给可解释状态，不再只是空白内容区 -->
       <div
         v-else-if="effectiveStatus === 'binary' || effectiveStatus === 'tooLarge' || effectiveStatus === 'error'"
@@ -315,10 +368,12 @@
 // gitPush 审阅流单文件段（自含折叠 / 范围切换 / 复制；行解析与渲染交给共享 DiffLines）
 import type { DiffHunkAction, DiffStatus, FileChange } from "../../types"
 import type { DiffLayout } from "../../utils"
+import type { ImageSide } from "../../managers/ImageDiffOps"
 import { Icon } from "@iconify/vue"
 import { showMessage } from "siyuan"
 import {
   computed,
+  inject,
   onUnmounted,
   ref,
   watch,
@@ -328,7 +383,9 @@ import Divider from "@/components/Divider.vue"
 import IconWrapper from "@/components/IconWrapper.vue"
 import { copyToClipboard } from "@/utils/domUtils"
 import { openFolderInExplorer } from "@/utils/electronDialog"
+import { getErrorMessage } from "@/utils/stringUtils"
 import { TimerRegistry } from "@/utils/timerRegistry"
+import { CARD_SERVICES_KEY } from "../../types"
 import {
   countRawDiffLines,
   detectBinaryDiff,
@@ -342,7 +399,9 @@ import {
 } from "../../utils"
 import { buildHunkPatch, buildSelectedPatch } from "../../utils/hunkPatch"
 import { parsePatch } from "../../utils/patchModel"
+import { isImagePath } from "../../utils/workspaceFile"
 import DiffLines from "../common/DiffLines.vue"
+import ImageDiff from "../common/ImageDiff.vue"
 
 const props = defineProps<{
   i18n: Record<string, any>
@@ -491,6 +550,46 @@ const noticeText = computed(() => {
   if (effectiveStatus.value === "tooLarge") return props.i18n.diffTooLargeNotice
   return props.i18n.diffLoadFailed
 })
+
+// ── 图片差异（F10）：二进制且是位图时，改为并排预览两版图片 ──
+const cardServices = inject(CARD_SERVICES_KEY, null)
+
+/** 是否走图片对比：只在识别为位图时启用（svg 是文本 diff，不在此列） */
+const isImageBinary = computed(() => effectiveStatus.value === "binary" && isImagePath(props.file.path))
+
+const imageDiff = ref<{ before: ImageSide, after: ImageSide } | null>(null)
+const imageLoading = ref(false)
+const imageError = ref("")
+let imageSeq = 0
+
+async function loadImageDiff() {
+  const services = cardServices
+  if (!services || !isImageBinary.value) return
+  const seq = ++imageSeq
+  imageLoading.value = true
+  imageError.value = ""
+  try {
+    const result = await services.manager.diffChangeImages(props.projectPath, {
+      path: props.file.path,
+      oldPath: props.file.oldPath,
+      scope: props.scope,
+    })
+    if (seq === imageSeq) imageDiff.value = result
+  } catch (e) {
+    if (seq === imageSeq) imageError.value = getErrorMessage(e) || String(e)
+  } finally {
+    if (seq === imageSeq) imageLoading.value = false
+  }
+}
+
+// 换文件/换范围先清空旧图；展开且是图片时再取数（折叠态不读盘）
+watch([() => props.file.path, () => props.scope, isImageBinary, collapsed], () => {
+  imageSeq++
+  imageDiff.value = null
+  imageError.value = ""
+  imageLoading.value = false
+  if (!collapsed.value && isImageBinary.value) void loadImageDiff()
+}, { immediate: true })
 
 /**
  * 当前段的单文件补丁模型（按块操作的补丁源）。

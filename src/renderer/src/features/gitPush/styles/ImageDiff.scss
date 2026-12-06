@@ -1,0 +1,76 @@
+@use "@/variables.scss" as *;
+@use "./mixins" as *;
+
+// gitPush 图片差异：两栏并排，图片按可用高度缩放，不撑破审阅流
+
+.gp-imgdiff {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: $s-2;
+  padding: $s-1 0;
+}
+
+.gp-imgdiff__pane {
+  display: flex;
+  flex-direction: column;
+  gap: $s-px2;
+  min-width: 0;
+}
+
+.gp-imgdiff__label {
+  display: flex;
+  align-items: baseline;
+  gap: $s-1;
+  min-width: 0;
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.65;
+}
+
+.gp-imgdiff__path {
+  min-width: 0;
+  font-family: $ff-mono;
+  @include text-ellipsis;
+}
+
+.gp-imgdiff__size {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.gp-imgdiff__frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 96px;
+  max-height: 46vh;
+  padding: $s-1;
+  overflow: auto;
+  border: 1px solid var(--b3-border-color);
+  border-radius: $r-sm;
+  // 棋盘格底：透明 PNG 也能看出边界
+  background-image:
+    linear-gradient(45deg, var(--b3-border-color) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--b3-border-color) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--b3-border-color) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--b3-border-color) 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+
+  img {
+    max-width: 100%;
+    max-height: 44vh;
+    object-fit: contain;
+    display: block;
+  }
+}
+
+.gp-imgdiff__missing {
+  font-size: $t-2xs;
+  color: var(--b3-theme-on-surface);
+  opacity: 0.6;
+  text-align: center;
+  padding: $s-2;
+}

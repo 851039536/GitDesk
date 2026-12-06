@@ -142,6 +142,19 @@ export function workspaceFileIcon(path: string): string {
   return EXT_ICONS[extname(name)] ?? "mdi:file-outline"
 }
 
+/**
+ * 图片扩展名 → MIME；非图片返回 null。
+ * 与预览一致：svg 视为文本（走代码 diff），不在此列，避免把可执行脚本当图片内联。
+ */
+export function imageMimeForPath(filePath: string): string | null {
+  return IMAGE_MIME[extname(filePath)] ?? null
+}
+
+/** 文件是否为可并排预览的位图（svg 不算） */
+export function isImagePath(filePath: string): boolean {
+  return imageMimeForPath(filePath) !== null
+}
+
 /** 文件大类：图片 / Markdown / 其余按文本处理（二进制在执行期嗅探） */
 export function classifyWorkspaceFile(path: string): WorkspaceFileKind {
   const ext = extname(path)
@@ -160,7 +173,7 @@ function isBinaryBuffer(buf: Uint8Array): boolean {
 }
 
 /** 字节内容 → data URL（图片预览与 Markdown 内联图片共用） */
-function toDataUrl(mime: string, buf: Uint8Array): string {
+export function toDataUrl(mime: string, buf: Uint8Array): string {
   return `data:${mime};base64,${Buffer.from(buf).toString("base64")}`
 }
 

@@ -3,7 +3,7 @@
 > 梳理日期：2026-11-23
 > 梳理对象：`src/renderer/src/features/gitPush/**`、`src/main/**`、`src/preload/**`、`src/shared/**`
 > 梳理方式：对照同类 Git 客户端的能力清单，静态阅读现有 manager / composable / 组件 / 宿主桥接，核对可复用的命令通道与存储能力
-> 状态：**F0.1–F0.3 已同步插件；F0.4 / F0.5 / F6 已实施（2026-11-24，Toast 等共享件已同步插件）；F5 冲突逐块解决已实施（e5b92d0）；F1 hunk/行级暂存已实施（2026-12-05，两侧同步）；F2 分支生命周期、F3 Amend 并入暂存已实施（2026-12-06，两侧同步）；F4 本地合并已实施（2026-12-06，两侧同步）；F8 分支/提交对比已实施（2026-12-06，两侧同步）；F7 提交图已实施（2026-12-06，两侧同步）；F9 文件历史与 blame 已实施（2026-12-06，两侧同步）；其余待按需领取。** 本文档只做能力盘点、依赖排序与验收口径，不代表开发承诺；后续由用户按 ID 领取。
+> 状态：**F0.1–F0.3 已同步插件；F0.4 / F0.5 / F6 已实施（2026-11-24，Toast 等共享件已同步插件）；F5 冲突逐块解决已实施（e5b92d0）；F1 hunk/行级暂存已实施（2026-12-05，两侧同步）；F2 分支生命周期、F3 Amend 并入暂存已实施（2026-12-06，两侧同步）；F4 本地合并已实施（2026-12-06，两侧同步）；F8 分支/提交对比已实施（2026-12-06，两侧同步）；F7 提交图已实施（2026-12-06，两侧同步）；F9 文件历史与 blame 已实施（2026-12-06，两侧同步）；F10 图片/二进制 diff 已实施（2026-12-06，仅桌面）；F15 cherry-pick / revert / 提交搜索已实施（2026-12-06，两侧同步）；其余待按需领取。** 本文档只做能力盘点、依赖排序与验收口径，不代表开发承诺；后续由用户按 ID 领取。
 
 ## 0. 结论摘要
 
@@ -223,6 +223,7 @@ GitDesk 目前的定位是「多仓库推送看板 + 变更审阅 + 代码治理
 - **风险**：大文件/动图；旧版本 blob 不存在；工作区未跟踪图片的基线处理。
 - **验收**：`imageDiff.git.spec.ts`（blob 提取与大小限制）；手工验证 PNG/SVG/GIF。
 - **跨仓**：仅桌面。工作量 M。
+- **状态**：桌面端已实施（2026-12-06）。新增 `managers/ImageDiffOps.ts`（`diffChangeImages`，只读）、`components/common/ImageDiff.vue` + `styles/ImageDiff.scss`，`utils/workspaceFile` 导出 `imageMimeForPath` / `isImagePath` / `toDataUrl` 供复用。接入点：`DiffFileSection` 判定为「二进制且是位图」时，用并排两栏替换原来的二进制提示；其他二进制仍走可解释提示 + 打开文件夹。取数口径：已暂存 = `HEAD:<oldPath|path>` → `:<path>`（index）；未暂存 = `:<oldPath|path>` → 工作区文件；重命名用旧路径取「修改前」。安全与边界：`cat-file -s` 先查大小（上限 8 MB，超过直接标 tooLarge，不把内容读进内存），再用 `execGitStreaming(["show", spec])` 取原始字节拼 data URL；CSP 仅允许 `data:`/`blob:`，一律走 `<img>`（svg 仍按文本 diff，不进图片通道）。新增/删除文件缺失的一侧显示「该版本没有此文件」；读取失败可重试。验收：新增 10 例（workspaceFile 图片映射 3 / imageDiff.git 6 + 非图片拒绝 1）；桌面 typecheck、gitPush 全量 144 文件 1498 例、build、smoke:app 通过；SVG/GIF 等真实图片按约定交人工验证。
 
 ### 3.3 第三层：平台协作（仅桌面）
 
@@ -270,6 +271,7 @@ GitDesk 目前的定位是「多仓库推送看板 + 变更审阅 + 代码治理
 - **风险**：冲突、空拣选、顺序；pickaxe 在大仓库的耗时；备份策略。
 - **验收**：`cherryPick.git.spec.ts`、`revert.git.spec.ts`、`commitSearch.git.spec.ts`。
 - **跨仓**：可同步（需同意）。工作量 M。
+- **状态**：两侧已实施并同步（2026-12-06）。新增 `managers/CommitApplyOps.ts`（`cherryPick` / `revert`，写锁由门面包）、`managers/CommitSearchOps.ts`（`searchCommits`，只读）、`components/ListView/CommitSearchDialog.vue` + `styles/CommitSearchDialog.scss`；`RepoOps` 增加 `continueConflictOperation`（merge → `commit --no-edit`，cherry-pick / revert / rebase → 各自 `--continue`，统一注入 `GIT_EDITOR=true` 防桌面端无交互终端挂起），`getConflictOpType` 转为 public 供前置守卫复用。UI：LOG 行内新增「拣选 / 还原」（悬停浮现，二次确认后才执行），冲突区「继续」按钮按操作类型切换文案（继续合并 / 继续拣选 / 继续还原 / 继续变基），原「需在终端执行 --continue」的提示同步改为界面可完成。搜索入口在 LOG 搜索栏，按提交信息 / 作者 / 代码内容（`-S`）/ 起止时间检索，至少一个条件，结果条数默认 200、上限 500。守卫口径：提交必须存在、拒绝 merge 提交（需 `-m` 主线）、工作区必须干净、已有进行中的合并/拣选/回滚操作时拒绝；失败后按 CHERRY_PICK_HEAD / REVERT_HEAD 判断冲突态并回传冲突文件。验收：新增 17 例（cherry-pick 5 / revert 3 / 搜索 5 / i18n 4），覆盖 `-x` 来源记录、冲突中止与继续、merge/脏工作区守卫、信息/作者/pickaxe/空查询/条数上限；桌面 typecheck、gitPush 全量 147 文件 1511 例、build、smoke:app 通过；插件 typecheck 通过、定向 19 例全绿，插件 `pnpm build` 按约定交人工。同步方式：新文件与 HEAD 一致的 6 个文件整体复制，`GitPushManager` / `index.vue` / `ProjectCard.vue` 方法级补丁，`BranchCommitList.scss` 只搬新增块（保留插件危险色写法）；插件 `showMessage` 类型只接受 info/error，冲突提示在插件侧用 info（桌面用 warning），属宿主垫片差异。未做区间拣选（`A^..B`）与搜索结果的提交图联动，留待后续增量。
 
 #### F16 交互式 rebase
 

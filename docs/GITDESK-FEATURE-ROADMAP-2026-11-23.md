@@ -3,7 +3,7 @@
 > 梳理日期：2026-11-23
 > 梳理对象：`src/renderer/src/features/gitPush/**`、`src/main/**`、`src/preload/**`、`src/shared/**`
 > 梳理方式：对照同类 Git 客户端的能力清单，静态阅读现有 manager / composable / 组件 / 宿主桥接，核对可复用的命令通道与存储能力
-> 状态：**F0.1–F0.3 已同步插件；F0.4 / F0.5 / F6 已实施（2026-11-24，Toast 等共享件已同步插件）；F5 冲突逐块解决已实施（e5b92d0）；F1 hunk/行级暂存已实施（2026-12-05，两侧同步）；F2 分支生命周期、F3 Amend 并入暂存已实施（2026-12-06，两侧同步）；F4 本地合并已实施（2026-12-06，两侧同步）；其余待按需领取。** 本文档只做能力盘点、依赖排序与验收口径，不代表开发承诺；后续由用户按 ID 领取。
+> 状态：**F0.1–F0.3 已同步插件；F0.4 / F0.5 / F6 已实施（2026-11-24，Toast 等共享件已同步插件）；F5 冲突逐块解决已实施（e5b92d0）；F1 hunk/行级暂存已实施（2026-12-05，两侧同步）；F2 分支生命周期、F3 Amend 并入暂存已实施（2026-12-06，两侧同步）；F4 本地合并已实施（2026-12-06，两侧同步）；F8 分支/提交对比已实施（2026-12-06，两侧同步）；其余待按需领取。** 本文档只做能力盘点、依赖排序与验收口径，不代表开发承诺；后续由用户按 ID 领取。
 
 ## 0. 结论摘要
 
@@ -202,6 +202,7 @@ GitDesk 目前的定位是「多仓库推送看板 + 变更审阅 + 代码治理
 - **风险**：无 merge-base；大 diff 复用现有超限降级；同名文件重命名。
 - **验收**：`compareArgs.spec.ts`、`compare.git.spec.ts`。
 - **跨仓**：可同步（需同意）。工作量 M。
+- **状态**：两侧已实施并同步（2026-12-06）。新增 `utils/compareParse.ts`（`parseCompareLog` / `parseNameStatus`）、`managers/CompareOps.ts`（`compareRefs` / `compareFile`，只读、不走写锁）、`components/ListView/CompareDialog.vue` + `styles/CompareDialog.scss`；`utils/gitDiffArgs.ts` 增加 `buildCompareRange` / `buildCompareDiffArgs` / `buildCompareLogArgs`。语义取舍：文件差异用三点 `A...B`（自共同祖先，与 GitHub compare 口径一致），提交列表用两点 `A..B`（B 独有提交），两者不混用；`git diff` 显式带 `-M` 防用户 `diff.renames=false` 把改名拆成 A/D。入口：分支管理弹窗每行新增「与当前分支对比」，`CardHeader` 平级挂载 `CompareDialog`（左侧提交 + 文件清单，右侧 `DiffLines` 逐文件补丁，binary/tooLarge/empty 分别提示）。空文本、二进制、超限均降级为可解释状态；两个 ref 相同时返回空结果而非报错。验收：新增 21 例（compareArgs 8 / compareParse 7 / compare.git 6）；桌面 typecheck、gitPush 全量 139 文件 1461 例全绿；插件 typecheck 通过、定向 21 例全绿，插件 `pnpm build` 按约定交人工。同步方式：新增文件整体复制，`gitDiffArgs` / `BranchManageDialog` / `CardHeader` / `useGitOps` / `useGitPush` / `cardServices` 按同一补丁搬（HEAD 两侧字节一致），`GitPushManager` / `index.vue` 做方法级补丁，插件 i18n 分片补 5 键中英文后 `pnpm i18n:merge`。
 
 #### F9 文件历史与 blame
 

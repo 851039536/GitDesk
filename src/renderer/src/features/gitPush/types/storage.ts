@@ -501,6 +501,8 @@ export interface BranchInfo {
   name: string
   /** 是否为当前分支 */
   current: boolean
+  /** 上游短名（如 `origin/main`）；未设置上游为空串 */
+  upstream?: string
 }
 
 /** 扫描到的 Git 仓库 */

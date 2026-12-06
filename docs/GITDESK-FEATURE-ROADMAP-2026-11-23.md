@@ -3,7 +3,7 @@
 > 梳理日期：2026-11-23
 > 梳理对象：`src/renderer/src/features/gitPush/**`、`src/main/**`、`src/preload/**`、`src/shared/**`
 > 梳理方式：对照同类 Git 客户端的能力清单，静态阅读现有 manager / composable / 组件 / 宿主桥接，核对可复用的命令通道与存储能力
-> 状态：**F0.1–F0.3 已同步插件；F0.4 / F0.5 / F6 已实施（2026-11-24，Toast 等共享件已同步插件）；F5 冲突逐块解决已实施（e5b92d0）；F1 hunk/行级暂存已实施（2026-12-05，两侧同步）；其余待按需领取。** 本文档只做能力盘点、依赖排序与验收口径，不代表开发承诺；后续由用户按 ID 领取。
+> 状态：**F0.1–F0.3 已同步插件；F0.4 / F0.5 / F6 已实施（2026-11-24，Toast 等共享件已同步插件）；F5 冲突逐块解决已实施（e5b92d0）；F1 hunk/行级暂存已实施（2026-12-05，两侧同步）；F2 分支生命周期、F3 Amend 并入暂存已实施（2026-12-06，两侧同步）；其余待按需领取。** 本文档只做能力盘点、依赖排序与验收口径，不代表开发承诺；后续由用户按 ID 领取。
 
 ## 0. 结论摘要
 
@@ -135,6 +135,7 @@ GitDesk 目前的定位是「多仓库推送看板 + 变更审阅 + 代码治理
 
 #### F2 分支生命周期
 
+- **状态**：已实施（2026-12-06，两侧同步）。新增 `managers/BranchOps.ts`：`check-ref-format --branch` 预校验 + 重名/起始点校验，`branch` / `checkout -b`（切换前一次 `status --porcelain` 脏工作区守卫）、`branch -m`、`--set-upstream-to`（要求远程跟踪 ref 已存在）；门面过写锁，创建并切换沿用 `switchBranch` 的 `markWrite + setBranch + 强制重载`。UI：`BranchManageDialog.vue` 增加新建 / 重命名 / 设置上游（行内编辑，不嵌套遮罩），新增 `BranchCreateDialog.vue`；`BranchInfo` 增加可选 `upstream` 并在行尾展示。验收：`branchLifecycle.git.spec.ts` 10 例；桌面 134 文件 / 1428 例、插件定向 3 文件 / 130 例全绿。
 - **目标**：新建、新建并切换、从指定提交/Tag 建分支、重命名、设置 upstream。
 - **落点**：新增 `managers/BranchOps.ts`；门面增加 `createBranch/renameBranch/setBranchUpstream`；UI 扩展 `BranchManageDialog.vue`，新增 `BranchCreateDialog.vue`；成功后按 `useGitOps.ts:85-103` 的模式失效 `branch/log/branches/pushStatus`。
 - **git**：`git check-ref-format --branch <name>` 预校验；`git branch <name> <start>`；`git checkout -b <name> <start>`（复用脏工作区守卫）；`git branch -m <old> <new>`；`git branch --set-upstream-to=<remote>/<branch>`（先 `rev-parse --verify`）。
@@ -144,6 +145,7 @@ GitDesk 目前的定位是「多仓库推送看板 + 变更审阅 + 代码治理
 
 #### F3 Amend 并入暂存内容
 
+- **状态**：已实施（2026-12-06，两侧同步）。`WorktreeOps.amendCommit(projectPath, message | null)`：空消息走 `--no-edit`，有消息走 stdin `-F -`；守卫 unborn HEAD 与 `MERGE_HEAD` / `CHERRY_PICK_HEAD` / `REVERT_HEAD`。门面过写锁；`useGitOps` 与 `doCommit` 同口径刷新并失效 `log/logStats`；UI 在提交表单增加「并入上次提交」，始终二次确认（重写哈希，已推送需 force push）。验收：`amend.git.spec.ts` 5 例；桌面 135 文件 / 1433 例、插件定向 2 文件 / 11 例全绿。amend 刻意不写撤销日志：它改写 HEAD 而非新增操作。
 - **目标**：把已暂存改动并入上一次提交，可选改写提交信息。
 - **落点**：`WorktreeOps.amendCommit(projectPath, message | null)`；消息不变用 `git commit --amend --no-edit`，否则 `git commit --amend -F -`（stdin）；门面上锁。
 - **守卫**：`MERGE_HEAD`/`CHERRY_PICK_HEAD` 存在时拒绝；HEAD 已在 upstream 时警告（会重写已发布历史）。

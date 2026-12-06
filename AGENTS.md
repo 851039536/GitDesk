@@ -225,6 +225,19 @@ Tabs 等，可整目录复制到别的 Vue 项目）；`features/gitPush/compone
 `src/_variables.scss`、`src/config/icons.ts` 都只是转发壳，改它们等于白改 ——
 见 `components/kit/README.md` 的约束清单。
 
+**11. 卡片内弹窗一律 `Teleport to="body"`，标题栏用自定义 `#header`。**
+卡片/面板存在 `overflow: hidden` 与缩放层级，未 Teleport 的遮罩在部分宿主席位下会被裁，
+表现就是「窗体顶部缺失 / 贴边 / 像被切掉一半」。新增或改动弹窗必须同时满足：
+
+- 根节点包 `<Teleport to="body">`；`Dialog` 设 `:closable="false"`，在 `#header` 插槽里
+  自己排「图标 + 标题 + 关键上下文（路径 / 区间等）+ 关闭按钮」，不要依赖默认标题栏；
+- 标题 `flex-shrink: 0`，上下文 `min-width: 0` + `@include text-ellipsis`，长路径不得把标题挤换行；
+- 内容宽度超过 `large` 档 680px 时，用内联 `:style="{ '--si-dialog-width': 'min(Npx, 94vw)' }"`
+  覆盖，不要改 `Dialog` 全局档位；
+- 验收时按 400px 窄 Dock 与 100% 宽度各看一次：顶部完整、关闭按钮可见、标题不换行、内容不横向溢出。
+
+参考实现：`FileHistoryDialog.vue`、`RebaseDialog.vue`。
+
 ## 代码风格
 
 照现有代码来，别按通用偏好改写：
@@ -264,4 +277,5 @@ Tabs 等，可整目录复制到别的 Vue 项目）；`features/gitPush/compone
 - 新增公共组件忘了 `import "./kit/theme"` 副作用，样式在无宿主注入时全裸。
 - 往 `src/_variables.scss` 加 Token —— 那是转发壳，加在 `kit/variables.scss`。
 - 在渲染进程 `import` 远程资源或 `file://` 之外的页面，会被 CSP 与导航拦截挡掉。
+- 卡片内新增弹窗忘了 `Teleport to="body"` 或用默认标题栏 —— 顶部会被裁/贴边，见「硬性约定 11」。
 - 手改 `out/` 或 `release/` 里的东西 —— 都是构建产物（已 gitignore），改了下次构建就没了。

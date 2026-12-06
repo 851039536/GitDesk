@@ -3,7 +3,7 @@
 > 梳理日期：2026-11-23
 > 梳理对象：`src/renderer/src/features/gitPush/**`、`src/main/**`、`src/preload/**`、`src/shared/**`
 > 梳理方式：对照同类 Git 客户端的能力清单，静态阅读现有 manager / composable / 组件 / 宿主桥接，核对可复用的命令通道与存储能力
-> 状态：**F0.1–F0.3 已同步插件；F0.4 / F0.5 / F6 已实施（2026-11-24，Toast 等共享件已同步插件）；F5 冲突逐块解决已实施（e5b92d0）；F1 hunk/行级暂存已实施（2026-12-05，两侧同步）；F2 分支生命周期、F3 Amend 并入暂存已实施（2026-12-06，两侧同步）；F4 本地合并已实施（2026-12-06，两侧同步）；F8 分支/提交对比已实施（2026-12-06，两侧同步）；F7 提交图已实施（2026-12-06，两侧同步）；其余待按需领取。** 本文档只做能力盘点、依赖排序与验收口径，不代表开发承诺；后续由用户按 ID 领取。
+> 状态：**F0.1–F0.3 已同步插件；F0.4 / F0.5 / F6 已实施（2026-11-24，Toast 等共享件已同步插件）；F5 冲突逐块解决已实施（e5b92d0）；F1 hunk/行级暂存已实施（2026-12-05，两侧同步）；F2 分支生命周期、F3 Amend 并入暂存已实施（2026-12-06，两侧同步）；F4 本地合并已实施（2026-12-06，两侧同步）；F8 分支/提交对比已实施（2026-12-06，两侧同步）；F7 提交图已实施（2026-12-06，两侧同步）；F9 文件历史与 blame 已实施（2026-12-06，两侧同步）；其余待按需领取。** 本文档只做能力盘点、依赖排序与验收口径，不代表开发承诺；后续由用户按 ID 领取。
 
 ## 0. 结论摘要
 
@@ -213,6 +213,7 @@ GitDesk 目前的定位是「多仓库推送看板 + 变更审阅 + 代码治理
 - **风险**：`--follow` 成本；编码/二进制；submodule 条目；超大文件响应时间。
 - **验收**：`blameParse.spec.ts`、`fileHistory.git.spec.ts`（重命名跟随）。
 - **跨仓**：可同步（需同意）。工作量 L。
+- **状态**：两侧已实施并同步（2026-12-06）。新增 `utils/blameParse.ts`（porcelain 逐行解析）、`utils/fileHistoryParse.ts`（`--follow --name-status` 解析，记录每条提交中的文件路径）、`managers/FileHistoryOps.ts`（`listFileHistory` / `blameFile` / `filePatch`，只读）、`components/ListView/FileHistoryDialog.vue` + `styles/FileHistoryDialog.scss`；入口在工作区文件预览头部的「文件历史」按钮，经 `WorkspaceFilePreview → WorkspaceExplorerMain → WorkspaceExplorerDialog` 透传。**弹窗必须与工作区 Dialog 平级渲染**：嵌在 Dialog 内部会受父级层叠上下文与内容区裁剪影响，顶部栏被遮住/错位（实测踩过）。取数口径：历史用 `git log --follow --max-count=200 --format=%x01%H%x00%s%x00%an%x00%aI --name-status`，每条记录带「该提交中的路径」（`R100 old new` 取 new，改名前的提交取旧路径）；blame 用 `git blame --line-porcelain -L 1,2000`（实测行数不足时 git 自动收敛，不报错）；点击历史提交用 `git show <hash> -- <该提交中的路径>` 取单文件补丁，右栏在「逐行归属 / 提交改动」间切换，补丁按 `hash:path` 缓存。空路径显式拒绝，未纳入版本控制的文件由 git 报错并转成可读文案。解析口径：porcelain 同一提交每行重复元数据，遇到 `\t` 前缀才落一条记录；`boundary` / `previous` / `filename` / `committer*` 忽略；未提交行（40 个 0）单独标色；CRLF 工作区带回的 `\r` 剥除。UI：左栏历史（hash / 标题 / 相对时间，可点击/键盘选中），右栏逐行归属（短 hash / 行号 / 内容，悬停看作者·时间·提交标题）或选中提交的 diff（沿用 `DiffLines`），大文件、历史截断、二进制/超限/空补丁分别提示。验收：新增 20 例（blameParse 6 / fileHistoryParse 4 / fileHistory.git 10，覆盖重命名跟随与路径映射、行级归属、行数上限、单文件补丁、未跟踪与空路径）；桌面 typecheck、gitPush 全量 143 文件 1489 例、build、smoke:app 通过；插件 typecheck 通过、定向 20 例全绿，插件 `pnpm build` 按约定交人工。同步方式：新增文件与 3 个工作区组件（HEAD 两侧字节一致）整体复制，`GitPushManager.ts` 做方法级补丁，插件 i18n 分片补 11 键中英文后 `pnpm i18n:merge`。
 
 #### F10 图片/二进制 diff
 

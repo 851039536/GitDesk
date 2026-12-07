@@ -26,6 +26,21 @@
         :disabled="scanning || batchRunning || pruning"
         @change="onThresholdChange"
       />
+      <!-- 体检前自动校验远程（默认关）：开启后单项目体检先 fetch --prune、再离线扫描。
+           title 挂在容器上：Checkbox 没有 title prop，禁用时悬停仍要能解释开关含义。 -->
+      <span
+        class="grcp-auto-prune"
+        :title="i18n.repoCleanAutoPruneTip"
+      >
+        <Checkbox
+          binary
+          size="xsmall"
+          :model-value="autoPruneRemote"
+          :label="i18n.repoCleanAutoPrune"
+          :disabled="scanning || batchRunning || pruning"
+          @update:model-value="emit('updateAutoPrune', !!$event)"
+        />
+      </span>
       <!-- 主操作：单项目体检 + 全部项目体检（次要）+ 历史清理（主色）。
            原实现把清理入口放在页面最底部，滚动列表时就看不见；这里是全视图唯一 CTA。 -->
       <div class="grcp-toolbar-actions">
@@ -93,6 +108,7 @@
 import type { GitProject, RepoScanResult } from "../../types"
 import { computed } from "vue"
 import Button from "@/components/Button.vue"
+import Checkbox from "@/components/Checkbox.vue"
 import Select from "@/components/Select.vue"
 import { formatBytes } from "@/utils/format"
 import { relativeTime } from "../../utils"
@@ -118,6 +134,8 @@ const props = defineProps<{
   batchProgress: { done: number, total: number }
   /** 远端引用复核（fetch --prune）进行中：期间禁用项目/阈值切换与各扫描入口 */
   pruning: boolean
+  /** 体检前是否自动 fetch --prune 全部远程（持久化偏好） */
+  autoPruneRemote: boolean
 }>()
 
 const emit = defineEmits<{
@@ -125,6 +143,7 @@ const emit = defineEmits<{
   runAll: []
   updateProject: [projectId: string]
   updateThreshold: [mb: number]
+  updateAutoPrune: [value: boolean]
   openWizard: []
 }>()
 

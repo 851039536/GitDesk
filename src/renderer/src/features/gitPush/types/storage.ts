@@ -665,7 +665,7 @@ const DEFAULT_COMMIT_FIX_PREFS: CommitFixPrefs = { preserveDate: true }
 const DEFAULT_DROP_COMMIT_PREFS: DropCommitPrefs = { autoBackup: true }
 
 /** 仓库清理视图偏好默认值（默认取第一个项目 + 10MB 阈值） */
-const DEFAULT_REPO_CLEAN_PREFS: RepoCleanPrefs = { projectId: "", thresholdMb: 10 }
+const DEFAULT_REPO_CLEAN_PREFS: RepoCleanPrefs = { projectId: "", thresholdMb: 10, autoPruneRemote: false }
 
 /** 全部项目体检缓存默认值（空结果；scannedAt 为空表示从未跑过） */
 const EMPTY_REPO_BATCH_CACHE: RepoBatchScanCache = { scannedAt: "", thresholdMb: 0, rows: [] }

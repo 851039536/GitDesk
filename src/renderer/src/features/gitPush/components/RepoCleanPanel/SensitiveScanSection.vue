@@ -39,8 +39,20 @@
           :disabled="busy"
           @click="emit('run', scope)"
         >{{ result ? i18n.repoCleanSecretRerun : i18n.repoCleanSecretRun }}</Button>
+        <!-- 手动复核远程：autoPrune 关闭时才有意义（开启时主扫描按钮已先 fetch --prune） -->
         <Button
-          v-else
+          v-if="!scanning && result && !autoPrune"
+          variant="ghost"
+          size="xsmall"
+          dense
+          icon="refresh"
+          :title="i18n.repoCleanSecretPruneTip"
+          :aria-label="i18n.repoCleanSecretPruneRun"
+          :disabled="busy || pruning"
+          @click="emit('prune', scope)"
+        />
+        <Button
+          v-else-if="scanning"
           variant="ghost"
           size="xsmall"
           dense
@@ -53,6 +65,18 @@
     <p class="grcp-secrets-intro">
       {{ i18n.repoCleanSecretIntro }}
     </p>
+
+    <!-- 远端校验失败：不阻断离线扫描，但必须让用户知道「远程状态未知」 -->
+    <div
+      v-if="pruneError"
+      class="grcp-error"
+    >
+      <Icon
+        icon="mdi:alert-circle-outline"
+        height="12"
+      />
+      <span>{{ pruneError }}</span>
+    </div>
 
     <!-- 扫描中：阶段文案 + 进度条 -->
     <div
@@ -111,6 +135,26 @@
           height="12"
         />
         <span>{{ fmt(i18n.repoCleanSecretSkippedLong, result.skippedLongLines ?? 0) }}</span>
+      </div>
+      <div
+        v-if="result && (result.skippedBinaryFiles ?? 0) > 0"
+        class="grcp-secrets-warning"
+      >
+        <Icon
+          icon="mdi:alert-circle-outline"
+          height="12"
+        />
+        <span>{{ fmt(i18n.repoCleanSecretSkippedBinary, result.skippedBinaryFiles ?? 0) }}</span>
+      </div>
+      <div
+        v-if="result && (result.skippedLargeFiles ?? 0) > 0"
+        class="grcp-secrets-warning grcp-secrets-warning--danger"
+      >
+        <Icon
+          icon="mdi:alert-circle-outline"
+          height="12"
+        />
+        <span>{{ fmt(i18n.repoCleanSecretSkippedLarge, result.skippedLargeFiles ?? 0) }}</span>
       </div>
       <div
         v-if="staleScope"
@@ -470,7 +514,7 @@
         <p
           v-if="result.scannedAt"
           class="grcp-secrets-last"
-        >{{ fmt(i18n.repoCleanSecretLastScan, relativeTime(result.scannedAt, i18n)) }}</p>
+        >{{ fmt(i18n.repoCleanSecretLastScan, relativeTime(result.scannedAt, i18n)) }} · {{ fmt(i18n.repoCleanSecretTook, formatDuration(result.durationMs)) }}</p>
       </template>
     </template>
   </section>
@@ -491,6 +535,7 @@ import { computed, ref, watch } from "vue"
 import { copyToClipboard } from "@/utils/domUtils"
 import { formatDate, formatDateTime, relativeTime } from "../../utils/format"
 import { fmtTemplate } from "../../utils/i18nFormat"
+import { formatDuration } from "../../utils/pipelineGraph"
 import { useKeyedCopyFeedback } from "../../composables/useCopyFeedback"
 import {
   SECRET_SCAN_RECENT_COMMITS,
@@ -518,11 +563,19 @@ const props = defineProps<{
   /** 刚跑完 BFG 清理：提示重新扫描 */
   staleAfterClean: boolean
   ignoredCount: number
+  /** 自动校验远程已开启：主扫描按钮已含 fetch --prune，不再单独显示复核按钮 */
+  autoPrune: boolean
+  /** 远端复核进行中 */
+  pruning: boolean
+  /** 远端复核失败原因（远程状态未知，但离线结果仍有效） */
+  pruneError: string
 }>()
 
 const emit = defineEmits<{
   run: [scope: SecretScanScope]
   cancel: []
+  /** 手动 fetch --prune 后重扫 */
+  prune: [scope: SecretScanScope]
   addFinding: [finding: SecretFinding]
   addSelected: [findings: SecretFinding[]]
   ignore: [id: string]

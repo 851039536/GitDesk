@@ -13,7 +13,7 @@
         :max-height="200"
         :filterable="projects.length >= 10"
         :filter-placeholder="i18n.searchPlaceholder"
-        :disabled="scanning || batchRunning"
+        :disabled="scanning || batchRunning || pruning"
         @change="onProjectChange"
       />
       <!-- 大文件阈值选择（tooltip："扫描大于该体积的文件"） -->
@@ -23,7 +23,7 @@
         size="xsmall"
         :options="thresholdOptions"
         :title="i18n.repoCleanThresholdTitle"
-        :disabled="scanning || batchRunning"
+        :disabled="scanning || batchRunning || pruning"
         @change="onThresholdChange"
       />
       <!-- 主操作：单项目体检 + 全部项目体检（次要）+ 历史清理（主色）。
@@ -37,7 +37,7 @@
           dense
           :icon="scanning ? 'loading' : 'magnify'"
           :loading="scanning"
-          :disabled="scanning || batchRunning"
+          :disabled="scanning || batchRunning || pruning"
           @click="emit('runScan')"
         >{{ scanned ? i18n.auditRerun : i18n.repoCleanRun }}</Button>
         <!-- 全部项目体检：逐个仓库只读扫描，列出哪些项目存在超阈值大文件（与单项目扫描互斥） -->
@@ -47,7 +47,7 @@
           dense
           icon="magnify"
           :loading="batchRunning"
-          :disabled="scanning || batchRunning"
+          :disabled="scanning || batchRunning || pruning"
           @click="emit('runAll')"
         >{{ batchRunning ? i18n.repoCleanBatchRunning : i18n.repoCleanBatchRun }}</Button>
         <Button
@@ -55,7 +55,7 @@
           size="xsmall"
           dense
           icon="databaseRemoveOutline"
-          :disabled="scanning || batchRunning"
+          :disabled="scanning || batchRunning || pruning"
           @click="emit('openWizard')"
         >{{ i18n.bfgOpenWizard }}</Button>
       </div>
@@ -116,6 +116,8 @@ const props = defineProps<{
   batchRunning: boolean
   /** 全部项目体检进度（已处理 / 总数） */
   batchProgress: { done: number, total: number }
+  /** 远端引用复核（fetch --prune）进行中：期间禁用项目/阈值切换与各扫描入口 */
+  pruning: boolean
 }>()
 
 const emit = defineEmits<{
@@ -145,6 +147,7 @@ const statusText = computed(() => {
     return fmtTemplate(props.i18n.repoCleanBatchProgress, props.batchProgress.done, props.batchProgress.total)
   }
   if (props.scanning) return props.i18n.repoCleanScanning
+  if (props.pruning) return props.i18n.repoCleanPruning
   const scannedAt = props.result?.scannedAt ?? ""
   if (scannedAt) return fmtTemplate(props.i18n.repoCleanLastScan, relativeTime(scannedAt, props.i18n))
   if (props.scanned) return props.i18n.repoCleanFailed

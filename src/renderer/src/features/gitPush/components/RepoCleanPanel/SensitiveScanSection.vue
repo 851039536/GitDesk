@@ -258,6 +258,21 @@
             @click="toggleExpanded(finding.id)"
           >
             <div class="grcp-secret-main">
+              <!-- 勾选加入计划：只有可自动处理的命中能选；不可处理的给出原因 -->
+              <span
+                class="grcp-secret-check"
+                :title="canClean(finding) ? i18n.repoCleanSecretSelectTip : i18n.repoCleanSecretManualTip"
+                @click.stop
+              >
+                <Checkbox
+                  binary
+                  size="xsmall"
+                  :model-value="selected.has(finding.id)"
+                  :disabled="!canClean(finding)"
+                  :aria-label="i18n.repoCleanSecretSelectRow"
+                  @update:model-value="toggleSelected(finding.id)"
+                />
+              </span>
               <Tag
                 :variant="severityVariant(finding.severity)"
                 size="xsmall"
@@ -418,14 +433,29 @@
         </div>
 
         <div class="grcp-secrets-footer">
-          <Button
+          <!-- 自定义批量：勾选当前筛选下可处理的命中后一次加入；全选/清空由左侧复选框控制 -->
+          <span
             v-if="addable.length > 0"
+            class="grcp-secret-check"
+            :title="i18n.repoCleanSecretSelectAll"
+          >
+            <Checkbox
+              binary
+              size="xsmall"
+              :model-value="allAddableSelected"
+              :indeterminate="selectedAddable.length > 0 && !allAddableSelected"
+              :label="fmt(i18n.repoCleanSecretSelectAll, addable.length)"
+              @update:model-value="toggleSelectAll"
+            />
+          </span>
+          <Button
+            v-if="selectedAddable.length > 0"
             variant="primary"
             size="xsmall"
             dense
             icon="databaseRemoveOutline"
-            @click="emit('addAll', addable)"
-          >{{ fmt(i18n.repoCleanSecretAddAll, addable.length) }}</Button>
+            @click="emit('addSelected', selectedAddable)"
+          >{{ fmt(i18n.repoCleanSecretAddSelected, selectedAddable.length) }}</Button>
           <Button
             v-if="ignoredCount > 0"
             variant="ghost"
@@ -470,6 +500,7 @@ import {
 import { secretCategoryLabel, secretRuleLabel, secretSeverityLabel } from "../../utils/secretRules"
 import HelpPopover from "../common/HelpPopover.vue"
 import Button from "@/components/Button.vue"
+import Checkbox from "@/components/Checkbox.vue"
 import ProgressBar from "@/components/ProgressBar.vue"
 import Select from "@/components/Select.vue"
 import Tag from "@/components/Tag.vue"
@@ -493,7 +524,7 @@ const emit = defineEmits<{
   run: [scope: SecretScanScope]
   cancel: []
   addFinding: [finding: SecretFinding]
-  addAll: [findings: SecretFinding[]]
+  addSelected: [findings: SecretFinding[]]
   ignore: [id: string]
   unignoreAll: []
   openCommitDiff: [finding: SecretFinding]
@@ -559,8 +590,37 @@ const filteredFindings = computed(() =>
     : props.findings.filter((finding) => finding.severity === severityFilter.value),
 )
 
-/** 可加入清理计划的命中（跟随当前筛选；全部加入只处理看得见的范围） */
+/** 可加入清理计划的命中（跟随当前筛选；批量加入只处理看得见的范围） */
 const addable = computed(() => filteredFindings.value.filter((finding) => canCleanFinding(finding)))
+
+/** 勾选集合（键 = finding id；与该命中是否可自动处理无关，渲染时再判 disabled） */
+const selected = ref<Set<string>>(new Set())
+
+/** 已勾选且当前可加入的命中（切换筛选/重扫会清空，避免加入看不见的项） */
+const selectedAddable = computed(() => addable.value.filter((finding) => selected.value.has(finding.id)))
+
+const allAddableSelected = computed(() =>
+  addable.value.length > 0 && selectedAddable.value.length === addable.value.length,
+)
+
+/** 勾选/取消单条（Set 需整体替换才触发响应） */
+function toggleSelected(id: string): void {
+  const next = new Set(selected.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  selected.value = next
+}
+
+/** 全选当前筛选下可处理的命中；已全选时再点即清空 */
+function toggleSelectAll(): void {
+  selected.value = allAddableSelected.value
+    ? new Set()
+    : new Set(addable.value.map((finding) => finding.id))
+}
+
+// 重扫/切换筛选后清空勾选：旧 id 可能已不存在，也避免把被筛掉的项带进计划
+watch(() => props.findings, () => { selected.value = new Set() })
+watch(severityFilter, () => { selected.value = new Set() })
 
 /** 某一档的口径说明（挂到筛选片与 Tag 的 title 上，避免只靠颜色分级） */
 function severityText(severity: SecretSeverity): string {

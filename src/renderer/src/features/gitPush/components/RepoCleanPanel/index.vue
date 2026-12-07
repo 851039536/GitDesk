@@ -173,7 +173,7 @@
       @run="runSecretScan"
       @cancel="cancelSecretScan"
       @add-finding="onAddSecretFinding"
-      @add-all="onAddAllSecrets"
+      @add-selected="onAddSelectedSecrets"
       @ignore="ignoreSecret"
       @unignore-all="unignoreAllSecrets"
       @open-commit-diff="openSecretCommitDiff"
@@ -756,8 +756,8 @@ function onAddSecretFinding(finding: SecretFinding) {
   addSecretFindings([finding])
 }
 
-/** 「全部加入清理计划」：只处理区块当前筛选出来、且可自动处理的命中 */
-function onAddAllSecrets(findings: SecretFinding[]) {
+/** 「加入所选」：只处理用户勾选、且区块已判定可自动处理的命中 */
+function onAddSelectedSecrets(findings: SecretFinding[]) {
   addSecretFindings(findings)
 }
 

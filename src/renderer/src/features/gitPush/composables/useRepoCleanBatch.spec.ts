@@ -141,9 +141,9 @@ describe("useRepoCleanBatch", () => {
     }
   })
 
-  it("取消：在飞与排队项目都落 canceled，已完成结果保留", async () => {
+  it("取消：在飞与排队项目都落 canceled，已完成结果保留，且不写缓存", async () => {
     let started = 0
-    const { manager } = makeManager(({ path, signal }) => new Promise<RepoScanResult>((resolve, reject) => {
+    const { manager, saves } = makeManager(({ path, signal }) => new Promise<RepoScanResult>((resolve, reject) => {
       started++
       // 第一个项目立即完成，便于断言「已完成结果保留」
       if (path.endsWith("a")) {
@@ -162,7 +162,8 @@ describe("useRepoCleanBatch", () => {
       const byId = new Map(batch.rows.value.map((row) => [row.projectId, row]))
       expect(byId.get("a")?.status).toBe("ok")
       expect(["b", "c", "d"].every((id) => byId.get(id)?.status === "canceled")).toBe(true)
-      // 取消后不得把 canceled 固化进缓存：只剩 a
+      // 半轮结果不能刷新缓存：否则下次启动会把「1/4 个项目」当成上次完整体检
+      expect(saves).toHaveLength(0)
       expect(started).toBeGreaterThan(0)
     } finally {
       scope.stop()
@@ -205,6 +206,7 @@ describe("useRepoCleanBatch", () => {
             topBlobPath: "",
             topBlobSize: 0,
             scannedAt: "2026-01-01T00:00:00.000Z",
+            thresholdMb: 5,
           },
         },
       ],
@@ -219,6 +221,29 @@ describe("useRepoCleanBatch", () => {
       expect(batch.stale.value).toBe(true)
 
       threshold.value = 5
+      expect(batch.stale.value).toBe(false)
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it("只重扫部分项目时保留混合阈值标记，全部对齐后才算不过期", async () => {
+    const { manager } = makeManager(async () => scanResult(1, 100))
+    const { batch, threshold, scope } = run(manager, [project("a"), project("b")], 10)
+    try {
+      await batch.runAll()
+      expect(batch.stale.value).toBe(false)
+
+      // 阈值改成 50：旧结果全部变成旧口径
+      threshold.value = 50
+      expect(batch.stale.value).toBe(true)
+
+      // 只重扫 a（新口径 50），b 仍是 10 —— 整轮仍是混合口径
+      batch.recordResult(project("a"), scanResult(1, 100))
+      expect(batch.stale.value).toBe(true)
+
+      // b 也用新口径重扫后才不再过期
+      batch.recordResult(project("b"), scanResult(1, 100))
       expect(batch.stale.value).toBe(false)
     } finally {
       scope.stop()

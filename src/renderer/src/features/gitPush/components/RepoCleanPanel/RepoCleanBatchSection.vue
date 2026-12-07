@@ -122,7 +122,7 @@ const props = defineProps<{
   progress: { done: number, total: number }
   stale: boolean
   summary: { total: number, affected: number }
-  /** 上一轮体检使用的阈值（stale 提示文案用，不是当前阈值） */
+  /** 当前阈值（stale 提示文案用：结果是逐行记录的，任何一行不等于它都算过期） */
   thresholdMb: number
 }>()
 

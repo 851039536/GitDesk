@@ -30,7 +30,7 @@ const STATUS_WEIGHT: Record<RepoBatchScanStatus, number> = {
 }
 
 /** 把一次体检结果压成可持久化的摘要（Top N 明细不落盘） */
-function toSummary(result: RepoScanResult): RepoBatchScanSummary {
+function toSummary(result: RepoScanResult, thresholdMb: number): RepoBatchScanSummary {
   const top = result.topBlobs[0]
   return {
     packSize: result.packSize,
@@ -40,6 +40,7 @@ function toSummary(result: RepoScanResult): RepoBatchScanSummary {
     topBlobPath: top?.path ?? "",
     topBlobSize: top?.size ?? 0,
     scannedAt: result.scannedAt,
+    thresholdMb,
   }
 }
 
@@ -57,19 +58,24 @@ export function useRepoCleanBatch(
   const rows = ref<RepoBatchScanRow[]>([])
   const running = ref(false)
   const progress = ref({ done: 0, total: 0 })
-  /** 缓存里那一轮的阈值（与当前阈值不同即提示「结果按上次口径」） */
-  const cachedThresholdMb = ref(0)
   /** 缓存里那一轮的完成时间 */
   const cachedAt = ref("")
   let controller: AbortController | null = null
   let cacheLoaded = false
 
-  /** 已展示结果是否过期（只比阈值；项目变更由 displayRows 过滤处理） */
-  const stale = computed(() =>
-    !running.value
-    && rows.value.some((row) => !!row.summary)
-    && cachedThresholdMb.value !== thresholdMb.value,
-  )
+  /**
+   * 已展示结果是否过期：逐行比较阈值。
+   *
+   * 不能只看 cache 顶层的 thresholdMb：批量体检跑到一半改阈值、或之后只重扫单个项目，
+   * 会出现「这一行是 50MB 口径、其余行是 10MB 口径」的混合结果，必须提示重扫。
+   * 只算仍在项目列表里的行（已删除项目的旧结果不应让整轮一直显示过期）。
+   */
+  const stale = computed(() => {
+    if (running.value) return false
+    const existing = new Set(projects.value.map((project) => project.id))
+    return rows.value.some((row) =>
+      existing.has(row.projectId) && !!row.summary && row.summary.thresholdMb !== thresholdMb.value)
+  })
 
   /** 展示行：过滤已删除项目 + 排序（有大文件的项目排前面） */
   const displayRows = computed<RepoBatchScanRow[]>(() => {
@@ -114,9 +120,9 @@ export function useRepoCleanBatch(
         name: row.name,
         path: row.path,
         status: row.summary.objectCount === 0 ? "empty" : "ok",
-        summary: row.summary,
+        // 旧缓存没有逐行阈值字段：回退到 cache 顶层（那一轮只有一个口径）
+        summary: { ...row.summary, thresholdMb: row.summary.thresholdMb ?? cache.thresholdMb },
       }))
-      cachedThresholdMb.value = cache.thresholdMb
       cachedAt.value = cache.scannedAt
     } catch (e: unknown) {
       // 缓存只是「上次结果」，读失败不该影响本次使用
@@ -139,7 +145,8 @@ export function useRepoCleanBatch(
     try {
       await manager.storage.repoCleanBatchCache.save({
         scannedAt: cachedAt.value || new Date().toISOString(),
-        thresholdMb: cachedThresholdMb.value,
+        // 顶层阈值只服务旧缓存兼容；真实口径已逐行存在 summary.thresholdMb
+        thresholdMb: thresholdMb.value,
         rows: persisted,
       })
     } catch (e: unknown) {
@@ -174,7 +181,7 @@ export function useRepoCleanBatch(
           const result = await manager.scanRepoObjects(resolveValidPath(project), threshold, undefined, signal)
           results[index] = {
             ...rowOf(project, result.objectCount === 0 ? "empty" : "ok"),
-            summary: toSummary(result),
+            summary: toSummary(result, threshold),
             result,
           }
         } catch (e: unknown) {
@@ -189,9 +196,19 @@ export function useRepoCleanBatch(
         }
       })
       rows.value = results.filter((row): row is RepoBatchScanRow => !!row)
-      cachedThresholdMb.value = threshold
-      cachedAt.value = new Date().toISOString()
-      await saveCache()
+      // 取消过的轮次是「半轮」：已完成行的明细可以留下供下钻，但绝不刷新缓存，
+      // 否则下一会话会把「3/20 个项目」当成上次完整体检。
+      if (!signal.aborted) {
+        cachedAt.value = new Date().toISOString()
+        await saveCache()
+      }
+    } catch (e: unknown) {
+      // 兜底：poolProcess 本身抛错时不能让未完成的行永远停在 scanning
+      const message = getErrorMessage(e) || String(e)
+      for (let i = 0; i < snapshot.length; i++) {
+        if (!results[i]) results[i] = { ...rowOf(snapshot[i], "error"), error: message }
+      }
+      rows.value = results.filter((row): row is RepoBatchScanRow => !!row)
     } finally {
       running.value = false
       controller = null
@@ -210,13 +227,12 @@ export function useRepoCleanBatch(
   function recordResult(project: Pick<GitProject, "id" | "name" | "path">, result: RepoScanResult): void {
     const next: RepoBatchScanRow = {
       ...rowOf(project, result.objectCount === 0 ? "empty" : "ok"),
-      summary: toSummary(result),
+      summary: toSummary(result, thresholdMb.value),
       result,
     }
     const index = rows.value.findIndex((row) => row.projectId === project.id)
     if (index >= 0) rows.value[index] = next
     else rows.value = [...rows.value, next]
-    cachedThresholdMb.value = thresholdMb.value
     cachedAt.value = new Date().toISOString()
     void saveCache()
   }
@@ -232,8 +248,6 @@ export function useRepoCleanBatch(
     stale,
     summary,
     hasResult,
-    /** 缓存那一轮使用的阈值（stale 提示文案用） */
-    cachedThresholdMb,
     runAll,
     cancel,
     recordResult,

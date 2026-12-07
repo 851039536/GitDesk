@@ -2,7 +2,8 @@
 import type { Plugin } from "siyuan"
 import type { LineStatsStore } from "./managers/LineStatsStore"
 import type { AllPlatformResult, PushPreflightResult, PushVerifyResult, RemoteOpResult } from "./managers/RemoteOps"
-import type { RepoCleanStep, RepoScanStage } from "./managers/RepoCleanOps"
+import type { RepoScanStage } from "./managers/RepoCleanOps"
+import type { RepoCleanStep } from "./utils/repoClean"
 import type { FileDiffResult } from "./types/diff"
 import type { RefSyncSnapshot } from "./types/gitRefs"
 import type { RefLogEntry } from "./types/reflog"
@@ -14,7 +15,7 @@ import type {
   BfgFetchError,
   BfgHeadResidue,
   BfgPreflight,
-  BfgRefCoverage,
+  BfgRemoteCoverage,
   PlatformKey,
   RepoScanResult,
   SecretScanOptions,
@@ -530,6 +531,11 @@ export class GitPushManager {
     await this.remoteOps.loadPushBranchMode()
     // 账号环境按项目路径解析：push/pull/fetch/tag 等全部 go through execGit，无需逐调用点传参
     this.executor.setEnvResolver((cwd, args) => this.resolveGitEnv(cwd, args))
+    // 关闭窗口/刷新时统一销毁：kill 在飞的 git 与 bfg java 进程，避免它们变成孤儿继续写盘。
+    // 生产代码没有别处调用 destroy()（组件卸载只清探测侧），beforeunload 是唯一的退出路径。
+    if (typeof window !== "undefined") {
+      window.addEventListener("beforeunload", () => this.destroy(), { once: true })
+    }
     // 卸载竞态：await 期间应用可能已销毁。此时不再做后续初始化。
     if (this.destroyed) return
   }
@@ -548,6 +554,9 @@ export class GitPushManager {
     this.writeLock.destroy()
     this.executor.setEnvResolver(null)
     this.executor.destroy()
+    // bfg 是 BfgOps 自己 spawn 的 java 进程，不在 executor 的 activeProcesses 里：
+    // 卸载/关闭窗口时必须单独 kill，否则它会继续写 %TEMP% 里的 mirror。
+    this.bfgOps.cancelActive()
     // 杀掉托管中的脚本会话进程（dev server 等长驻脚本关弹窗不杀，但卸载必须清，防孤儿）
     scriptSessions.destroyAll()
     // 释放行数统计 SQLite 句柄（openWithRetry 每次新建 DatabaseSync，不 close 会随重载累积）
@@ -950,6 +959,11 @@ export class GitPushManager {
 
   async forcePushToAll(id: string, opts?: RemoteOpOptions): Promise<AllPlatformResult> {
     return this.remoteOps.forcePushToAll(id, opts)
+  }
+
+  /** 强制推送指定本地分支到全部远程（BFG 清理后同步其余被重写分支） */
+  async forcePushBranchesToAll(id: string, branches: string[], opts?: RemoteOpOptions): Promise<AllPlatformResult> {
+    return this.remoteOps.forcePushBranchesToAll(id, branches, opts)
   }
 
   async pullToAll(id: string, opts?: RemoteOpOptions): Promise<AllPlatformResult> {
@@ -1748,9 +1762,12 @@ export class GitPushManager {
     return this.repoCleanOps.scan(projectPath, thresholdMb, onStage, undefined, signal)
   }
 
-  /** BFG 强推覆盖不到的本地引用统计（其它分支 + 标签，结果页「未推送范围」提示用） */
-  async getBfgRefCoverage(projectPath: string): Promise<BfgRefCoverage> {
-    return this.repoCleanOps.countUnpushedRefs(projectPath)
+  /**
+   * BFG 清理后的远端覆盖情况（强推/收尾之后实测）。
+   * 结果页用它判断「远端是否真的干净」，不再用「其它本地分支数」糊弄。
+   */
+  async getBfgRemoteCoverage(projectPath: string): Promise<BfgRemoteCoverage> {
+    return this.repoCleanOps.getRemoteRefCoverage(projectPath)
   }
 
   /** 清理后复查「目标文件是否仍在 HEAD 最新提交里」（BFG 默认保护 HEAD，命中即本轮清不掉） */
@@ -1820,9 +1837,10 @@ export class GitPushManager {
       onStep?: (step: RepoCleanStep) => void
       onOutput?: (chunk: string) => void
     } = {},
+    signal?: AbortSignal,
   ): Promise<BfgCleanResult> {
     const result = await this.writeLock.runExclusive(projectPath, () =>
-      this.repoCleanOps.cleanRepo(projectPath, plan, callbacks))
+      this.repoCleanOps.cleanRepo(projectPath, plan, callbacks, signal))
     // 历史重写后失效推送状态缓存（D6：与 rewriteCommitMessage 语义一致）
     void this.invalidatePushStatusCacheByPath(projectPath)
     // BFG 会重写整个历史：旧提交全部作废，索引必须重建
@@ -1832,14 +1850,15 @@ export class GitPushManager {
 
   /**
    * BFG 强推后收尾：fetch --prune 全部远程 + reflog 过期 + gc 物理清除本地残留
-   * （远端仍存在的未重写分支不会被 prune，体检将以「远程引用」标注）
+   * （远端仍存在的未重写分支不会被 prune，结果页用 getBfgRemoteCoverage 列出具体分支）
    */
   async finalizeBfgClean(
     projectPath: string,
     onOutput?: (chunk: string) => void,
+    signal?: AbortSignal,
   ): Promise<{ fetchErrors: BfgFetchError[] }> {
     const result = await this.writeLock.runExclusive(projectPath, () =>
-      this.repoCleanOps.finalizeBfgClean(projectPath, onOutput))
+      this.repoCleanOps.finalizeBfgClean(projectPath, onOutput, signal))
     // 远程跟踪引用已同步，推送状态缓存随之过期
     void this.invalidatePushStatusCacheByPath(projectPath)
     return result

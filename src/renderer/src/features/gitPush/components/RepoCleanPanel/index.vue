@@ -28,6 +28,7 @@
           @update-threshold="updateThreshold"
           @run-scan="runScan"
           @run-all="runAllProjects"
+          @open-folder="openProjectFolder"
           @update-auto-prune="updateAutoPrune"
           @open-wizard="openWizard"
         />
@@ -226,7 +227,7 @@ import { useRepoSecretScanBatch } from "../../composables/useRepoSecretScanBatch
 import { REPO_SCAN_STAGE_PLAN } from "../../utils/opPipeline"
 import { resolveRepoCleanProjectId } from "../../utils/repoCleanContext"
 import { blobDeleteGlob, blobDeleteGlobs } from "../../utils/repoClean"
-import { resolveValidPath } from "../../utils/project"
+import { openLocalPath, resolveValidPath } from "../../utils/project"
 import { canCleanFinding, buildSecretCleanup } from "../../utils/secretScan"
 import { secretRuleLabel } from "../../utils/secretRules"
 import LargeBlobSection from "./LargeBlobSection.vue"
@@ -491,6 +492,13 @@ function updateThreshold(mb: number) {
   result.value = null
   scanError.value = ""
   void persistPrefs()
+}
+
+/** 在系统文件管理器中打开当前项目目录（多设备路径按本机可用路径解析） */
+function openProjectFolder() {
+  const project = currentProject.value
+  if (!project) return
+  void openLocalPath(resolveValidPath(project))
 }
 
 /**

@@ -46,6 +46,7 @@
           <span
             class="grcp-batch-status"
             :class="`is-${row.status}`"
+            :title="statusTitle(row)"
           >{{ statusText(row) }}</span>
         </div>
 
@@ -152,6 +153,11 @@ function fmt(template: string, ...args: (string | number)[]): string {
 
 function statusText(row: RepoBatchScanRow): string {
   return String(props.i18n[STATUS_KEY[row.status]] ?? "")
+}
+
+/** 状态悬停说明：只给「无可达对象」这个术语补一句，其余状态文案自明 */
+function statusTitle(row: RepoBatchScanRow): string {
+  return row.status === "empty" ? String(props.i18n.repoCleanBatchStatusEmptyTip ?? "") : ""
 }
 
 /** 只有出过结果的行可下钻（失败/取消行点开没有意义） */

@@ -126,21 +126,34 @@ pnpm gate:it        # 集成门禁：临时仓库跑 加项目→暂存→diff�
 ## 验证分级：按改动面选门禁，别动辄全量
 
 全量 `pnpm test` 在这台机器上约 4–6 分钟（111 文件 / 1167 用例），而且真实 git 用例在机器负载高时会撞 60s 超时假红。
-所以**按改动面选验证范围**，不是每改一行都全量跑；反过来，动了该跑全量的地方也不能省。
+所以**按改动面选验证范围**，不是每改一行都全量跑；反过来，该跑对应门禁的地方也不能省
+（全量的门槛见下方「硬性禁区」，默认不跑）。
 
 | 改动面 | 最少要跑 |
 | --- | --- |
 | 单个 `.vue` 组件 / 单个纯函数，不动导出与公共接口 | `pnpm typecheck` + 目标 spec（`npx vitest run <文件或目录>`） |
 | `features/gitPush` 内的 composable / manager 内部逻辑 | `pnpm typecheck` + `npx vitest run src/renderer/src/features/gitPush` |
-| 公共层：`types/`、`utils/`、`components/kit/`、`shared/`、别名、构建配置 | `pnpm typecheck` + `pnpm test` 全量 |
-| 红线区：写锁 / 提交索引 / 行数统计口径 | 全量 + `pnpm gate:it` |
-| `src/main`、`src/preload`、IPC、启动链路 | 全量 + `pnpm build` + `pnpm smoke:app` |
+| 公共层：`types/`、`utils/`、`components/kit/`、`shared/`、别名、构建配置 | `pnpm typecheck` + 全量（须用户点名，见硬性禁区） |
+| 红线区：写锁 / 提交索引 / 行数统计口径 | 全量（须用户点名）+ `pnpm gate:it` |
+| `src/main`、`src/preload`、IPC、启动链路 | 全量（须用户点名）+ `pnpm build` + `pnpm smoke:app` |
 | 打包配置（electron-builder / NSIS / 签名） | 上述 + `pnpm build:win`，再对 release 产物跑 `--smoke` / `--it` |
 
 底线（不论改动多小）：**提交前 `pnpm typecheck` 必须绿，改到哪块就跑那块相关的 spec**。
 
-只在合并前、跨模块重构、或要确认「到底是不是抖动」时才跑全量。全量假红先复跑失败的那几个文件，
-两次都在同一处复现才当真问题；不要一红就把全量再跑两遍。纯只读审计不跑门禁。
+### 硬性禁区：全量只能由用户点名（2026-12-08 定死）
+
+- **禁止**在无用户明确指令时跑全量：`pnpm test` 不带参数、`npx vitest run` 不带路径、
+  以及任何等价的全仓 / 全 feature 目录跑法。插件仓（`siyuanPluginVueSN`）同理，
+  `pnpm test` 不带路径即全量，默认不跑。
+- 默认只跑「目标 spec」：一次一个文件，或与被改文件同目录的最小集合；先 `pnpm typecheck`，再跑它。
+- 只有两种情况允许全量，且都必须先问、说明理由，得到点头后再跑：
+  1. 用户明确说「跑全量 / 全量跑一遍」；
+  2. 改动同时命中两类以上「公共层 / 红线区 / 主进程」改动面（跨模块重构）。
+- 全量红灯不等于改动有问题：只复跑失败的那几个文件，两次都在同一处复现才当真问题；
+  **禁止**因为一红就再跑一遍全量，也禁止把全量当成「确认一下」的默认动作。
+- 交付回复里必须写明**实际执行过的测试命令与范围**（如 `vitest run <路径>`），
+  不得用「测试全绿」概括没跑的全量。
+- 纯只读审计不跑门禁。
 
 ## 目录导航
 

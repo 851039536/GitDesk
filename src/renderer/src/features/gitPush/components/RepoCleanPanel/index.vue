@@ -32,6 +32,7 @@
           @update-threshold="updateThreshold"
           @run-scan="runScan"
           @run-all="runAllProjects"
+          @refresh-remotes="refreshRemotes"
           @open-folder="openProjectFolder"
           @update-auto-prune="updateAutoPrune"
           @open-wizard="openWizard"
@@ -710,6 +711,26 @@ function runPruneRemotes() {
     return
   }
   void pruneThenScan(repoPath)
+}
+
+/**
+ * 单项目「刷新远程」：只同步当前项目的远程跟踪引用，不重写任何本地历史。
+ *
+ * 与「fetch --prune 重新校验」的区别是入口常驻：不依赖体检先跑出「远端残留」行才可见。
+ * 已体检过会顺带重扫（`remote` 锚定分类依赖 refs/remotes）；未体检只弹提示，不触发全量体检。
+ */
+function refreshRemotes() {
+  const project = currentProject.value
+  if (!project || pruning.value || scanning.value || batchRunning.value) return
+  const repoPath = resolveValidPath(project)
+  if (!repoPath) {
+    startScan(project, repoPath)
+    return
+  }
+  void runPrune(repoPath, () => {
+    const current = currentProject.value
+    if (current && hasRun.value) startScan(current, resolveValidPath(current))
+  })
 }
 
 /** 全部项目体检（与单项目扫描互斥） */

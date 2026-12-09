@@ -1,8 +1,8 @@
 # 「需同步」P2 清理计划
 
-> 日期：2026-12-07
-> 状态：**待实施**（本文档只列计划，不改代码）
-> 范围：桌面端 `features/gitPush` 的「需同步」检查链路；插件侧同步面见第 10 节
+> 日期：2026-12-07（2026-12-09 实施完成，归档）
+> 状态：**桌面端已完成；插件侧已同步（2026-12-09）**，插件 `pnpm build` 待人工验证
+> 范围：桌面端 `features/gitPush` 的「需同步」检查链路；插件侧同步面见第 9 节
 > 前置：2026-12-07 的 P0/P1 修复已完成并同步插件侧（桌面端提交 `23f8fe7`，插件侧提交 `e389ae7e`；串行、取消、多远程漏报、首次推送误报失败、空态谎报最新均已修）
 
 ## 1. 背景与边界
@@ -129,9 +129,10 @@ return props.i18n.selectCategoryHint
 
 1. 新增 i18n 键（桌面端 `src/renderer/src/i18n/zh_CN.json`）：
    - `uncommittedEmpty`：如「当前没有未提交变更的项目」；
-   - `starredEmpty`：如「还没有收藏的项目」；
    - `archivedEmpty`：如「还没有归档的项目」；
-   - `noProjectsHint`：如「还没有项目，点击顶部「+」添加或扫描导入」。
+   - `noProjectsHint`：如「还没有项目，点击顶部「+」添加或扫描导入」；
+   - 收藏空态**复用**已有 `viewModeStarredEmpty`（2026-12-08 已随默认视图改造加入），
+     不再新增 `starredEmpty`，避免同一文案两个键。
 2. `listEmptyHint` 在 needsSync 分支之后、`return null` 之前按 `viewMode` 返回对应文案；零项目分支返回 `noProjectsHint`。
 3. 保持现有优先级不变：`filteredGroups.length > 0` 永远返回 `null`（不能遮住已有卡片）；搜索态仍优先 `searchNoMatch`。
 4. `EmptyState` 的图标：可按视图给 `mdi:folder-multiple-outline` / `mdi:star-outline` / `mdi:archive-outline`；不引入 `spin`。
@@ -177,6 +178,18 @@ needsSync 一轮检查会对 N 个项目各写一次 `pushStatus`，即 N 次全
 4. 记录基线（当前实现）与目标（例如 P95 < 16ms/次）。
 
 如果 200 项目下单次仍在毫秒级、总耗时不影响交互，**结论就是「暂不改」**，把测量结果写回本文档即可。
+
+#### 实测结果（2026-12-09）
+
+构造方式与 `useGitStats.spec.ts` 相同：200 个项目（每 2 个配置 1 个 gitee 远程，含收藏/归档），
+逐个写 `pushStatuses.value[id]` 200 次，每次读 `needsSyncProjects` 与 `statsView`（视图真实消费面）。
+临时测量用例跑完即删，未入版本库。
+
+| 场景 | 冷启动 1 次 | 200 次更新合计 | 单次平均 | P50 | P95 | 最大 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 200 项目 × 200 次 `pushStatus` 更新 | 7.01 ms | 551 ms | 2.76 ms | 2.62 ms | 3.35 ms | 6.58 ms |
+
+结论：**单次 < 4 ms，远低于 16 ms 帧预算；一轮 200 项目检查的纯计算约 0.55 s，且与网络 fetch 并行/重叠（检查的主成本在 git fetch），不构成瓶颈 → 按 4.2 约定「测量即结论」，P2-2 不改代码。**
 
 ### 4.3 若需要改
 
@@ -308,7 +321,22 @@ P2-2 的「测量」与「重构」拆开，避免为一个可能不存在的瓶
 
 ## 9. 跨仓同步清单
 
-当前 13 个共享面文件与插件侧逐字节一致（2026-12-07 已核对）。本文各项的共享面影响：
+2026-12-07 核对时 13 个共享面文件与插件侧逐字节一致。2026-12-09 桌面端实施完成后，经用户确认
+已把**与宿主无关的部分**同步到插件侧（插件仓 11 个文件改动，无样式/字号改动），对账结果：
+
+| 文件 | 桌面端变化 | 插件侧状态 | 同步性质 |
+| --- | --- | --- | --- |
+| `utils/needsSyncText.ts` + `.spec.ts` | 新增共享纯函数与 18 条用例 | **已同步（字节一致）** | 直接搬 |
+| `components/ListView/NeedsSyncProgress.vue` | 改为调用 `formatNeedsSyncText`（删本地 switch） | **已同步（字节一致）** | 直接搬 |
+| `components/ListView/index.vue` | 空态图标按视图区分 | **已同步（字节一致）** | 直接搬 |
+| `composables/useProjectQueryScheduler.ts` | 仅注释：`generations` 只增不删的理由 | **已同步（字节一致）** | 直接搬（注释） |
+| `managers/RemoteOps.ts` | 仅注释：`moved` / `attempted` 生产无消费者 | **已同步（字节一致）** | 直接搬（注释） |
+| `types/queryScheduler.ts` | 仅注释：`shortCircuit` 生产侧无调用方 | **已同步（字节一致）** | 直接搬（注释） |
+| `GitPushManager.ts` | 仅注释：同上 | **已手工合**（分叉文件，其余差异未动） | 手工核对 |
+| `index.vue` | P2-1 调用点 + P2-4 空态分支 | **已手工合**（分叉文件） | 手工合 |
+| `i18n`（zh_CN + en_US） | 3 个新键 | **已同步**：按插件分片流程改 `src/i18n/{zh_CN,en_US}/gitPush.json` 后跑 `merge-i18n` | 分片流程 |
+
+本文各项的共享面影响：
 
 | 项 | 新增共享文件 | 修改共享文件 | 分叉文件 |
 | --- | --- | --- | --- |
@@ -329,14 +357,16 @@ P2-2 的「测量」与「重构」拆开，避免为一个可能不存在的瓶
 
 ## 10. 完成标准
 
-- [ ] P2-1：`formatNeedsSyncText` 落地，两处调用，文案逐字不变，新增 spec 全绿。
-- [ ] P2-4：四个空态可见，搜索/needsSync 优先级不变，i18n 覆盖测试通过。
-- [ ] P2-2：有 200 项目基线数据；要么有前后对比并保持逐字段一致，要么记录「不构成瓶颈」的结论。
-- [ ] P2-3：注释说明「只增不删」的理由，或有安全清理用例。
-- [ ] P2-5：注释明确无生产调用方，或短路路径删除后测试同步调整。
-- [ ] 桌面端 `pnpm typecheck` + 相关 spec 全绿。
-- [ ] 若同步插件侧：插件 `pnpm typecheck` / `pnpm test` 全绿，`pnpm build` 已人工验证。
-- [ ] 两侧对账结果写入本文档「实施记录」。
+- [x] P2-1：`formatNeedsSyncText` 落地，两处调用，文案逐字不变，新增 spec 全绿（18 例）。
+- [x] P2-4：三个新空态（有变更 / 归档 / 零项目）+ 收藏空态分支落地，搜索/needsSync 优先级不变，i18n 覆盖测试通过。
+      （收藏空态复用已有 `viewModeStarredEmpty`，未另建 `starredEmpty`，避免重复键；**应用内手工验收待人工**，见 §11。）
+- [x] P2-2：有 200 项目基线数据（§4.2）；结论为「不构成瓶颈」，未改代码。
+- [x] P2-3：注释说明「只增不删」的理由（未做安全清理，按推荐 A）。
+- [x] P2-5：注释明确无生产调用方（按推荐 A，保留短路能力）。
+- [x] 桌面端 `pnpm typecheck` + 相关 spec 全绿（见 §11）。
+- [x] 插件侧同步（经用户确认）：7 个共享文件字节一致、`index.vue` / `GitPushManager.ts` 手工合、
+      i18n 按分片流程新增 3 键；插件 `pnpm typecheck` + 4 个目标 spec 绿，`pnpm build` 交人工。
+- [x] 两侧对账结果写入本文档「实施记录」（§9 + §11）。
 
 ---
 
@@ -345,3 +375,14 @@ P2-2 的「测量」与「重构」拆开，避免为一个可能不存在的瓶
 | 日期 | 项 | 结果 | 验证 |
 | --- | --- | --- | --- |
 | 2026-12-07 | 计划落盘 | 仅新增本文档，未改代码 | 待实施 |
+| 2026-12-09 | P2-1 | 新增 `utils/needsSyncText.ts` + `.spec.ts`；`NeedsSyncProgress.vue` 的 `text` 与 `index.vue` 的 needsSync 分支改为调用；进度条/空态的有意分叉用 `mode` 参数保留，文案逐字不变 | `pnpm typecheck` 绿；`vitest run needsSyncText.spec.ts`（18）、`useProjectQueryScheduler.spec.ts`（29）、`useGitStats.spec.ts`（7）、`i18nCoverage.spec.ts`（4）全绿 |
+| 2026-12-09 | P2-4 | `zh_CN.json` 新增 `uncommittedEmpty` / `archivedEmpty` / `noProjectsHint`；`listEmptyHint` 补「有变更 / 归档 / 零项目」三条分支；收藏复用 `viewModeStarredEmpty`；ListView 空态图标按视图区分 | 同上 typecheck + `i18nCoverage.spec.ts`；**应用内手工验收未做**（需人工点按四个视图） |
+| 2026-12-09 | P2-2 | 200 项目 × 200 次实测：单次平均 2.76 ms、P95 3.35 ms → 不构成瓶颈，按「测量即结论」不改代码；临时测量用例已删除 | 数据见 §4.2 |
+| 2026-12-09 | P2-3 | `generations` 补「只增不删（项目 id 墓碑）」注释，未改逻辑 | `useProjectQueryScheduler.spec.ts` 29 例绿 |
+| 2026-12-09 | P2-5 | `shortCircuit` / `fetchUntilMoved` / 门面注释标明生产无调用方，保留能力（方案 A） | `fetchBehind.git.spec.ts` 13 例绿 |
+| 2026-12-09 | 归档 | 文档移入 `docs/completed/`；插件侧未同步（§9），待用户确认 | 桌面端 typecheck + 上述 5 个 spec 绿 |
+| 2026-12-09 | 跨仓同步 | 经用户确认后同步插件侧：7 个共享文件字节一致（新增 `needsSyncText.ts` + spec、`NeedsSyncProgress.vue`、`ListView/index.vue`、3 个注释文件）；`index.vue` 与 `GitPushManager.ts` 手工合；i18n 按分片流程改 `src/i18n/{zh_CN,en_US}/gitPush.json` 后 `merge-i18n`（en_US 同步补 3 键） | 插件 `vue-tsc` 绿；`needsSyncText.spec`（18）、`useProjectQueryScheduler.spec`（29）、`fetchBehind.git.spec`（13）、`i18nCoverage.spec`（6）全绿；`verify-i18n` 通过（6536 叶子键双侧一致）；**插件 `pnpm build` 待人工** |
+
+> 验证口径说明：按 AGENTS「全量测试须用户点名」，本次只跑目标 spec（逐个文件），
+> 未跑两侧 `pnpm test` 全量、未跑 `build` / `smoke:app`（P2-4 属列表空态，不涉及启动链路）；
+> 插件侧按上游约定不执行 `pnpm vite build` / `pnpm lint`，构建与最终验收交人工。

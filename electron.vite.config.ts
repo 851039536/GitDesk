@@ -18,6 +18,12 @@ export default defineConfig({
     plugins: [externalizeDepsPlugin()],
   },
   renderer: {
+    // electron-vite 6 默认给 renderer 设 minify: false（便于调试），
+    // 但发布包会直接加载产物，未压缩的 4.8 MB JS 是首屏解析成本；
+    // 生产构建显式开启 Vite/Oxc 压缩，dev 模式仍走 Vite 的未压缩输出。
+    build: {
+      minify: true,
+    },
     resolve: {
       alias: [
         { find: /^siyuan$/, replacement: resolve(rendererSrc, "host/siyuanShim.ts") },

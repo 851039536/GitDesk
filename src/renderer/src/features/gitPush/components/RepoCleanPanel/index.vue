@@ -33,7 +33,6 @@
           @update-threshold="updateThreshold"
           @run-scan="runScan"
           @run-all="runAllProjects"
-          @run-deep="runDeepProjects"
           @refresh-remotes="refreshRemotes"
           @open-folder="openProjectFolder"
           @update-auto-prune="updateAutoPrune"
@@ -70,7 +69,9 @@
           :stale="batchStale"
           :summary="batchSummary"
           :threshold-mb="thresholdMb"
+          :busy="scanning || batchRunning || pruning"
           @open-project="openProjectFromBatch"
+          @run-deep="runDeepProjects"
           @cancel="cancelBatch"
         />
 

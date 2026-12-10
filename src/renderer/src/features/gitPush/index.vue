@@ -306,11 +306,15 @@ import type { Plugin } from "siyuan"
 import { showMessage } from "siyuan"
 import {
   computed,
+  defineAsyncComponent,
+  defineComponent,
+  h,
   onMounted,
   onUnmounted,
   provide,
   ref,
   watch,
+  type AsyncComponentLoader,
 } from "vue"
 import { getErrorMessage } from "@/utils/stringUtils"
 import { buildYearOptions, findProject } from "./utils"
@@ -330,9 +334,6 @@ import ProjectTransferDialog from "./components/common/ProjectTransferDialog.vue
 import ScanImportDialog from "./components/common/ScanImportDialog.vue"
 import SectionTabs from "./components/common/SectionTabs.vue"
 import SettingsDialog from "./components/common/SettingsDialog.vue"
-import StatsPanel from "./components/StatsView/index.vue"
-import CommitAnalysisPanel from "./components/CommitAnalysis/index.vue"
-import CodeReportPanel from "./components/CodeReport/index.vue"
 import RepoCleanPanel from "./components/RepoCleanPanel/index.vue"
 import PipelineGraphPanel from "./components/PipelineGraph/index.vue"
 import GitConfigDialog from "./components/common/GitConfigDialog.vue"
@@ -393,6 +394,37 @@ const props = defineProps<{
 function tf(key: string, ...args: (string | number)[]): string {
   return fmtTemplate(props.i18n[key] as string, ...args)
 }
+
+/**
+ * 统计中心三个面板按需加载（2026-12-10，审查 §9 P2 工单）：
+ * 静态导入会把 chart.js（vue-chartjs）与三棵面板组件树全部压进首屏 chunk，
+ * 而首屏只显示列表视图；改 defineAsyncComponent 后只在首次切到对应视图时拉取，
+ * 切换后浏览器模块缓存命中，再切回不再加载。
+ * delay 150ms：本地 chunk 读取通常远快于此，避免每次切换都闪一下骨架。
+ * 不设 errorComponent / onError：chunk 就在本地产物里，失败属打包事故，
+ * 静默降级反而会掩盖问题，交给 Vue 默认错误处理冒泡到控制台。
+ */
+const PanelLoading = defineComponent({
+  name: "GpPanelLoading",
+  setup: () => () => h(
+    "div",
+    { class: "gp-loading", role: "status", "aria-busy": "true" },
+    props.i18n.loading as string,
+  ),
+})
+
+/** 面板懒加载包装：统一 loading 骨架与延迟，三个面板共用一套参数 */
+function lazyPanel(loader: AsyncComponentLoader) {
+  return defineAsyncComponent({
+    loader,
+    loadingComponent: PanelLoading,
+    delay: 150,
+  })
+}
+
+const StatsPanel = lazyPanel(() => import("./components/StatsView/index.vue"))
+const CommitAnalysisPanel = lazyPanel(() => import("./components/CommitAnalysis/index.vue"))
+const CodeReportPanel = lazyPanel(() => import("./components/CodeReport/index.vue"))
 
 const {
   projects,

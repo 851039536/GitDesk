@@ -765,6 +765,29 @@ export interface RepoScanResult {
 /** 全部项目体检：单个项目的状态 */
 export type RepoBatchScanStatus = "pending" | "scanning" | "ok" | "empty" | "error" | "canceled"
 
+/** 全部项目体检的扫描深度：quick = 只读一条 count-objects；deep = 完整对象枚举 */
+export type RepoBatchScanMode = "quick" | "deep"
+
+/**
+ * 仓库占用快照（快筛产物）：只来自 `git count-objects -vH`，不枚举对象。
+ *
+ * 为什么单独成类型而不并进 RepoScanResult：快筛与详细体检是两级数据，
+ * 快筛行可能只有它、没有 Top N 明细；两者字段生命周期不同，混在一起会让
+ * 「未分析」被误读成「没有大文件」。
+ */
+export interface RepoFootprint {
+  /** .git 打包体积（size-pack，字节） */
+  packSize: number
+  /** 松散对象体积（size，字节；gc 前可能很大） */
+  looseSize: number
+  /** .git 总占用 = packSize + looseSize */
+  gitBytes: number
+  /** 对象总数（count + in-pack） */
+  objectCount: number
+  /** 测量完成时间（ISO） */
+  scannedAt: string
+}
+
 /** 全部项目体检：持久化摘要（不存 Top N 明细，避免 N×50 条目膨胀） */
 export interface RepoBatchScanSummary {
   packSize: number
@@ -793,6 +816,8 @@ export interface RepoBatchScanRow {
   path: string
   status: RepoBatchScanStatus
   error?: string
+  /** 快筛占用（快速模式写；详细模式可能沿用上一轮同路径的快筛结果） */
+  footprint?: RepoFootprint
   summary?: RepoBatchScanSummary
   result?: RepoScanResult
 }
@@ -803,7 +828,17 @@ export interface RepoBatchScanCache {
   scannedAt: string
   /** 本轮使用的阈值（MB），与当前偏好不一致时提示重扫 */
   thresholdMb: number
-  rows: Array<{ projectId: string, name: string, path: string, summary: RepoBatchScanSummary }>
+  /**
+   * 逐行数据：`summary` 与 `footprint` 至少有一个。
+   * 旧缓存只有 `summary`；新增字段全部可选，旧文件可直接读。
+   */
+  rows: Array<{
+    projectId: string
+    name: string
+    path: string
+    summary?: RepoBatchScanSummary
+    footprint?: RepoFootprint
+  }>
 }
 
 /** 仓库清理视图偏好（上次选中项目 + 大文件阈值，持久化到 git-push-repoclean-prefs） */

@@ -684,6 +684,17 @@
   min-width: 0;
 }
 
+// 排行序号：等宽数字，弱化到只承担「第几名」的定位作用
+.grcp-batch-rank {
+  flex: 0 0 auto;
+  min-width: 1.4em;
+  font-family: $ff-mono;
+  font-variant-numeric: tabular-nums;
+  font-size: $t-2xs;
+  text-align: right;
+  opacity: 0.45;
+}
+
 .grcp-batch-name {
   @include text-ellipsis;
   font-size: $t-xs;

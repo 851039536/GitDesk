@@ -22,6 +22,7 @@
           :scanned="hasRun"
           :result="result"
           :batch-running="batchRunning"
+          :batch-mode="batchMode"
           :batch-progress="batchProgress"
           :pruning="pruning"
           :auto-prune-remote="autoPruneRemote"
@@ -32,6 +33,7 @@
           @update-threshold="updateThreshold"
           @run-scan="runScan"
           @run-all="runAllProjects"
+          @run-deep="runDeepProjects"
           @refresh-remotes="refreshRemotes"
           @open-folder="openProjectFolder"
           @update-auto-prune="updateAutoPrune"
@@ -58,7 +60,7 @@
       </div>
 
       <div v-show="activeTab === 'blobs'">
-        <!-- 全部项目体检排行：回答「哪些项目有大文件」，点行可下钻到单项目 -->
+        <!-- 全部项目占用排行：快筛回答「哪些项目最占空间」，点行下钻到单项目详细大文件分析 -->
         <RepoCleanBatchSection
           v-if="batchHasResult || batchRunning"
           :i18n="i18n"
@@ -317,12 +319,13 @@ const tabItems = computed<SectionTabItem<RepoCleanTab>[]>(() => [
 ])
 
 /**
- * 全部项目体检：摘要排行 + 跨会话缓存。
- * 与单项目扫描共用 manager.scanRepoObjects，区别只在范围/并发/结果承载。
+ * 全部项目占用排行：快筛（每仓一条 count-objects）+ 可选深度体检（完整对象扫描），摘要跨会话缓存。
+ * 与单项目扫描共用 manager.scanRepoObjects，区别只在范围/并发/结果承载；快筛只回答「谁最占空间」。
  */
 const {
   rows: batchRows,
   running: batchRunning,
+  mode: batchMode,
   progress: batchProgress,
   stale: batchStale,
   summary: batchSummary,
@@ -733,10 +736,19 @@ function refreshRemotes() {
   })
 }
 
-/** 全部项目体检（与单项目扫描互斥） */
+/**
+ * 全部项目快筛：每仓一条 count-objects，按 .git 占用排行（与单项目扫描互斥）。
+ * 大文件明细由点行后的单项目详细体检产出，不在这里枚举对象。
+ */
 function runAllProjects() {
   if (scanning.value || batchRunning.value || pruning.value) return
-  void runBatchAll()
+  void runBatchAll("quick")
+}
+
+/** 全部项目深度体检：保留原有完整对象扫描，用于一次列出所有项目的超阈值大文件 */
+function runDeepProjects() {
+  if (scanning.value || batchRunning.value || pruning.value) return
+  void runBatchAll("deep")
 }
 
 /** 直接执行单项目敏感扫描（不含联网前奏） */

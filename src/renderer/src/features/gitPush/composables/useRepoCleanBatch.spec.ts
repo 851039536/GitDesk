@@ -1,6 +1,6 @@
-// 全部项目体检编排回归：排序 / 失败隔离 / 并发上限 / 取消 / 缓存与项目过滤
+// 全部项目体检编排回归：快筛/深度两种模式、排序 / 失败隔离 / 并发上限 / 取消 / 缓存与项目过滤
 import type { GitProject } from "../types/storage"
-import type { GitPushManager, RepoBatchScanCache, RepoScanResult } from "../types"
+import type { GitPushManager, RepoBatchScanCache, RepoFootprint, RepoScanResult } from "../types"
 import {
   afterEach,
   beforeEach,
@@ -34,17 +34,39 @@ interface ScanCall {
   signal?: AbortSignal
 }
 
+interface FootprintCall {
+  path: string
+  signal?: AbortSignal
+}
+
+function footprintResult(gitBytes: number, objectCount = 1): RepoFootprint {
+  return {
+    packSize: gitBytes,
+    looseSize: 0,
+    gitBytes,
+    objectCount,
+    scannedAt: "2026-01-01T00:00:00.000Z",
+  }
+}
+
 function makeManager(
   scan: (call: ScanCall) => Promise<RepoScanResult>,
   initialCache: RepoBatchScanCache = EMPTY_CACHE,
+  footprint: (call: FootprintCall) => Promise<RepoFootprint> = async () => footprintResult(100),
 ) {
   const saves: RepoBatchScanCache[] = []
   const calls: ScanCall[] = []
+  const footprintCalls: FootprintCall[] = []
   const manager = {
     scanRepoObjects: async (path: string, thresholdMb: number, _onStage?: unknown, signal?: AbortSignal) => {
       const call = { path, thresholdMb, signal }
       calls.push(call)
       return scan(call)
+    },
+    measureRepoFootprint: async (path: string, signal?: AbortSignal) => {
+      const call = { path, signal }
+      footprintCalls.push(call)
+      return footprint(call)
     },
     storage: {
       repoCleanBatchCache: {
@@ -56,7 +78,7 @@ function makeManager(
       },
     },
   } as unknown as GitPushManager
-  return { manager, saves, calls }
+  return { manager, saves, calls, footprintCalls }
 }
 
 function scanResult(oversizedCount: number, oversizedBytes: number, top = "big.bin"): RepoScanResult {
@@ -85,9 +107,9 @@ describe("useRepoCleanBatch", () => {
       path.endsWith("b") ? scanResult(2, 500) : scanResult(1, 10))
     const { batch, scope } = run(manager, [project("a"), project("b")])
     try {
-      await batch.runAll()
+      await batch.runAll("deep")
       expect(batch.rows.value.map((row) => row.projectId)).toEqual(["b", "a"])
-      expect(batch.summary.value).toEqual({ total: 2, affected: 2 })
+      expect(batch.summary.value).toEqual({ total: 2, affected: 2, analyzed: 2, gitBytes: 1524 + 1034 })
       expect(batch.running.value).toBe(false)
       expect(batch.progress.value).toEqual({ done: 2, total: 2 })
       expect(calls.every((call) => call.thresholdMb === 10 && !!call.signal)).toBe(true)
@@ -95,7 +117,7 @@ describe("useRepoCleanBatch", () => {
       const cache = saves.at(-1)
       expect(cache?.rows).toHaveLength(2)
       expect(cache?.thresholdMb).toBe(10)
-      expect(cache?.rows[0].summary.topBlobPath).toBe("big.bin")
+      expect(cache?.rows[0].summary?.topBlobPath).toBe("big.bin")
     } finally {
       scope.stop()
     }
@@ -108,7 +130,7 @@ describe("useRepoCleanBatch", () => {
     })
     const { batch, scope } = run(manager, [project("a"), project("b")])
     try {
-      await batch.runAll()
+      await batch.runAll("deep")
       const a = batch.rows.value.find((row) => row.projectId === "a")
       const b = batch.rows.value.find((row) => row.projectId === "b")
       expect(a?.status).toBe("error")
@@ -133,7 +155,7 @@ describe("useRepoCleanBatch", () => {
     })
     const { batch, scope } = run(manager, ["a", "b", "c", "d", "e"].map(project))
     try {
-      await batch.runAll()
+      await batch.runAll("deep")
       expect(peak).toBeLessThanOrEqual(2)
       expect(peak).toBeGreaterThan(1)
     } finally {
@@ -154,7 +176,7 @@ describe("useRepoCleanBatch", () => {
     }))
     const { batch, scope } = run(manager, ["a", "b", "c", "d"].map(project))
     try {
-      const task = batch.runAll()
+      const task = batch.runAll("deep")
       // 让 a 完成、b 进入在飞
       await new Promise((resolve) => setTimeout(resolve, 10))
       batch.cancel()
@@ -231,7 +253,7 @@ describe("useRepoCleanBatch", () => {
     const { manager } = makeManager(async () => scanResult(1, 100))
     const { batch, threshold, scope } = run(manager, [project("a"), project("b")], 10)
     try {
-      await batch.runAll()
+      await batch.runAll("deep")
       expect(batch.stale.value).toBe(false)
 
       // 阈值改成 50：旧结果全部变成旧口径
@@ -245,6 +267,124 @@ describe("useRepoCleanBatch", () => {
       // b 也用新口径重扫后才不再过期
       batch.recordResult(project("b"), scanResult(1, 100))
       expect(batch.stale.value).toBe(false)
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it("快筛：按 .git 占用降序，只调 measureRepoFootprint，不枚举对象", async () => {
+    const { manager, saves, calls, footprintCalls } = makeManager(
+      async () => scanResult(9, 999),
+      EMPTY_CACHE,
+      async ({ path }) => footprintResult(path.endsWith("b") ? 500 : 100),
+    )
+    const { batch, scope } = run(manager, [project("a"), project("b")])
+    try {
+      await batch.runAll("quick")
+      expect(batch.mode.value).toBe("quick")
+      // 快筛不跑详细扫描；每仓恰好一条 footprint 命令
+      expect(calls).toHaveLength(0)
+      expect(footprintCalls).toHaveLength(2)
+      expect(footprintCalls.every((call) => !!call.signal)).toBe(true)
+
+      expect(batch.rows.value.map((row) => row.projectId)).toEqual(["b", "a"])
+      expect(batch.summary.value).toEqual({ total: 2, affected: 0, analyzed: 0, gitBytes: 600 })
+
+      const cache = saves.at(-1)
+      expect(cache?.rows).toHaveLength(2)
+      expect(cache?.rows.every((row) => !!row.footprint && !row.summary)).toBe(true)
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it("快筛：单项目失败只落 error 行，不中断整轮", async () => {
+    const { manager } = makeManager(
+      async () => scanResult(0, 0, ""),
+      EMPTY_CACHE,
+      async ({ path }) => {
+        if (path.endsWith("a")) throw new Error("fatal: not a git repository")
+        return footprintResult(100)
+      },
+    )
+    const { batch, scope } = run(manager, [project("a"), project("b")])
+    try {
+      await batch.runAll("quick")
+      const a = batch.rows.value.find((row) => row.projectId === "a")
+      const b = batch.rows.value.find((row) => row.projectId === "b")
+      expect(a?.status).toBe("error")
+      expect(a?.error).toContain("not a git repository")
+      expect(b?.status).toBe("ok")
+      expect(b?.footprint?.gitBytes).toBe(100)
+      expect(batch.summary.value.total).toBe(1)
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it("快筛取消：在飞与排队项目落 canceled，已完成保留，且不写缓存", async () => {
+    let started = 0
+    const { manager, saves } = makeManager(
+      async () => scanResult(0, 0, ""),
+      EMPTY_CACHE,
+      ({ path, signal }) => new Promise<RepoFootprint>((resolve, reject) => {
+        started++
+        if (path.endsWith("a")) {
+          resolve(footprintResult(100))
+          return
+        }
+        signal?.addEventListener("abort", () => reject(new Error("操作已取消")))
+      }),
+    )
+    const { batch, scope } = run(manager, ["a", "b", "c", "d"].map(project))
+    try {
+      const task = batch.runAll("quick")
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      batch.cancel()
+      await task
+      const byId = new Map(batch.rows.value.map((row) => [row.projectId, row]))
+      expect(byId.get("a")?.status).toBe("ok")
+      expect(["b", "c", "d"].every((id) => byId.get(id)?.status === "canceled")).toBe(true)
+      expect(saves).toHaveLength(0)
+      expect(started).toBeGreaterThan(0)
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it("快筛保留同路径上一轮的详细结果；recordResult 不丢 footprint", async () => {
+    const { manager, calls, footprintCalls } = makeManager(async () => scanResult(1, 100))
+    const { batch, scope } = run(manager, [project("a")])
+    try {
+      await batch.runAll("deep")
+      expect(calls).toHaveLength(1)
+      expect(batch.rows.value[0]?.footprint).toBeUndefined()
+
+      await batch.runAll("quick")
+      expect(footprintCalls).toHaveLength(1)
+      const row = batch.rows.value[0]
+      expect(row.footprint?.gitBytes).toBe(100)
+      expect(row.summary?.oversizedCount).toBe(1)
+      expect(row.result).toBeDefined()
+
+      batch.recordResult(project("a"), scanResult(2, 200))
+      const updated = batch.rows.value[0]
+      expect(updated.footprint?.gitBytes).toBe(100)
+      expect(updated.summary?.oversizedCount).toBe(2)
+    } finally {
+      scope.stop()
+    }
+  })
+
+  it("深度模式保留上一轮同路径的快筛占用", async () => {
+    const { manager } = makeManager(async () => scanResult(1, 100))
+    const { batch, scope } = run(manager, [project("a")])
+    try {
+      await batch.runAll("quick")
+      await batch.runAll("deep")
+      const row = batch.rows.value[0]
+      expect(row.summary?.oversizedCount).toBe(1)
+      expect(row.footprint?.gitBytes).toBe(100)
     } finally {
       scope.stop()
     }

@@ -52,7 +52,7 @@
           @update:model-value="emit('updateAutoPrune', !!$event)"
         />
       </span>
-      <!-- 主操作：单项目体检 + 全部项目体检（次要，仅大文件 Tab）+ 历史清理（主色）。
+      <!-- 主操作：单项目体检 + 全部项目快筛/深度体检（仅大文件 Tab）+ 历史清理（主色）。
            原实现把清理入口放在页面最底部，滚动列表时就看不见；这里是全视图唯一 CTA。 -->
       <div class="grcp-toolbar-actions">
         <!-- 刷新远程（单个项目）：fetch --prune 当前项目的全部远程，让体检的「远程引用」与
@@ -79,17 +79,30 @@
           :disabled="scanning || batchRunning || pruning"
           @click="emit('runScan')"
         >{{ scanned ? i18n.auditRerun : i18n.repoCleanRun }}</Button>
-        <!-- 全部项目体检：逐个仓库只读扫描，列出哪些项目存在超阈值大文件（与单项目扫描互斥） -->
+        <!-- 全部项目快筛：每个仓库只读一条 count-objects，按 .git 占用排序（与单项目扫描互斥） -->
         <Button
           v-if="tab === 'blobs'"
           variant="ghost"
           size="xsmall"
           dense
           icon="magnify"
-          :loading="batchRunning"
+          :loading="batchRunning && batchMode === 'quick'"
           :disabled="scanning || batchRunning || pruning"
+          :title="i18n.repoCleanBatchQuickTip"
           @click="emit('runAll')"
-        >{{ batchRunning ? i18n.repoCleanBatchRunning : i18n.repoCleanBatchRun }}</Button>
+        >{{ batchRunning && batchMode === 'quick' ? i18n.repoCleanBatchRunning : i18n.repoCleanBatchRun }}</Button>
+        <!-- 深度体检全部：保留原有完整对象扫描，一次列出所有项目的超阈值大文件（较慢） -->
+        <Button
+          v-if="tab === 'blobs'"
+          variant="ghost"
+          size="xsmall"
+          dense
+          icon="magnify"
+          :loading="batchRunning && batchMode === 'deep'"
+          :disabled="scanning || batchRunning || pruning"
+          :title="i18n.repoCleanBatchDeepTip"
+          @click="emit('runDeep')"
+        >{{ batchRunning && batchMode === 'deep' ? i18n.repoCleanBatchRunning : i18n.repoCleanBatchDeepRun }}</Button>
         <Button
           variant="primary"
           size="xsmall"
@@ -167,6 +180,8 @@ const props = defineProps<{
   result: RepoScanResult | null
   /** 全部项目体检是否在跑（与单项目扫描互斥） */
   batchRunning: boolean
+  /** 全部项目体检的模式：按钮 loading 只落在实际运行的那个入口上 */
+  batchMode: "quick" | "deep"
   /** 全部项目体检进度（已处理 / 总数） */
   batchProgress: { done: number, total: number }
   /** 远端引用复核（fetch --prune）进行中：期间禁用项目/阈值切换与各扫描入口 */
@@ -183,7 +198,10 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   runScan: []
+  /** 全部项目快筛（每条 count-objects） */
   runAll: []
+  /** 全部项目深度体检（完整对象扫描，较慢） */
+  runDeep: []
   /** 对当前项目（单个）的全部远程执行 fetch --prune */
   refreshRemotes: []
   /** 在系统文件管理器中打开当前项目目录 */

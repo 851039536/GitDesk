@@ -5,7 +5,7 @@
 > - 桌面端：`E:\programDevelopment\desktop\GitDesk`（`src/renderer/src/features/gitPush`、`src/renderer/src/utils`、构建配置）
 > - 插件端：`E:\programDevelopment\plugin\siyuanPluginVueSN`（`src/features/gitPush`、`src/utils`、`vite.config.ts`）
 > 审查方式：静态阅读 + 产物按包拆分 + 调用链盘点 + GitHub/npm 生态核验
-> 结论状态：**已落地 3 项低风险改动；其余为保留/评估/后续工单。**
+> 结论状态：**已落地 4 项低风险改动（第 4 项为 2026-12-10 追加的 chart.js 异步化）；其余为保留/评估/后续工单。**
 
 ## 1. 结论摘要
 
@@ -14,6 +14,8 @@
 1. **生态用法修正（两侧同步）**：`highlight.js` 现为整包引入 193 种语言，改用官方推荐的 `highlight.js/lib/common`（36 种常用语言）。桌面端这一项原本占 renderer 产物 1,263 KB / 4.82 MB（26%）。
 2. **桌面构建修正（仅桌面）**：`electron-vite` 6 默认给 renderer 设 `minify: false`，生产包是未压缩的 4.82 MB JS + 805 KB CSS；开启 Vite/Oxc 压缩后降为 **1.78 MB JS + 325 KB CSS**。插件端 `vite.config.ts` 已是 `minify: !isWatch`，**不要同步这一项**。
 3. **共享语义去重（两侧同步）**：`reportChart.ts` 与 `htmlReport/svgCharts.ts` 各自实现蜡烛图涨跌/配色/工作时间语义；抽出 `reportMetrics/candles.ts` 后两侧共用，两个消费文件保持字节一致。
+
+2026-12-10 在本轮基础上追加落地第四项（仅桌面）：**统计中心面板按需加载**，chart.js 移出首屏 chunk（首屏入口 JS -44.4%），见 §4.4。
 
 **明确不替换**：`simple-git` / `dugite` / libgit2、`parse-diff` / `diff2html` / `jsdiff`、`@gitgraph/js`、`electron-store`、`@tanstack/vue-query`、`vue-virtual-scroller`、`dayjs` / `date-fns`、`git-url-parse` / `hosted-git-info`、`p-limit` / `async-mutex`、`chokidar`。
 **只评估不落地**：`@git-diff-view/vue`、`gitleaks`、Electron `safeStorage`。
@@ -116,6 +118,29 @@ renderer: {
 
 **同步结果**：`reportChart.ts`、`htmlReport/svgCharts.ts`、`reportMetrics/candles.ts`、`reportMetrics/candles.spec.ts` 两侧**哈希一致**；`candles.spec.ts` 8 例在两侧全绿。
 
+### 4.4 仅桌面：统计中心面板按需加载（2026-12-10，P2 工单提前落地）
+
+**文件**：`src/renderer/src/features/gitPush/index.vue`
+
+**改动**：`StatsPanel` / `CommitAnalysisPanel` / `CodeReportPanel` 由静态导入改为 `defineAsyncComponent`（`delay: 150`，加载期渲染 `i18n.loading` 骨架，复用既有 `.gp-loading` 样式，不新增 scss）。首屏（列表视图）不再包含 chart.js 与三棵面板组件树。
+
+**实测（`pnpm build`）**：
+
+| 项 | 改动前 | 改动后 | 变化 |
+| --- | --- | --- | --- |
+| 首屏入口 chunk | 1,886,932 B（单文件） | 1,049,282 B | **-44.4%** |
+| 首屏实际加载 JS（入口 + modulepreload） | 1,886,932 B | 1,613,847 B（入口 + `OpPipeline` + `candles` + runtime） | **-14.5%** |
+| 延迟加载 chunk | — | `StatsView` 12,274 / `CommitAnalysis` 62,729 / `CodeReport` 33,776 / `RhythmSection` 171,693 B | 合计 280,472 B 移出首屏 |
+| 首屏实际加载 CSS | 332,360 B | 287,499 B | **-13.5%** |
+
+chart.js 位于 `RhythmSection` chunk（`chartArea` 标记只在该 chunk）；入口 chunk 已不含 `gps-panel` / `gpa-panel` / `gpr-panel` / `chartArea` 任一标记，即三块面板代码确实不在首屏包内。
+
+**行为**：首次切到「项目状态 / 提交分析 / 代码报告」时才拉对应 chunk；本地 chunk 读取通常快于 150ms，因此多数切换不闪骨架，慢盘时才显示「加载中...」。切回列表不卸载已加载模块（浏览器模块缓存），再次切换不再请求。
+
+**仅桌面**：`index.vue` 属 AGENTS 已声明分叉文件（桌面与插件各自演进），本次不改插件侧。
+
+**验证**：`pnpm typecheck` 绿；`pnpm build` 绿；`pnpm smoke:app` `ok: true`；`pnpm gate:it` 14 步全 `ok`；另用 CDP 连真实 Electron 窗口依次点「统计 → 提交分析 → 代码报告 → 列表视图」，三块面板均挂载、加载骨架消失、无异常（证明 `file://` 下动态 import 可用）。
+
 ## 5. 性能热点（已记录，未改）
 
 ### 5.1 大 diff 全文解析
@@ -128,7 +153,7 @@ renderer: {
 
 ### 5.2 chart.js 首屏加载
 
-`index.vue` 静态导入 `StatsPanel` / `CommitAnalysisPanel` / `CodeReportPanel`，chart.js（压缩前 310 KB）在首屏 chunk 里。可对这些面板用 `defineAsyncComponent` 拆分，但收益小于本次 minify + hljs 子集；先记录，后续按首屏实测决定。
+`index.vue` 原先静态导入 `StatsPanel` / `CommitAnalysisPanel` / `CodeReportPanel`，chart.js（压缩前 310 KB）在首屏 chunk 里。2026-12-10 已按本工单实测并落地：三块面板改 `defineAsyncComponent`，chart.js 移入 `RhythmSection` 懒加载 chunk，首屏入口 JS 下降 44.4%、首屏实际加载 JS 下降 14.5%（数据与验证见 §4.4）。
 
 ### 5.3 巨型文件
 
@@ -165,7 +190,7 @@ renderer: {
 | `reportMetrics/candles.spec.ts` | 新增 | 新增 | **字节一致** | 直接对拷 |
 | `electron.vite.config.ts` | 已改 minify | 不存在 | 仅桌面 | **不向插件同步** |
 | `DiffFileSection.vue` | 未动 | 未动 | 已分叉（761 / 619） | 后续大 diff 优化需两份补丁 |
-| `GitPushManager.ts` / `index.vue` | 未动 | 未动 | 已分叉（1,662 / 1,712、2,182 / 2,212） | 后续拆域时逐文件对账 |
+| `GitPushManager.ts` / `index.vue` | 未动 / 已改（§4.4 面板异步化） | 未动 | 已分叉（1,662 / 1,712、2,182 / 2,212）；`index.vue` 属已声明分叉文件 | 插件侧是否跟进异步化另行确认 |
 | `vite.config.ts` | 不存在 | `minify: !isWatch` | 仅插件 | **不向桌面同步** |
 
 **同步原则（本次执行口径）**：
@@ -187,6 +212,16 @@ renderer: {
 | `pnpm smoke:app` | preload 桥接 + Node 能力 + 面板渲染 | 通过（`ok: true`） |
 | `pnpm gate:it` | 加项目→暂存→diff→提交→历史→Stash→切分支→行数→索引 | 通过（`ok: true`，14 步） |
 
+2026-12-10 面板异步化（§4.4）复跑：
+
+| 命令 | 范围 | 结果 |
+| --- | --- | --- |
+| `pnpm typecheck` | tsc(node) + vue-tsc(web) | 通过 |
+| `pnpm build` | main/preload/renderer | 通过；首屏入口 1,049,282 B，懒加载 4 个 chunk（合计 280,472 B） |
+| `pnpm smoke:app` | preload 桥接 + Node 能力 + 面板渲染 | 通过（`ok: true`） |
+| `pnpm gate:it` | 与上表同链路 | 通过（`ok: true`，14 步） |
+| CDP 运行时探针（一次性脚本，未入库） | 真实 Electron 窗口：统计 → 提交分析 → 代码报告 → 列表 | 三面板均挂载、加载骨架消失、无异常；证明 `file://` 下动态 import 正常 |
+
 ### 插件
 
 | 命令 | 范围 | 结果 |
@@ -206,7 +241,7 @@ renderer: {
 | 优先级 | 工单 | 落点 | 验收 |
 | --- | --- | --- | --- |
 | P2 | 大 diff 前缀/流式解析 | `DiffFileSection.vue` + `diffText.ts`（两侧） | 10 MB 补丁首屏解析时间下降；`patchLineId` 与 staging 用例不回归 |
-| P2 | chart.js 异步化 | `index.vue` 对统计/报告面板 `defineAsyncComponent` | 首屏 chunk 去掉 chart.js；切换面板有 loading 态 |
+| P2 | ~~chart.js 异步化~~（**已完成 2026-12-10，仅桌面，见 §4.4**） | `index.vue` 对统计/报告面板 `defineAsyncComponent` | 首屏 chunk 去掉 chart.js；切换面板有 loading 态 |
 | P3 | gitleaks 评估 | `SecretScanOps` / `secretRules` | 决策备忘：二进制体积、JSON 报告、进度、BFG 原值映射四项过才换 |
 | P3 | safeStorage 决策 | `settingsCrypto` / IPC | 明确便携跨机是否必须；若必须，保留应用层加密 |
 | P3 | 大文件拆域 | `GitPushManager` / `RemoteOps` / `index.vue` | 单文件 ≤ 800 行；调用面与测试同步 |

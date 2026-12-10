@@ -120,7 +120,7 @@ renderer: {
 
 ### 5.1 大 diff 全文解析
 
-`DiffFileSection.vue:518` 的 `allLines` 对 `props.diffText` 做整篇 `parseDiffLines`，`:532` 只 `slice(0, lineCap)` 渲染前 200 行。也就是说，打开一个 10 MB 补丁时，仍会为全部行建对象，只为显示前 200 行。`:507-508` 已对超大 diff 关闭词级 LCS/自动折叠，但解析本身仍是 O(n)。
+`DiffFileSection.vue:518` 的 `allLines` 对 `props.diffText` 做整篇 `parseDiffLines`，`:532` 只 `slice(0, lineCap)` 渲染前 200 行。也就是说，打开一个 10 MB 补丁时，仍会为全部行建对象，只为显示前 200 行。`:507-508` 已对超大 diff 关闭词级高亮/自动折叠，但解析本身仍是 O(n)。
 
 - 现状：可接受（有 200 行渲染上限 + 2000 行自动折叠 + 3000 行关闭 LCS）。
 - 后续：可做“流式/前缀解析 + 独立总数扫描”，但必须保持 `patchLineId` 与 `patchModel` 对齐、`onlyChanges` 过滤语义不变；属于独立工单，不与本次替换混做。

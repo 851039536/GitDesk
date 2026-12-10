@@ -2,7 +2,7 @@
 
 > 日期：2026-12-09（计划）／2026-12-10（实施完成，归档）
 > 范围：桌面端 `GitDesk` + 插件端 `siyuanPluginVueSN` 的 `features/gitPush`
-> 关联文档：`docs/GITDESK-ECOSYSTEM-REVIEW-2026-12-09.md`、`docs/GITDESK-SYNC-AUDIT-2026-12-10.md`（跨仓对账）
+> 关联文档：`docs/completed/GITDESK-ECOSYSTEM-REVIEW-2026-12-09.md`、`docs/GITDESK-SYNC-AUDIT-2026-12-10.md`（跨仓对账）
 > 状态：**两侧已实施并提交**——桌面 `136b810`、插件 `00e81690`，`utils/diffText.ts` / `diffText.spec.ts` 跨仓 blob 一致；p-map 未启动。实测与偏离见 §8，变更记录见 §9。
 
 ## 0. 决策摘要

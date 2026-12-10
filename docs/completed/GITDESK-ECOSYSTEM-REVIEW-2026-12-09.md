@@ -1,11 +1,12 @@
 # GitDesk + 思源插件 gitPush 生态替代 / 性能 / 冗余审查
 
-> 审查日期：2026-12-09
+> 审查日期：2026-12-09（2026-12-10 收口归档）
 > 审查对象：
 > - 桌面端：`E:\programDevelopment\desktop\GitDesk`（`src/renderer/src/features/gitPush`、`src/renderer/src/utils`、构建配置）
 > - 插件端：`E:\programDevelopment\plugin\siyuanPluginVueSN`（`src/features/gitPush`、`src/utils`、`vite.config.ts`）
 > 审查方式：静态阅读 + 产物按包拆分 + 调用链盘点 + GitHub/npm 生态核验
 > 结论状态：**已落地 4 项低风险改动（第 4 项为 2026-12-10 追加的 chart.js 异步化）；其余为保留/评估/后续工单。**
+> 归档说明：审查本身已收口（4 项落地改动均验证通过，见 §4、§8）。§9 剩余工单（P2 大 diff 前缀解析、P3 gitleaks / safeStorage / 大文件拆域 / `escapeHtml` 去重）**未实施**，后续需要时另开工单，不在本文档内推进。
 
 ## 1. 结论摘要
 

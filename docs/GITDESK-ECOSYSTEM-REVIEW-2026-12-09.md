@@ -122,7 +122,7 @@ renderer: {
 
 `DiffFileSection.vue:518` 的 `allLines` 对 `props.diffText` 做整篇 `parseDiffLines`，`:532` 只 `slice(0, lineCap)` 渲染前 200 行。也就是说，打开一个 10 MB 补丁时，仍会为全部行建对象，只为显示前 200 行。`:507-508` 已对超大 diff 关闭词级高亮/自动折叠，但解析本身仍是 O(n)。
 
-- 现状：可接受（有 200 行渲染上限 + 2000 行自动折叠 + 3000 行关闭 LCS）。
+- 现状：可接受（有 200 行渲染上限 + 2000 行自动折叠 + 3000 行关闭词级高亮）。
 - 后续：可做“流式/前缀解析 + 独立总数扫描”，但必须保持 `patchLineId` 与 `patchModel` 对齐、`onlyChanges` 过滤语义不变；属于独立工单，不与本次替换混做。
 - 插件 `DiffFileSection.vue` 已分叉（761 vs 619 行），任何改动需要两份补丁。
 
@@ -200,6 +200,8 @@ renderer: {
 **未跑全量**：桌面 `pnpm test` 与插件 `pnpm test` 均未执行。按两份 AGENTS，`utils/` 公共层与构建配置的全量测试须用户点名；本次只跑定向用例，交付说明同样注明。
 
 ## 9. 后续工单
+
+> 2026-12-10 补充：§5.1 提到的「行内词级高亮」已单独成计划并实施（换成 diff-match-patch 字符级差分，见 `docs/completed/GITDESK-REPLACEMENT-PLAN-DMP-PMAP-2026-12-09.md`）。这只影响行内分段，**整篇解析仍是 O(n)**，下表工单不变。
 
 | 优先级 | 工单 | 落点 | 验收 |
 | --- | --- | --- | --- |

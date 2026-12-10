@@ -1,9 +1,9 @@
 # GitDesk 替换计划：diff-match-patch / p-map
 
-> 日期：2026-12-09（计划）／2026-12-10（实施）
+> 日期：2026-12-09（计划）／2026-12-10（实施完成，归档）
 > 范围：桌面端 `GitDesk` + 插件端 `siyuanPluginVueSN` 的 `features/gitPush`
-> 关联文档：`docs/GITDESK-ECOSYSTEM-REVIEW-2026-12-09.md`
-> 状态：**已实施**——diff-match-patch 两侧落地并同步；p-map 未启动。实测结果、偏离项与遗留见 §8。
+> 关联文档：`docs/GITDESK-ECOSYSTEM-REVIEW-2026-12-09.md`、`docs/GITDESK-SYNC-AUDIT-2026-12-10.md`（跨仓对账）
+> 状态：**两侧已实施并提交**——桌面 `136b810`、插件 `00e81690`，`utils/diffText.ts` / `diffText.spec.ts` 跨仓 blob 一致；p-map 未启动。实测与偏离见 §8，变更记录见 §9。
 
 ## 0. 决策摘要
 
@@ -124,6 +124,9 @@
 3. 空串/单字符：`""` / `"x"`、`"a"` / `"ab"`。
 4. 与 `diff_cleanupSemantic` 的边界：`foo_bar` / `foo_baz` → changed 为 `r`/`z`。
 5. 性能护栏：1000 对 400 字符行，`buildInlineSegments` 总耗时 < 500ms（宽松阈值，避免 CI 抖动）。
+
+**实测**：5 条新增用例全部通过（`diffText.spec.ts` 共 80 例）。性能护栏用的是「1000 对约 400 字符的典型代码行」（两侧只有一处小改动），整个 `parseDiffLines` 实测约 10ms，阈值 500ms 余量充足。
+需注意这条护栏**不覆盖**「长公共前缀 + 尾段整段替换」形态——那种单对就 0.7ms、1000 对会到 700ms，靠 §8.2 的长度上限兜住而不是靠这条断言，实测数据见 §8.3。
 
 ### 2.6 验证与验收
 
@@ -307,6 +310,19 @@
 ### 8.4 遗留
 
 1. **净减 69 行 < 80**：见 §8.2。若坚持达标，可把 `DiffOp` 别名与两段「为什么」注释压掉，不推荐。
-2. **两侧仍有 70 个文件实质不同**（styles 36｜managers 13｜components 7｜utils 5｜composables 4｜types 3｜`GitPushManager.ts`｜`index.vue`），另有桌面独有 30、插件独有 15。归因：已声明分叉（架构下沉 / 宿主适配）、插件侧做过而桌面未跟的 SCSS 拆 partial（约 1740 行，纯搬家）与设计 Token 化（20 文件 / 112 行）、桌面侧独有功能（图片 diff、项目配置导入导出、批量清理）。
+2. **两侧仍有 70 个文件实质不同**（styles 36｜managers 13｜components 7｜utils 5｜composables 4｜types 3｜`GitPushManager.ts`｜`index.vue`），另有桌面独有 30、插件独有 15。归因：已声明分叉（架构下沉 / 宿主适配）、插件侧做过而桌面未跟的 SCSS 拆 partial（约 1740 行，纯搬家）与设计 Token 化（20 文件 / 112 行）、桌面侧独有功能（图片 diff、项目配置导入导出、批量清理）。完整清单、分类与建议动作见 `docs/GITDESK-SYNC-AUDIT-2026-12-10.md`。
 3. **`useRepoCleanPrune.ts:61` 的真实行为分歧未决**：本地落后提示桌面是 `warning`、插件是 `info`（同函数其余 5 处 `showMessage` 全为 `info`）。属 UI 决策，待定。
 4. 行尾差异：50 个文件工作区字节不同、git 内容相同（两侧 `core.autocrlf=true` 但检出状态不同）。对账请按 git blob 比，别按工作区字节。
+
+## 9. 变更记录
+
+| 日期 | 项 | 结果 | 验证 |
+| --- | --- | --- | --- |
+| 2026-12-09 | 计划落盘 | 仅新增本文档，未改代码 | 依 §2.5 口径 |
+| 2026-12-10 | 桌面实施 | `diffText.ts` 换 dmp（619 → 550 行）+ 新增 ambient 声明 + 5 条用例 + `diff-match-patch@^1.0.5` 依赖 + 1 行注释 | `pnpm typecheck` 绿；`diffText.spec` 80 例；`gitPush/utils` 66 文件 / 939 例；`pnpm build`（+18.23KB）；`smoke:app` / `gate:it` 全绿 |
+| 2026-12-10 | 跨仓同步 | 经用户确认：`diffText.ts` / `diffText.spec.ts` 整文件复制，插件 `vite-env.d.ts` 补 `Diff_Timeout`，`DiffFileSection.vue` 同 1 行注释 | 插件 `vue-tsc` 绿；`diffText.spec` 80 例、`gitPush/utils` 63 文件 / 879 例；两侧 blob `c7b13ab084` / `2ea4d6a1b2` 相同；插件 `pnpm build` 交人工 |
+| 2026-12-10 | 两侧提交 | 桌面 `136b810`、插件 `00e81690` | 提交内文件清单已核对（含新增 `.d.ts` 与依赖锁） |
+| 2026-12-10 | 跨仓对账 | 569 同名文件：449 字节同 / 50 仅行尾 / 70 实质不同；桌面独有 30、插件独有 15。详表见 `docs/GITDESK-SYNC-AUDIT-2026-12-10.md` | 逐文件 SHA256 + 行尾归一 + git blob |
+| 2026-12-10 | 归档 | 文档移入 `docs/completed/` | 本文档 |
+
+> 验证口径说明：按 AGENTS.md「全量测试须用户点名」，本次两侧都只跑目标 spec 与目录级定向测试，未跑 `pnpm test` 全量；插件侧按 `AGENTS_BUILD.md` 不执行 `pnpm build` / `pnpm lint`，构建与最终验收交人工。

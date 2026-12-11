@@ -102,6 +102,82 @@ function makeBatchOps(handler: (id: string) => Promise<void>) {
   })
 }
 
+describe("handleRefreshRemotePlatform 单平台刷新", () => {
+  /** p1 同时配了 github（origin）与 gitee（mirror），用于验证按平台取远程名 */
+  function platformProject(id: string): GitProject {
+    return {
+      ...project(id),
+      githubRemote: "origin",
+      giteeRemote: "mirror",
+    } as GitProject
+  }
+
+  function makePlatformOps() {
+    const calls: Array<{ id: string, opts?: { force?: boolean, remotes?: string[] } }> = []
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const scheduler = {
+      workingTrees: ref<Record<string, unknown>>({}),
+      refreshRemote: async (id: string, opts?: { force?: boolean, remotes?: string[] }) => {
+        calls.push({ id, opts })
+        await gate
+        return null
+      },
+      loadWorkingTree: async () => {},
+    } as unknown as ProjectQueryScheduler
+    const ops = useRefreshOps({
+      projects: ref([platformProject("p1")]),
+      runBatchWithProgress: (async () => undefined) as unknown as RunBatch,
+      tf: (key: string) => key,
+      scheduler,
+      bumpCardRefresh: () => {},
+      runLocalPipeline: (async () => undefined) as never,
+    })
+    return { ops, calls, release: () => release() }
+  }
+
+  it("按平台解析远程名，只把该远程交给调度器（force 与整卡刷新同口径）", async () => {
+    const { ops, calls, release } = makePlatformOps()
+
+    const github = ops.handleRefreshRemotePlatform("p1", "github")
+    await Promise.resolve()
+    release()
+    await github
+
+    expect(calls).toEqual([{ id: "p1", opts: { force: true, remotes: ["origin"] } }])
+
+    const gitee = ops.handleRefreshRemotePlatform("p1", "gitee")
+    release()
+    await gitee
+    expect(calls[1]).toEqual({ id: "p1", opts: { force: true, remotes: ["mirror"] } })
+  })
+
+  it("loading 只落在被点的平台上，结束后清空", async () => {
+    const { ops, release } = makePlatformOps()
+
+    const pending = ops.handleRefreshRemotePlatform("p1", "github")
+    await Promise.resolve()
+    expect(ops.remotePlatformLoading.value["p1:github"]).toBe(1)
+    expect(ops.remotePlatformLoading.value["p1:gitee"]).toBeUndefined()
+    // 整卡刷新的标志不受影响：两个入口互不抢占
+    expect(ops.remoteStatusLoading.value.p1).toBeUndefined()
+
+    release()
+    await pending
+    expect(ops.remotePlatformLoading.value["p1:github"]).toBeUndefined()
+  })
+
+  it("未知项目 / 未配置该平台时不发请求、不留 loading", async () => {
+    const { ops, calls } = makePlatformOps()
+
+    await ops.handleRefreshRemotePlatform("nope", "github")
+    await ops.handleRefreshRemotePlatform("p1", "cnb")
+
+    expect(calls).toEqual([])
+    expect(ops.remotePlatformLoading.value).toEqual({})
+  })
+})
+
 describe("handleRefreshAllRemotes 批量刷新远程", () => {
   it("逐个项目各刷新一次，并返回总数 / 失败数", async () => {
     const refreshed: string[] = []

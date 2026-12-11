@@ -15,7 +15,7 @@ function project(id: string): GitProject {
 }
 
 /** 批量刷新专用装配：refreshRemote 的行为由用例注入（成功 / 抛错 / 挂起），并记录调用参数 */
-function makeBatchOps(handler: (id: string) => Promise<{ failures: number } | null>) {
+function makeBatchOps(handler: (id: string) => Promise<{ failures: number } | null>, watchEnabled = true) {
   const calls: Array<{ id: string, opts?: { timeoutMs?: number, skipRemoteDetection?: boolean } }> = []
   const scheduler = {
     workingTrees: ref<Record<string, unknown>>({}),
@@ -28,6 +28,7 @@ function makeBatchOps(handler: (id: string) => Promise<{ failures: number } | nu
   const ops = useRefreshOps({
     projects: ref([project("p1"), project("p2")]),
     getConcurrency: () => 2,
+    isWatchEnabled: () => watchEnabled,
     tf: (key: string) => key,
     scheduler,
     runLocalPipeline: (async () => undefined) as never,
@@ -79,15 +80,15 @@ describe("handleRefreshRemotePlatform 单平台刷新", () => {
     return { ops, calls }
   }
 
-  it("按平台解析远程名，只把该远程交给调度器（force + 30s 超时）", async () => {
+  it("按平台解析远程名，只把该远程交给调度器（force + 120s 超时）", async () => {
     const { ops, calls } = makePlatformOps()
 
     await ops.handleRefreshRemotePlatform("p1", "github")
     await ops.handleRefreshRemotePlatform("p1", "gitee")
 
     expect(calls).toEqual([
-      { id: "p1", opts: { force: true, remotes: ["origin"], timeoutMs: 30000 } },
-      { id: "p1", opts: { force: true, remotes: ["mirror"], timeoutMs: 30000 } },
+      { id: "p1", opts: { force: true, remotes: ["origin"], timeoutMs: 120000 } },
+      { id: "p1", opts: { force: true, remotes: ["mirror"], timeoutMs: 120000 } },
     ])
   })
 
@@ -165,6 +166,18 @@ describe("handleRefreshAllRemotes 批量刷新远程", () => {
     ])
     expect(summary).toEqual({ total: 2, failed: 0 })
     expect(ops.refreshingAllRemotes.value).toBe(false)
+    // 工具栏进度：结束后 done 等于本轮总数（下一轮开始时重置）
+    expect(ops.refreshingAllRemotesDone.value).toBe(2)
+  })
+
+  it("文件监听关闭时不做配置探测（批量是唯一能发现新远程的机会）", async () => {
+    const { ops, calls } = makeBatchOps(async () => ({ failures: 0 }), false)
+
+    await ops.handleRefreshAllRemotes([project("p1")])
+
+    expect(calls).toEqual([
+      { id: "p1", opts: { timeoutMs: 30000, skipRemoteDetection: false } },
+    ])
   })
 
   it("按调度器带回的失败远程数汇总（fetch 失败不再被当成成功）", async () => {
@@ -208,5 +221,49 @@ describe("handleRefreshAllRemotes 批量刷新远程", () => {
     expect(await ops.handleRefreshAllRemotes([])).toBeNull()
     expect(calls).toEqual([])
     expect(ops.refreshingAllRemotes.value).toBe(false)
+  })
+})
+
+describe("handleRefreshRemoteStatus 失败提示", () => {
+  beforeEach(() => {
+    vi.mocked(showMessage).mockClear()
+  })
+
+  /** 真跑流水线回调（默认 stub 不执行 fn，无法覆盖 fetch 路径） */
+  function makeStatusOps(handler: () => Promise<void>) {
+    const scheduler = {
+      workingTrees: ref<Record<string, unknown>>({}),
+      refreshRemote: () => handler(),
+      loadWorkingTree: async () => {},
+    } as unknown as ProjectQueryScheduler
+    return useRefreshOps({
+      projects: ref([project("p1")]),
+      tf: (key: string) => key,
+      scheduler,
+      runLocalPipeline: (async (
+        _id: string,
+        _op: string,
+        _label: string,
+        _plan: unknown,
+        fn: (stepper: { step: () => void, detail: () => void, skip: () => void }) => Promise<unknown>,
+      ) => fn({ step: () => {}, detail: () => {}, skip: () => {} })) as never,
+    })
+  }
+
+  it("刷新抛错时给一次 error toast（lane 之外的可视反馈）", async () => {
+    const ops = makeStatusOps(async () => { throw new Error("fatal: unable to access") })
+
+    await ops.handleRefreshRemoteStatus("p1")
+
+    expect(showMessage).toHaveBeenCalledWith("fatal: unable to access", 5000, "error")
+    expect(ops.remoteStatusLoading.value.p1).toBeUndefined()
+  })
+
+  it("成功不发 toast（卡片内已有流水线进度）", async () => {
+    const ops = makeStatusOps(async () => {})
+
+    await ops.handleRefreshRemoteStatus("p1")
+
+    expect(showMessage).not.toHaveBeenCalled()
   })
 })

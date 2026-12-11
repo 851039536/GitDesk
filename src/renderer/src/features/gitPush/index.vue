@@ -158,6 +158,7 @@
       :batch-push-total="batchPushTotal"
       :batch-push-eligible="batchPushEligible"
       :remote-refreshing="refreshingAllRemotes"
+      :remote-refresh-done="refreshingAllRemotesDone"
       :remote-refresh-targets="remoteRefreshTargets.length"
       :sync-progress="needsSyncProgress"
       @toggle-tag="toggleTag"
@@ -1343,6 +1344,7 @@ const {
   remotePlatformLoading,
   refreshingWorkingTree,
   refreshingAllRemotes,
+  refreshingAllRemotesDone,
   handleRefreshWorkingTree,
   handleRefreshRemoteStatus,
   handleRefreshRemotePlatform,
@@ -1350,6 +1352,8 @@ const {
 } = useRefreshOps({
   projects,
   getConcurrency: () => props.manager.getGitConcurrency(),
+  // 监听开启时批量可省掉每项目一次 git remote -v（.git/config 变化由探测层自愈）
+  isWatchEnabled: () => probeConfig.value.watch.enabled,
   tf,
   scheduler,
   runLocalPipeline,

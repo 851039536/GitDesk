@@ -1,8 +1,4 @@
-// 「整体刷新」的重入语义单测（P1-5）
-//
-// 背景：`handleRefresh` 原本用一个 `ref<string | null>` 做**全局**重入守卫：
-//   项目 A 在刷时点项目 B 的刷新按钮 → 静默什么都不发生（无排队、无提示、无指示）。
-// 现在的契约是「按项目去重」：同一项目连点只跑一次（避免重复 fetch），不同项目可以并行。
+// 刷新操作集群单测：批量刷新远程的汇总口径 + 单平台刷新的提示契约。
 //
 // 这里的依赖全部是注入的，故不需要真实 git / 组件上下文：只验证「是否真的发起了刷新」。
 import type { GitProject, ProjectQueryScheduler } from "../types"
@@ -19,20 +15,17 @@ function project(id: string): GitProject {
   return { id, name: id, path: `E:/repos/${id}`, categoryId: "__ungrouped__", addedAt: 1000 }
 }
 
-/** 收集每次「远程刷新」的调用，并用可控闸门模拟耗时 */
-function makeOps() {
-  const started: string[] = []
-  let release: () => void = () => {}
-  const gate = new Promise<void>((resolve) => { release = resolve })
+/** 批量刷新专用装配：refreshRemote 的行为由用例注入（成功 / 抛错 / 挂起），并记录调用参数 */
+function makeBatchOps(handler: (id: string) => Promise<{ failures: number } | null>) {
+  const calls: Array<{ id: string, opts?: { timeoutMs?: number, skipRemoteDetection?: boolean } }> = []
   const scheduler = {
     workingTrees: ref<Record<string, unknown>>({}),
-    refreshRemote: async (id: string) => {
-      started.push(id)
-      await gate
+    refreshRemote: (id: string, opts?: { timeoutMs?: number, skipRemoteDetection?: boolean }) => {
+      calls.push({ id, opts })
+      return handler(id)
     },
     loadWorkingTree: async () => {},
   } as unknown as ProjectQueryScheduler
-  // 与生产同形：逐个 await fn(p)，让多个项目的刷新真正重叠
   const runBatch = (async (list: GitProject[], _label: string, fn: (p: GitProject) => Promise<void>) => {
     for (const p of list) await fn(p)
   }) as unknown as RunBatch
@@ -41,69 +34,9 @@ function makeOps() {
     runBatchWithProgress: runBatch,
     tf: (key: string) => key,
     scheduler,
-    bumpCardRefresh: () => {},
-    // handleRefresh 不走本地流水线，这里只需一个不抛错的占位实现
     runLocalPipeline: (async () => undefined) as never,
   })
-  return { ops, started, release: () => release() }
-}
-
-describe("handleRefresh 重入语义", () => {
-  it("两个不同项目可以同时刷新（不再互相吞请求）", async () => {
-    const { ops, started, release } = makeOps()
-
-    const a = ops.handleRefresh("p1")
-    const b = ops.handleRefresh("p2")
-    // 两笔都必须真正发起（旧实现第二笔被全局守卫直接 return）
-    await Promise.resolve()
-    expect(started).toEqual(["p1", "p2"])
-    expect(ops.refreshingIds.value.has("p1")).toBe(true)
-    expect(ops.refreshingIds.value.has("p2")).toBe(true)
-
-    release()
-    await Promise.all([a, b])
-    expect(ops.refreshingIds.value.size).toBe(0)
-  })
-
-  it("同一项目连点只跑一次（避免重复 fetch）", async () => {
-    const { ops, started, release } = makeOps()
-
-    const first = ops.handleRefresh("p1")
-    const second = ops.handleRefresh("p1")
-    await Promise.resolve()
-    expect(started).toEqual(["p1"])
-
-    release()
-    await Promise.all([first, second])
-    expect(ops.refreshingIds.value.size).toBe(0)
-  })
-
-  it("未知项目不发起刷新", async () => {
-    const { ops, started } = makeOps()
-    await ops.handleRefresh("nope")
-    expect(started).toEqual([])
-    expect(ops.refreshingIds.value.size).toBe(0)
-  })
-})
-
-/** 批量刷新专用装配：refreshRemote 的行为由用例注入（成功 / 抛错 / 挂起） */
-function makeBatchOps(handler: (id: string) => Promise<void>) {
-  const scheduler = {
-    workingTrees: ref<Record<string, unknown>>({}),
-    refreshRemote: (id: string) => handler(id),
-    loadWorkingTree: async () => {},
-  } as unknown as ProjectQueryScheduler
-  const runBatch = (async (list: GitProject[], _label: string, fn: (p: GitProject) => Promise<void>) => {
-    for (const p of list) await fn(p)
-  }) as unknown as RunBatch
-  return useRefreshOps({
-    projects: ref([project("p1"), project("p2")]),
-    runBatchWithProgress: runBatch,
-    tf: (key: string) => key,
-    scheduler,
-    bumpCardRefresh: () => {},
-    runLocalPipeline: (async () => undefined) as never,
-  })
+  return { ops, calls }
 }
 
 describe("handleRefreshRemotePlatform 单平台刷新", () => {
@@ -129,12 +62,12 @@ describe("handleRefreshRemotePlatform 单平台刷新", () => {
 
   /** @param handler 覆盖 scheduler.refreshRemote 的行为（默认立即成功），用于模拟失败 / 挂起 */
   function makePlatformOps(
-    handler?: (id: string, opts: { force?: boolean, remotes?: string[] }) => Promise<void>,
+    handler?: (id: string, opts: { force?: boolean, remotes?: string[], timeoutMs?: number }) => Promise<void>,
   ) {
-    const calls: Array<{ id: string, opts?: { force?: boolean, remotes?: string[] } }> = []
+    const calls: Array<{ id: string, opts?: { force?: boolean, remotes?: string[], timeoutMs?: number } }> = []
     const scheduler = {
       workingTrees: ref<Record<string, unknown>>({}),
-      refreshRemote: async (id: string, opts?: { force?: boolean, remotes?: string[] }) => {
+      refreshRemote: async (id: string, opts?: { force?: boolean, remotes?: string[], timeoutMs?: number }) => {
         calls.push({ id, opts })
         if (handler) await handler(id, opts ?? {})
         return null
@@ -146,21 +79,20 @@ describe("handleRefreshRemotePlatform 单平台刷新", () => {
       runBatchWithProgress: (async () => undefined) as unknown as RunBatch,
       tf: (key: string) => key,
       scheduler,
-      bumpCardRefresh: () => {},
       runLocalPipeline: (async () => undefined) as never,
     })
     return { ops, calls }
   }
 
-  it("按平台解析远程名，只把该远程交给调度器（force 与整卡刷新同口径）", async () => {
+  it("按平台解析远程名，只把该远程交给调度器（force + 30s 超时）", async () => {
     const { ops, calls } = makePlatformOps()
 
     await ops.handleRefreshRemotePlatform("p1", "github")
     await ops.handleRefreshRemotePlatform("p1", "gitee")
 
     expect(calls).toEqual([
-      { id: "p1", opts: { force: true, remotes: ["origin"] } },
-      { id: "p1", opts: { force: true, remotes: ["mirror"] } },
+      { id: "p1", opts: { force: true, remotes: ["origin"], timeoutMs: 30000 } },
+      { id: "p1", opts: { force: true, remotes: ["mirror"], timeoutMs: 30000 } },
     ])
   })
 
@@ -221,20 +153,37 @@ describe("handleRefreshRemotePlatform 单平台刷新", () => {
 })
 
 describe("handleRefreshAllRemotes 批量刷新远程", () => {
-  it("逐个项目各刷新一次，并返回总数 / 失败数", async () => {
+  it("逐个项目各刷新一次，跳过远程配置重探，并返回总数 / 失败数", async () => {
     const refreshed: string[] = []
-    const ops = makeBatchOps(async (id) => { refreshed.push(id) })
+    const { ops, calls } = makeBatchOps(async (id) => {
+      refreshed.push(id)
+      return { failures: 0 }
+    })
 
     const summary = await ops.handleRefreshAllRemotes([project("p1"), project("p2")])
 
     expect(refreshed).toEqual(["p1", "p2"])
+    // 批量刷新不再逐项目跑 git remote -v（只省本地进程，无远程名的项目调度器仍会自动探测）
+    expect(calls).toEqual([
+      { id: "p1", opts: { timeoutMs: 30000, skipRemoteDetection: true } },
+      { id: "p2", opts: { timeoutMs: 30000, skipRemoteDetection: true } },
+    ])
     expect(summary).toEqual({ total: 2, failed: 0 })
     expect(ops.refreshingAllRemotes.value).toBe(false)
   })
 
-  it("单项目失败只计数，不中断其余项目", async () => {
-    const ops = makeBatchOps(async (id) => {
+  it("按调度器带回的失败远程数汇总（fetch 失败不再被当成成功）", async () => {
+    const { ops } = makeBatchOps(async (id) => ({ failures: id === "p1" ? 2 : 0 }))
+
+    const summary = await ops.handleRefreshAllRemotes([project("p1"), project("p2")])
+
+    expect(summary).toEqual({ total: 2, failed: 1 })
+  })
+
+  it("单项目抛错（路径失效等）只计数，不中断其余项目", async () => {
+    const { ops } = makeBatchOps(async (id) => {
       if (id === "p1") throw new Error("仓库路径已失效")
+      return { failures: 0 }
     })
 
     const summary = await ops.handleRefreshAllRemotes([project("p1"), project("p2")])
@@ -244,8 +193,8 @@ describe("handleRefreshAllRemotes 批量刷新远程", () => {
 
   it("运行中重复点击直接返回 null（防连点重复 fetch）", async () => {
     let release: () => void = () => {}
-    const gate = new Promise<void>((resolve) => { release = resolve })
-    const ops = makeBatchOps(() => gate)
+    const gate = new Promise<{ failures: number }>((resolve) => { release = () => resolve({ failures: 0 }) })
+    const { ops } = makeBatchOps(() => gate)
 
     const first = ops.handleRefreshAllRemotes([project("p1")])
     await Promise.resolve()
@@ -259,11 +208,10 @@ describe("handleRefreshAllRemotes 批量刷新远程", () => {
   })
 
   it("没有目标项目时不发请求，直接返回 null", async () => {
-    const refreshed: string[] = []
-    const ops = makeBatchOps(async (id) => { refreshed.push(id) })
+    const { ops, calls } = makeBatchOps(async () => ({ failures: 0 }))
 
     expect(await ops.handleRefreshAllRemotes([])).toBeNull()
-    expect(refreshed).toEqual([])
+    expect(calls).toEqual([])
     expect(ops.refreshingAllRemotes.value).toBe(false)
   })
 })

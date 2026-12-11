@@ -8,7 +8,7 @@
   @include panel-base;
 }
 
-// ── 吸附操作条：滚动大文件列表时项目 / 阈值 / 两个主操作始终可见 ──
+// ── 吸附区：滚动大文件列表时项目上下文与 Tab 始终可见；扫描动作在 Tab 内操作条 ──
 .grcp-sticky {
   position: sticky;
   top: 0;
@@ -26,141 +26,26 @@
   margin-bottom: 0;
 }
 
-// 工具条两行：控件行 + 状态/概要行
-.grcp-toolbar {
+// 窄窗/窄宿主：吸顶区会挤占过多列表高度，改为随内容滚动
+@media (max-width: 719px) {
+  .grcp-sticky {
+    position: static;
+  }
+}
+
+// ── Tab 内容容器：吸顶区之外，各区块用 gap 统一间距 ──
+.grcp-tabpanel {
   display: flex;
   flex-direction: column;
-  gap: $s-1;
-}
-
-.grcp-toolbar-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: $s-1;
-  min-width: 0;
-}
-
-// 体检前自动校验远程：与阈值下拉同排的密集勾选项，字号沿用辅助文字档，避免撑高操作条
-.grcp-auto-prune {
-  display: inline-flex;
-  align-items: center;
-
-  .si-checkbox__label {
-    white-space: nowrap;
-    font-size: $t-2xs;
-    opacity: 0.8;
-  }
-}
-
-// 主操作固定靠右：窗口变窄时整组换行，不从右侧溢出
-.grcp-toolbar-actions {
-  display: flex;
-  align-items: center;
-  gap: $s-1;
-  margin-left: auto;
-
-  // 帮助弹层入口紧贴主按钮，不参与靠右的自动外边距
-  .gp-help-wrap {
-    margin-right: 0;
-  }
-}
-
-// 窄 Dock：右侧整组按钮不再顶到最右，跟随换行自然排布
-@media (max-width: 480px) {
-  .grcp-toolbar-actions {
-    margin-left: 0;
-  }
-
-  // 打开项目目录：窄宿主只留图标。四个字在 400px Dock 里会把操作条多挤出一行，
-  // 而操作条是 sticky 的，多一行就少一行列表可见高度（图标按钮的 title/aria-label 仍在，含义不丢）。
-  .grcp-open-folder .si-button__text {
-    display: none;
-  }
-}
-
-// 项目选择下拉（xsmall 紧凑；下拉面板放宽容纳长项目名）
-.grcp-project-select {
-  flex: 0 1 260px;
-  min-width: 120px;
-
-  .si-select__dropdown {
-    min-width: 260px;
-  }
-
-  .si-select__option {
-    @include text-ellipsis;
-  }
-}
-
-// 阈值选择下拉（窄宽度）
-.grcp-threshold-select {
-  flex: 0 0 auto;
-}
-
-// 状态文案（第二行左侧，超长省略）
-.grcp-status {
-  min-width: 0;
-  @include text-ellipsis;
-  font-size: $t-xs;
-  opacity: 0.6;
-}
-
-// 概要数字（第二行右侧：打包体积 / 超阈值数 / 累计体积）
-.grcp-metrics {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
   gap: $s-2;
-  margin-left: auto;
-  font-size: $t-2xs;
-}
-
-.grcp-metric {
-  display: inline-flex;
-  align-items: baseline;
-  gap: $s-px2;
-  white-space: nowrap;
-}
-
-.grcp-metric-label {
-  opacity: 0.55;
-}
-
-.grcp-metric-value {
-  font-family: $ff-mono;
-  font-variant-numeric: tabular-nums;
-  color: var(--b3-theme-on-surface);
-
-  &.is-danger {
-    color: var(--b3-theme-error, $c-danger);
-  }
-}
-
-// ── 主体：单列（概览指标 → 大文件表）；历史清理风险说明已收进工具栏帮助弹层 ──
-.grcp-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas:
-    "overview"
-    "blobs";
-  gap: $s-2 $s-3;
-  align-items: start;
-}
-
-.grcp-overview {
-  grid-area: overview;
   min-width: 0;
-
-  // 未扫描 / 空仓库时占位而不是被压缩成一条线
-  .gp-empty,
-  .gp-loading {
-    padding: $s-8 0;
-  }
 }
 
-.grcp-blobs {
-  grid-area: blobs;
+// 当前项目概览 + 大文件明细：下钻后的滚动锚点；两块之间同样用 gap 分隔
+.grcp-detail {
+  display: flex;
+  flex-direction: column;
+  gap: $s-2;
   min-width: 0;
 }
 
@@ -183,9 +68,9 @@
   word-break: break-all;
 }
 
-// 大文件区块（标题 + 列表 + 分页）
+// 大文件区块（标题 + 列表 + 分页）；区块间距由父级 .grcp-detail 的 gap 承担
 .grcp-section {
-  margin-bottom: $s-3;
+  margin: 0;
 }
 
 .grcp-section-title {
@@ -296,13 +181,6 @@
   font-size: $t-2xs;
   line-height: $lh-normal;
   color: var(--b3-theme-warning, $c-warning);
-}
-
-.grcp-rule-hint {
-  margin: 0 0 $s-2;
-  font-size: $t-2xs;
-  line-height: $lh-normal;
-  opacity: 0.6;
 }
 
 // 大文件列表（条目：体积 + 路径行 + 占比条形行）
@@ -469,7 +347,7 @@
 .grcp-item-legend-item {
   display: flex;
   align-items: center;
-  flex: 1 1 260px;
+  flex: 0 1 auto;
   min-width: 0;
   gap: $s-1;
 }
@@ -494,14 +372,6 @@
   line-height: $lh-tight;
   color: var(--b3-theme-on-surface-light, var(--b3-theme-on-surface));
   white-space: nowrap;
-}
-
-// 来源三态释义（纯文字，紧跟 HEAD 释义之后；不再重复一组徽章样本，避免列表上方堆两排）
-.grcp-item-anchor-legend {
-  margin: -$s-1 0 $s-2;
-  font-size: $t-2xs;
-  line-height: $lh-normal;
-  opacity: 0.6;
 }
 
 // 文件路径（超长省略，title 保留全文）
@@ -529,55 +399,9 @@
   transition: width 0.12s ease;
 }
 
-// ── 右栏清理概览（只放风险提示；动作与数字统一在吸附条 / KPI 卡，不重复第三遍）──
-.grcp-summary {
-  padding: $s-2;
-  border: 1px solid var(--b3-border-color);
-  border-radius: $r-base;
-  background: var(--b3-theme-surface);
-  font-size: $t-2xs;
-}
-
-.grcp-summary-title {
-  display: flex;
-  align-items: center;
-  gap: $s-1;
-  margin-bottom: $s-2;
-  font-size: $t-xs;
-  font-weight: $fw-semibold;
-  color: var(--b3-theme-on-surface);
-}
-
-.grcp-summary-risks {
-  display: flex;
-  flex-direction: column;
-  gap: $s-1;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-
-  li {
-    display: flex;
-    align-items: flex-start;
-    gap: $s-1;
-    line-height: $lh-normal;
-    opacity: 0.75;
-  }
-}
-
-// 未扫描引导文案（空状态内的流程说明）
-.grcp-guide {
-  max-width: 460px;
-  margin: $s-2 0 0;
-  font-size: $t-2xs;
-  line-height: $lh-normal;
-  text-align: center;
-  opacity: 0.6;
-}
-
 // ── 全部项目体检排行（「哪些项目有大文件」：按超阈值体积排序，点行下钻）──
 .grcp-batch {
-  margin-bottom: $s-2;
+  margin-bottom: 0;
   padding: $s-2;
   border: 1px solid var(--b3-border-color);
   border-radius: $r-base;
@@ -660,11 +484,17 @@
   list-style: none;
 }
 
-// 占用排行：项目多时内部滚动，避免把单项目详情顶到屏幕外
-.grcp-batch-list--rank {
-  max-height: min(360px, 46vh);
+// 占用排行 / 敏感批量：项目多时内部滚动，避免把当前项目内容顶到屏幕外。
+// 200px 约 3 行，标题行仍保留总数/合计；需要看全部时在卡内滚动。
+.grcp-batch-list--scroll {
+  max-height: min(200px, 28vh);
   overflow-y: auto;
   padding-right: $s-1;
+
+  // 细滚动条：与面板/列表的 4px 槽位一致，避免卡内突然出现一条粗灰条
+  &::-webkit-scrollbar {
+    width: 4px;
+  }
 }
 
 // 行网格（基础骨架，敏感信息批量扫描复用）：项目 / 指标组 / 操作
@@ -699,8 +529,8 @@
     "bar  bar  bar";
   align-items: start;
   column-gap: $s-2;
-  row-gap: $s-1;
-  padding: $s-2;
+  row-gap: $s-px2;
+  padding: $s-1 $s-2;
 }
 
 // 排行序号：等宽数字，弱化到只承担「第几名」的定位作用

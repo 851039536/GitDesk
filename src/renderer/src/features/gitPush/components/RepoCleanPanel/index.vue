@@ -1,6 +1,9 @@
 <!-- gitPush 仓库清理视图入口容器（体检扫描编排 + 全部项目排行 + 大文件列表 + 清理向导弹窗） -->
 <template>
-  <div class="grcp-panel">
+  <div
+    ref="panelRootEl"
+    class="grcp-panel"
+  >
     <!-- 空状态：无项目 -->
     <EmptyState
       v-if="projects.length === 0"
@@ -9,20 +12,18 @@
     />
 
     <template v-else>
-      <!-- 吸附操作条：项目 / 阈值 / 单项目与全部项目两个体检入口 + 状态与概要。
-           滚动大文件列表时保持可见——原实现把「历史清理」按钮放在页面最底部，主操作要滚到底才看得到。 -->
+      <!-- 吸附区：项目上下文与 Tab 常驻；扫描阈值/动作下移到 Tab 内容，避免吸顶区堆满控件。
+           流水线仍留在吸附区，运行中不把结果区往下推。 -->
       <div class="grcp-sticky">
-        <RepoCleanToolbar
+        <RepoCleanHeader
           :i18n="i18n"
           :tab="activeTab"
           :projects="projects"
           :project-id="projectId"
-          :threshold-mb="thresholdMb"
           :scanning="scanning"
           :scanned="hasRun"
           :result="result"
           :batch-running="batchRunning"
-          :batch-mode="batchMode"
           :batch-progress="batchProgress"
           :pruning="pruning"
           :auto-prune-remote="autoPruneRemote"
@@ -30,12 +31,9 @@
           :secret-progress="secretProgress"
           :secret-scanned-at="secretResult?.scannedAt ?? ''"
           @update-project="updateProject"
-          @update-threshold="updateThreshold"
-          @run-scan="runScan"
-          @run-all="runAllProjects"
+          @update-auto-prune="updateAutoPrune"
           @refresh-remotes="refreshRemotes"
           @open-folder="openProjectFolder"
-          @update-auto-prune="updateAutoPrune"
           @open-wizard="openWizard"
         />
 
@@ -58,7 +56,24 @@
         />
       </div>
 
-      <div v-show="activeTab === 'blobs'">
+      <div
+        v-show="activeTab === 'blobs'"
+        class="grcp-tabpanel"
+      >
+        <!-- 本 Tab 的扫描设置与主操作：阈值只影响大文件体检，故不占全局吸顶区 -->
+        <RepoCleanScanBar
+          :i18n="i18n"
+          :threshold-mb="thresholdMb"
+          :scanning="scanning"
+          :scanned="hasRun"
+          :batch-running="batchRunning"
+          :batch-mode="batchMode"
+          :pruning="pruning"
+          @update-threshold="updateThreshold"
+          @run-scan="runScan"
+          @run-all="runAllProjects"
+        />
+
         <!-- 全部项目占用排行：快筛回答「哪些项目最占空间」，点行下钻到单项目详细大文件分析 -->
         <RepoCleanBatchSection
           v-if="batchHasResult || batchRunning"
@@ -75,68 +90,22 @@
           @cancel="cancelBatch"
         />
 
-        <!-- 主体：宽窗两栏（左上概览卡、左下大文件表、右侧风险提示），窄窗单列且概览排在指标卡之后、列表之前 -->
+        <!-- 当前项目概览 + 大文件明细：下钻后滚到这里，避免详情落在视口外 -->
         <div
           ref="detailAnchor"
-          class="grcp-body"
+          class="grcp-detail"
         >
-        <div class="grcp-overview">
-          <!-- 扫描失败提示（非空时展示；替代原 alert） -->
-          <div
-            v-if="scanError"
-            class="grcp-error"
-          >
-            <Icon
-              icon="mdi:alert-circle-outline"
-              height="12"
-            />
-            <span>{{ i18n.repoCleanFailed }}: {{ scanError }}</span>
-          </div>
+          <RepoCleanSummary
+            :i18n="i18n"
+            :result="result"
+            :scanning="scanning"
+            :has-run="hasRun"
+            :scan-error="scanError"
+          />
 
-          <!-- 扫描中占位（首次扫描时） -->
-          <div
-            v-if="scanning && !hasRun"
-            class="gp-loading"
-          >
-            <Loader />
-            <!-- 加载中文案："扫描中…" -->
-            <span class="gp-loading-text">{{ i18n.repoCleanScanning }}</span>
-          </div>
-
-          <!-- 未扫描：引导态（一行流程说明，主操作在吸附条上） -->
-          <EmptyState
-            v-else-if="!hasRun"
-            icon="mdi:broom"
-            :text="i18n.repoCleanNotRun"
-          >
-            <template #action>
-              <p class="grcp-guide">{{ i18n.repoCleanGuide }}</p>
-            </template>
-          </EmptyState>
-
-          <template v-else-if="result">
-            <!-- 空状态：无可达对象（空仓库） -->
-            <EmptyState
-              v-if="result.objectCount === 0"
-              icon="mdi:source-commit"
-              :text="i18n.repoCleanNoData"
-            />
-
-            <!-- 总览卡片（共享 StatCardGrid：窄窗口自动降列；4 张卡平级呈现各维度） -->
-            <StatCardGrid
-              v-else
-              :min-width="96"
-              :cards="overviewCards"
-            />
-          </template>
-        </div>
-
-        <!-- 大文件 Top 列表（独立网格区：窄窗时排在概览卡之后，宽窗时在左栏第二行） -->
-        <div
-          v-if="result && result.objectCount > 0"
-          class="grcp-blobs"
-        >
+          <!-- 大文件 Top 列表（窄窗时排在概览卡之后） -->
           <LargeBlobSection
+            v-if="result && result.objectCount > 0"
             :i18n="i18n"
             :blobs="result.topBlobs"
             :pack-size="result.packSize"
@@ -150,11 +119,13 @@
             @prune="runPruneRemotes"
           />
         </div>
-        </div>
       </div>
     </template>
 
-    <div v-show="activeTab === 'secrets'">
+    <div
+      v-show="activeTab === 'secrets'"
+      class="grcp-tabpanel"
+    >
       <!-- 全部项目敏感信息扫描：一次性串行扫描全部仓库，摘要落盘（只存计数） -->
       <SecretScanBatchSection
         v-if="projects.length > 0"
@@ -231,7 +202,6 @@
 // 因此：① 卸载时取消在飞扫描，避免离开后还在后台跑；② 全部项目排行把摘要写缓存，重进可恢复。
 import type { GitProject, RepoBlobItem, RepoCleanWizardPreset, RepoScanResult, SecretFinding, SecretScanScope, FileChange } from "../../types"
 import type { GitPushManager } from "../../GitPushManager"
-import type { StatCardItem } from "../common/StatCardGrid.vue"
 import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue"
 import CleanWizardDialog from "./CleanWizardDialog.vue"
 import CommitFileDiffDialog from "../common/CommitFileDiffDialog.vue"
@@ -255,11 +225,9 @@ import { canCleanFinding, buildSecretCleanup } from "../../utils/secretScan"
 import { secretRuleLabel } from "../../utils/secretRules"
 import LargeBlobSection from "./LargeBlobSection.vue"
 import RepoCleanBatchSection from "./RepoCleanBatchSection.vue"
-import RepoCleanToolbar from "./RepoCleanToolbar.vue"
-import Loader from "@/components/Loader.vue"
-import StatCardGrid from "../common/StatCardGrid.vue"
-import { Icon } from "@iconify/vue"
-import { formatBytes } from "@/utils/format"
+import RepoCleanHeader from "./RepoCleanHeader.vue"
+import RepoCleanScanBar from "./RepoCleanScanBar.vue"
+import RepoCleanSummary from "./RepoCleanSummary.vue"
 import { getErrorMessage } from "@/utils/stringUtils"
 
 const props = defineProps<{
@@ -293,6 +261,8 @@ const scanError = ref("")
 const hasRun = computed(() => !!result.value || !!scanError.value)
 /** 清理向导弹窗开关 */
 const showWizard = ref(false)
+/** 面板根滚动容器：切换体检类型时回到顶部，避免停在另一个 Tab 的旧滚动位置 */
+const panelRootEl = ref<HTMLElement | null>(null)
 /** 单项目详情区锚点：从排行下钻后滚到这里，避免详情渲染在排行下方却看不见 */
 const detailAnchor = ref<HTMLElement | null>(null)
 /** 视图是否已卸载：等待批量收敛后再发扫描时用，避免离开视图后还 spawn git */
@@ -311,6 +281,11 @@ const autoPruneRemote = ref(false)
 
 /** 当前体检类型（仅会话内，默认大文件；两个面板都保持挂载） */
 const activeTab = ref<RepoCleanTab>("blobs")
+
+/** 切换体检类型回到顶部：两个面板共用面板根滚动，停在旧位置会像“没切换” */
+watch(activeTab, () => {
+  panelRootEl.value?.scrollTo({ top: 0 })
+})
 
 /** 体检类型切换条 */
 const tabItems = computed<SectionTabItem<RepoCleanTab>[]>(() => [
@@ -416,39 +391,6 @@ type RepoCleanTab = "blobs" | "secrets"
 const currentProject = computed(() =>
   props.projects.find((p) => p.id === projectId.value) || null,
 )
-
-/**
- * 总览卡片：打包体积 / 对象总数 / 超阈值大文件数 / 超阈值共占体积。
- *
- * 第 3、4 张拆开是有意的：原实现把累计体积塞进第 3 张卡的 label tooltip，
- * 而「7 个超阈值文件」到底是 7×11MB（可忽略）还是 7×500MB（该清了）取决于体积 ——
- * 这是决定是否清理的主数据，必须直接可见（故用 sub 副值行而非 hint）。
- */
-const overviewCards = computed<StatCardItem[]>(() => {
-  const r = result.value
-  if (!r) return []
-  const hasOversized = r.oversizedCount > 0
-  return [
-    { key: "packSize", value: formatBytes(r.packSize, 1), label: props.i18n.repoCleanPackSize },
-    { key: "objectCount", value: r.objectCount, label: props.i18n.repoCleanObjectCount },
-    {
-      key: "oversizedCount",
-      value: r.oversizedCount,
-      label: props.i18n.repoCleanOversized,
-      cls: hasOversized ? "gp-statgrid-card--danger" : "gp-statgrid-card--muted",
-    },
-    {
-      key: "oversizedBytes",
-      value: formatBytes(r.oversizedBytes, 1),
-      label: props.i18n.repoCleanOversizedBytes,
-      cls: hasOversized ? "gp-statgrid-card--danger" : "gp-statgrid-card--muted",
-      // 占打包体积的比例：直观回答"清理能省多少"
-      sub: r.packSize > 0
-        ? `${Math.round((r.oversizedBytes / r.packSize) * 100)}% ${props.i18n.repoCleanOfPackSize}`
-        : "",
-    },
-  ]
-})
 
 /** 初始化：恢复持久化偏好（进视图一次；项目按「上下文 > 偏好 > 首个」解析） */
 let prefsLoaded = false

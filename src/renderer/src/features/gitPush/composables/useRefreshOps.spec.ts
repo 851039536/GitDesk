@@ -2,7 +2,6 @@
 //
 // 这里的依赖全部是注入的，故不需要真实 git / 组件上下文：只验证「是否真的发起了刷新」。
 import type { GitProject, ProjectQueryScheduler } from "../types"
-import type { RunBatch } from "./useBatchProgress"
 import { ref } from "vue"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { showMessage } from "siyuan"
@@ -26,12 +25,9 @@ function makeBatchOps(handler: (id: string) => Promise<{ failures: number } | nu
     },
     loadWorkingTree: async () => {},
   } as unknown as ProjectQueryScheduler
-  const runBatch = (async (list: GitProject[], _label: string, fn: (p: GitProject) => Promise<void>) => {
-    for (const p of list) await fn(p)
-  }) as unknown as RunBatch
   const ops = useRefreshOps({
     projects: ref([project("p1"), project("p2")]),
-    runBatchWithProgress: runBatch,
+    getConcurrency: () => 2,
     tf: (key: string) => key,
     scheduler,
     runLocalPipeline: (async () => undefined) as never,
@@ -76,7 +72,6 @@ describe("handleRefreshRemotePlatform 单平台刷新", () => {
     } as unknown as ProjectQueryScheduler
     const ops = useRefreshOps({
       projects: ref([platformProject("p1")]),
-      runBatchWithProgress: (async () => undefined) as unknown as RunBatch,
       tf: (key: string) => key,
       scheduler,
       runLocalPipeline: (async () => undefined) as never,

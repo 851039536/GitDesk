@@ -8,8 +8,12 @@
 import type { GitProject, ProjectQueryScheduler } from "../types"
 import type { RunBatch } from "./useBatchProgress"
 import { ref } from "vue"
-import { describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { showMessage } from "siyuan"
 import { useRefreshOps } from "./useRefreshOps"
+
+// 单平台刷新的成功 / 失败提示是用户可见契约（静默失败 = 「点了没反应」），这里拦下 showMessage 断言
+vi.mock("siyuan", () => ({ showMessage: vi.fn() }))
 
 function project(id: string): GitProject {
   return { id, name: id, path: `E:/repos/${id}`, categoryId: "__ungrouped__", addedAt: 1000 }
@@ -103,6 +107,10 @@ function makeBatchOps(handler: (id: string) => Promise<void>) {
 }
 
 describe("handleRefreshRemotePlatform 单平台刷新", () => {
+  beforeEach(() => {
+    vi.mocked(showMessage).mockClear()
+  })
+
   /** p1 同时配了 github（origin）与 gitee（mirror），用于验证按平台取远程名 */
   function platformProject(id: string): GitProject {
     return {
@@ -112,15 +120,23 @@ describe("handleRefreshRemotePlatform 单平台刷新", () => {
     } as GitProject
   }
 
-  function makePlatformOps() {
-    const calls: Array<{ id: string, opts?: { force?: boolean, remotes?: string[] } }> = []
+  /** 手动闸门：让刷新停在「进行中」，用于断言 loading */
+  function makeGate() {
     let release: () => void = () => {}
-    const gate = new Promise<void>((resolve) => { release = resolve })
+    const promise = new Promise<void>((resolve) => { release = resolve })
+    return { promise, release: () => release() }
+  }
+
+  /** @param handler 覆盖 scheduler.refreshRemote 的行为（默认立即成功），用于模拟失败 / 挂起 */
+  function makePlatformOps(
+    handler?: (id: string, opts: { force?: boolean, remotes?: string[] }) => Promise<void>,
+  ) {
+    const calls: Array<{ id: string, opts?: { force?: boolean, remotes?: string[] } }> = []
     const scheduler = {
       workingTrees: ref<Record<string, unknown>>({}),
       refreshRemote: async (id: string, opts?: { force?: boolean, remotes?: string[] }) => {
         calls.push({ id, opts })
-        await gate
+        if (handler) await handler(id, opts ?? {})
         return null
       },
       loadWorkingTree: async () => {},
@@ -133,27 +149,54 @@ describe("handleRefreshRemotePlatform 单平台刷新", () => {
       bumpCardRefresh: () => {},
       runLocalPipeline: (async () => undefined) as never,
     })
-    return { ops, calls, release: () => release() }
+    return { ops, calls }
   }
 
   it("按平台解析远程名，只把该远程交给调度器（force 与整卡刷新同口径）", async () => {
-    const { ops, calls, release } = makePlatformOps()
+    const { ops, calls } = makePlatformOps()
 
-    const github = ops.handleRefreshRemotePlatform("p1", "github")
-    await Promise.resolve()
-    release()
-    await github
+    await ops.handleRefreshRemotePlatform("p1", "github")
+    await ops.handleRefreshRemotePlatform("p1", "gitee")
 
-    expect(calls).toEqual([{ id: "p1", opts: { force: true, remotes: ["origin"] } }])
+    expect(calls).toEqual([
+      { id: "p1", opts: { force: true, remotes: ["origin"] } },
+      { id: "p1", opts: { force: true, remotes: ["mirror"] } },
+    ])
+  })
 
-    const gitee = ops.handleRefreshRemotePlatform("p1", "gitee")
-    release()
-    await gitee
-    expect(calls[1]).toEqual({ id: "p1", opts: { force: true, remotes: ["mirror"] } })
+  /**
+   * 成功也要给提示：fetch 后 ahead/behind 没变化时徽章一动不动，
+   * 没有提示用户只会以为「点了没反应」。
+   */
+  it("成功给一次 info 提示（状态没变化时也能确认刷新发生了）", async () => {
+    const { ops } = makePlatformOps()
+
+    await ops.handleRefreshRemotePlatform("p1", "github")
+
+    expect(showMessage).toHaveBeenCalledWith("refreshRemotePlatformDone", 3000, "info")
+  })
+
+  it("失败把原因带进 error 提示，并清掉 loading", async () => {
+    const { ops } = makePlatformOps(async () => { throw new Error("fatal: unable to access") })
+
+    await ops.handleRefreshRemotePlatform("p1", "github")
+
+    expect(showMessage).toHaveBeenCalledWith("refreshRemotePlatformFailed", 5000, "error")
+    expect(ops.remotePlatformLoading.value["p1:github"]).toBeUndefined()
+  })
+
+  it("平台未配置远程时直接报错，不发请求", async () => {
+    const { ops, calls } = makePlatformOps()
+
+    await ops.handleRefreshRemotePlatform("p1", "cnb")
+
+    expect(calls).toEqual([])
+    expect(showMessage).toHaveBeenCalledWith("refreshRemotePlatformNoRemote", 5000, "error")
   })
 
   it("loading 只落在被点的平台上，结束后清空", async () => {
-    const { ops, release } = makePlatformOps()
+    const gate = makeGate()
+    const { ops } = makePlatformOps(async () => { await gate.promise })
 
     const pending = ops.handleRefreshRemotePlatform("p1", "github")
     await Promise.resolve()
@@ -162,16 +205,15 @@ describe("handleRefreshRemotePlatform 单平台刷新", () => {
     // 整卡刷新的标志不受影响：两个入口互不抢占
     expect(ops.remoteStatusLoading.value.p1).toBeUndefined()
 
-    release()
+    gate.release()
     await pending
     expect(ops.remotePlatformLoading.value["p1:github"]).toBeUndefined()
   })
 
-  it("未知项目 / 未配置该平台时不发请求、不留 loading", async () => {
+  it("未知项目不发请求、不留 loading", async () => {
     const { ops, calls } = makePlatformOps()
 
     await ops.handleRefreshRemotePlatform("nope", "github")
-    await ops.handleRefreshRemotePlatform("p1", "cnb")
 
     expect(calls).toEqual([])
     expect(ops.remotePlatformLoading.value).toEqual({})

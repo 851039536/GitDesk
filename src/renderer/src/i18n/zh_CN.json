@@ -555,6 +555,8 @@
     "refreshTags": "刷新标签",
     "refreshRemoteStatus": "刷新远程状态",
     "refreshRemotePlatform": "只刷新该远程（其它平台保持上次快照）",
+    "refreshRemotesMenu": "选择要刷新的平台",
+    "refreshAllPlatforms": "全部平台",
     "remoteCommitsOpenHint": "查看远程与本地提交数量对比、差异文件与处理建议（可在此合并远程提交）",
     "remoteCommitsTitle": "远程差异提交",
     "remoteCommitsHint": "数据来自上次 fetch（不联网），过期时先点「刷新远程状态」。下方对比两侧提交数量、按文件归因差异并给出处理建议；点击提交行可展开它改动的文件。",

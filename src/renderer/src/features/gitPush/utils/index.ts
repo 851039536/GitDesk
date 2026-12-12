@@ -262,3 +262,8 @@ export {
   normalizePushHost,
 } from "./pushProfile"
 export type { PushEnvBuildOptions, PushEnvBuildResult } from "./pushProfile"
+
+export {
+  filterCommitsByKeyword,
+  matchesCommitKeyword,
+} from "./commitFilter"

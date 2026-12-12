@@ -62,7 +62,7 @@ import { BackupOps } from "./managers/BackupOps"
 import { BfgOps } from "./managers/BfgOps"
 import { CommitIndex } from "./managers/CommitIndex"
 import { CommitMsgGenerator } from "./managers/CommitMsgGenerator"
-import type { CommitMsgResult } from "./managers/CommitMsgGenerator"
+import type { CommitMsgResult } from "./types/commitMsg"
 import { GitExecutor } from "./managers/GitExecutor"
 import { createIndexIo } from "./managers/indexDir"
 import {

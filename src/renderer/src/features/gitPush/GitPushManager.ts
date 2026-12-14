@@ -1773,7 +1773,7 @@ export class GitPushManager {
     onStage?: (stage: RepoScanStage) => void,
     signal?: AbortSignal,
   ): Promise<RepoScanResult> {
-    return this.repoCleanOps.scan(projectPath, thresholdMb, onStage, undefined, signal)
+    return this.repoCleanOps.scan(projectPath, thresholdMb, { onStage, signal })
   }
 
   /**

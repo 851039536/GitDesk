@@ -8,7 +8,7 @@
 // 用假 manager + 假调度器，不启动任何 git 进程；`onMounted` 打桩避免「无组件实例」告警。
 import type { CardServices, GitProject } from "../types"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { createApp, ref } from "vue"
+import { createApp, nextTick, ref } from "vue"
 import { CARD_SERVICES_KEY } from "../types"
 import { useCardData } from "./useCardData"
 
@@ -37,7 +37,7 @@ function makeProject(): GitProject {
   } as unknown as GitProject
 }
 
-type Calls = Record<"log" | "branches" | "stash" | "tags" | "conflicts", ReturnType<typeof vi.fn>>
+type Calls = Record<"log" | "branches" | "stash" | "tags" | "conflicts" | "stat", ReturnType<typeof vi.fn>>
 
 function makeHarness(opts?: { fail?: string }) {
   const calls: Calls = {
@@ -61,6 +61,12 @@ function makeHarness(opts?: { fail?: string }) {
       if (opts?.fail) throw new Error(opts.fail)
       return []
     }),
+    // 单条提交行数：默认返回一条正常统计；用例按需覆盖为 null（merge）或抛错
+    stat: vi.fn(async () => ({
+      files: 1,
+      insertions: 2,
+      deletions: 0,
+    })),
   }
   const manager = {
     getCommitLog: calls.log,
@@ -69,12 +75,19 @@ function makeHarness(opts?: { fail?: string }) {
     getTags: calls.tags,
     getConflictFiles: calls.conflicts,
     getRemoteTags: vi.fn(async () => []),
-    getCommitShortStats: vi.fn(async () => new Map()),
+    getCommitShortStat: calls.stat,
   }
+  /** 脏域集合（applyDirty 消费后清空，由用例填充后递增 epoch 触发） */
+  const dirty = new Set<string>()
   const scheduler = {
     // 单飞与新鲜度不在本文件职责内，直接执行保证语义不受调度器影响
     run: async (_id: string, _kind: string, load: () => Promise<unknown>) => load(),
-    consumeDirty: () => undefined,
+    consumeDirty: () => {
+      if (dirty.size === 0) return undefined
+      const snapshot = new Set(dirty)
+      dirty.clear()
+      return snapshot
+    },
     epoch: ref(0),
     workingTreeEpoch: ref<Record<string, number>>({}),
   }
@@ -92,6 +105,8 @@ function makeHarness(opts?: { fail?: string }) {
     card,
     calls,
     project,
+    scheduler,
+    dirty,
   }
 }
 
@@ -165,5 +180,126 @@ describe("卡片详情读取失败语义", () => {
     // 仓库恢复后手动刷新：错误态必须清空，否则用户会一直看到过期错误
     await card.reloadLog()
     expect(card.detailsError.value).toBe("")
+  })
+})
+
+// 提交行数改为「悬停哪条取哪条」后的语义：单飞 + 缓存 + 失败可重试 + 历史改写后清空。
+// 为什么值得单独测：批量改按需后，重复悬停/快速扫过列表是最容易退化成「每悬一次发一次 git」
+// 的地方，而这类回归在类型检查与肉眼验收里都看不出来。
+describe("提交行数按需取数（ensureCommitStat）", () => {
+  const HASH = "a".repeat(40)
+
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it("首次悬停取一次并写入缓存，二次悬停不再发 git", async () => {
+    const { card, calls } = makeHarness()
+
+    await card.ensureCommitStat(HASH)
+    expect(calls.stat).toHaveBeenCalledTimes(1)
+    expect(calls.stat).toHaveBeenCalledWith(expect.any(String), HASH)
+    expect(card.commitStatOf(HASH)).toEqual({
+      files: 1,
+      insertions: 2,
+      deletions: 0,
+    })
+    expect(card.commitStatStatusOf(HASH)).toBeUndefined()
+
+    await card.ensureCommitStat(HASH)
+    expect(calls.stat).toHaveBeenCalledTimes(1)
+  })
+
+  it("并发两次（快速悬停再移回）只发一次 git", async () => {
+    const { card, calls } = makeHarness()
+    let resolveStat: (() => void) | undefined
+    calls.stat.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveStat = () => resolve({
+        files: 3,
+        insertions: 7,
+        deletions: 1,
+      })
+    }))
+
+    const first = card.ensureCommitStat(HASH)
+    // 第一个请求还在飞时再悬停一次：必须复用在飞请求而不是再 spawn 一个 git
+    const second = card.ensureCommitStat(HASH)
+    // 让第一个请求真正发出（信号量 acquire 是异步的），再断言只发了一次
+    await Promise.resolve()
+    expect(calls.stat).toHaveBeenCalledTimes(1)
+    resolveStat?.()
+    await Promise.all([first, second])
+
+    expect(card.commitStatOf(HASH)).toEqual({
+      files: 3,
+      insertions: 7,
+      deletions: 1,
+    })
+  })
+
+  it("merge / 空改动提交（null）被缓存：不会每次悬停都重发", async () => {
+    const { card, calls } = makeHarness()
+    calls.stat.mockResolvedValueOnce(null)
+
+    await card.ensureCommitStat(HASH)
+    expect(card.commitStatOf(HASH)).toBeNull()
+
+    await card.ensureCommitStat(HASH)
+    expect(calls.stat).toHaveBeenCalledTimes(1)
+  })
+
+  it("失败写 error 状态且不缓存，下次悬停自动重试", async () => {
+    const { card, calls } = makeHarness()
+    calls.stat.mockRejectedValueOnce(new Error("fatal: bad object"))
+
+    await card.ensureCommitStat(HASH)
+    expect(card.commitStatStatusOf(HASH)).toBe("error")
+    expect(card.commitStatOf(HASH)).toBeUndefined()
+
+    // 再次悬停：重试成功并清掉 error 状态
+    await card.ensureCommitStat(HASH)
+    expect(calls.stat).toHaveBeenCalledTimes(2)
+    expect(card.commitStatStatusOf(HASH)).toBeUndefined()
+    expect(card.commitStatOf(HASH)).not.toBeUndefined()
+  })
+
+  it("日志脏域（提交/amend/删除/变基后）清空缓存，下次悬停按新 hash 重取", async () => {
+    const { card, calls, scheduler, dirty } = makeHarness()
+    await card.ensureCommitStat(HASH)
+    expect(card.commitStatOf(HASH)).not.toBeUndefined()
+
+    dirty.add("log")
+    scheduler.epoch.value += 1
+    await nextTick()
+
+    expect(card.commitStatOf(HASH)).toBeUndefined()
+    calls.stat.mockClear()
+    await card.ensureCommitStat(HASH)
+    expect(calls.stat).toHaveBeenCalledTimes(1)
+  })
+
+  it("清空前发起的取数完成后不写回（历史已改写，旧 hash 的结果没有意义）", async () => {
+    const { card, calls, scheduler, dirty } = makeHarness()
+    let resolveStat: (() => void) | undefined
+    calls.stat.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveStat = () => resolve({
+        files: 1,
+        insertions: 1,
+        deletions: 0,
+      })
+    }))
+
+    const pending = card.ensureCommitStat(HASH)
+    await Promise.resolve()
+    // 取数途中历史被改写：清空缓存（代数递增）
+    dirty.add("log")
+    scheduler.epoch.value += 1
+    await nextTick()
+
+    resolveStat?.()
+    await pending
+    // 旧结果被丢弃：既不进缓存，也不留「读取失败」状态
+    expect(card.commitStatOf(HASH)).toBeUndefined()
+    expect(card.commitStatStatusOf(HASH)).toBeUndefined()
   })
 })

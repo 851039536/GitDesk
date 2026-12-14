@@ -68,6 +68,8 @@ function makeManager(
       footprintCalls.push(call)
       return footprint(call)
     },
+    // 快筛会先解析公共对象库去重（worktree/共享克隆）：缺这个方法会让整轮快筛落 error 行
+    getGitCommonDir: async () => "",
     storage: {
       repoCleanBatchCache: {
         loadOrDefault: async () => initialCache,
@@ -86,6 +88,8 @@ function scanResult(oversizedCount: number, oversizedBytes: number, top = "big.b
   return {
     packSize: oversizedBytes + 1024,
     objectCount: 12,
+    // 与 objectCount 相等：这批用例只关心排行/缓存，不涉及不可达对象口径
+    reachableObjectCount: 12,
     topBlobs: top ? [{ hash: "h".repeat(40), path: top, size: topSize, anchor: "local" }] : [],
     oversizedCount,
     oversizedBytes,

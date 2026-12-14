@@ -116,6 +116,8 @@ pnpm build:win      # 打包 NSIS + portable → release/
 
 pnpm smoke:app      # 自检门禁：preload 桥接 + Node 能力 + 面板渲染（需先 build）
 pnpm gate:it        # 集成门禁：临时仓库跑 加项目→暂存→diff→提交→历史→Stash→切分支→行数→索引
+
+node scripts/ui-probe.mjs "<表达式>"   # UI 探针：连 CDP 在渲染进程里查元素（界面「没反应」先用它）
 ```
 
 两个门禁都是无窗口运行、30 秒超时、退出码即判据，对 `release/win-unpacked/GitDesk.exe`
@@ -154,6 +156,44 @@ pnpm gate:it        # 集成门禁：临时仓库跑 加项目→暂存→diff�
 - 交付回复里必须写明**实际执行过的测试命令与范围**（如 `vitest run <路径>`），
   不得用「测试全绿」概括没跑的全量。
 - 纯只读审计不跑门禁。
+
+## 界面问题：先探针，后改代码（2026-12-14 起）
+
+界面出现「悬停没反应 / 元素看不到 / 位置不对 / 空白」时，**禁止先猜着改样式或加 `console.log` 重试**。
+两类探针按场景选，都是只读：
+
+| 场景 | 用什么 | 产出 |
+| --- | --- | --- |
+| 启动后整体空白 / 透明 / 主题没生效 | `pnpm exec electron . --ui-probe`（读 `App.vue` 的 `window.__uiProbe`） | 面板文本、对话框节点、明暗背景色的快照 |
+| 某个元素交互后「没反应」 | `node scripts/ui-probe.mjs "<表达式>"`（CDP） | 任意表达式的 JSON 结果：class / rect / opacity / 父节点 / 状态变量 |
+
+`scripts/ui-probe.mjs` 会启动 `out/` 产物、连 Chrome DevTools Protocol、在渲染进程里执行你给的表达式，
+结束自动关掉它启动的窗口：
+
+```bash
+pnpm build                                                  # 探针读 out/；产物过期它会先告警
+node scripts/ui-probe.mjs --wait-for ".gp-card" "document.querySelectorAll('.gp-card').length"
+node scripts/ui-probe.mjs --file probe.js                   # 表达式写文件里，避免 PowerShell 引号地狱
+node scripts/ui-probe.mjs --keep "..."                      # 保留窗口，之后用 --attach 9333 连同一实例
+node scripts/ui-probe.mjs --hover ".bcl-entry" --wait 700 "document.querySelector('.si-tooltip')?.className"
+```
+
+操作口径：① 先把界面点到要测的状态（页签/展开；表达式里也可以点一次只读控件）；② 悬停类问题用
+`--hover` 再读浮层；③ 按下表判读，再动代码。
+
+| 探针现象 | 结论 | 改法 |
+| --- | --- | --- |
+| `rect` 与 `style.top/left` 不一致 | 祖先给 `position: fixed` 建立了包含块（`transform` / `filter` / `contain` / **`content-visibility`** / `will-change`） | 浮层 `Teleport to="body"`（`Tooltip.vue` 已按此修，见「硬性约定 11」） |
+| `opacity: 0` 且带 `*-enter-from` | 过渡没走完：窗口被遮挡时 rAF 被节流（先看 `document.visibilityState`） | 不是业务 bug，把窗口切前台再看 |
+| 元素压根不存在 | 组件没挂载 / `v-if` 不满足 / 数据没来 | 顺数据链查上游，别改 CSS |
+| 元素在但 rect 宽高为 0 | 被裁剪或未布局 | 查祖先 `overflow` / `content-visibility` / `display` |
+
+约束：探针里**不许**做写操作（提交 / 暂存 / 丢弃 / 删除）；`--keep` 起的窗口自己关；临时探针脚本不提交，
+要复用的能力就扩 `scripts/ui-probe.mjs`。
+
+实例（2026-12-14）：提交日志的悬停气泡「没反应」。探针读到 `style.top=424` 而 `rect.y=907`、视口高 783 ——
+行上的 `content-visibility: auto` 把 fixed 气泡按行偏移到视口外。改 `Tooltip.vue` Teleport 后
+`rect == style` 且 `inViewport: true`。
 
 ## 目录导航
 
@@ -291,4 +331,8 @@ Tabs 等，可整目录复制到别的 Vue 项目）；`features/gitPush/compone
 - 往 `src/_variables.scss` 加 Token —— 那是转发壳，加在 `kit/variables.scss`。
 - 在渲染进程 `import` 远程资源或 `file://` 之外的页面，会被 CSP 与导航拦截挡掉。
 - 卡片内新增弹窗忘了 `Teleport to="body"` 或用默认标题栏 —— 顶部会被裁/贴边，见「硬性约定 11」。
+- `content-visibility: auto` / `transform` / `filter` / `contain` 会给 `position: fixed` 子元素建立**包含块**，
+  浮层坐标被整体偏移（实测气泡被按行偏移到视口外，表现为「悬停没反应」）—— 悬浮层一律 `Teleport to="body"`。
+- 改了代码却对着旧 `out/` 测：「界面毫无变化」不等于改动没生效。`pnpm start` / `pnpm dev` 才是新代码，
+  `node scripts/ui-probe.mjs` 会在产物落后于 `src/` 时先告警。
 - 手改 `out/` 或 `release/` 里的东西 —— 都是构建产物（已 gitignore），改了下次构建就没了。

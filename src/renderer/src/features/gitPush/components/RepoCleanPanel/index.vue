@@ -850,8 +850,14 @@ function startSecretScan(scope: SecretScanScope) {
   if (panelBusy.value) return
   const project = currentProject.value
   if (!project) return
+  const repoPath = resolveValidPath(project)
+  // 路径不可用时给出可见错误：composable 对空路径会静默 return，表现就是「点了扫描没反应」
+  if (!repoPath) {
+    secretError.value = String(props.i18n.errNoValidPath ?? "")
+    return
+  }
   secretStaleAfterClean.value = false
-  void runSecretScanTask(resolveValidPath(project), scope)
+  void runSecretScanTask(repoPath, scope)
 }
 
 /**

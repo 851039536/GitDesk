@@ -650,19 +650,41 @@ export class RepoCleanOps {
       )
       await this.writeBackRefs(projectPath, signal)
 
+      // 回写之后引用已事务性生效：以下收尾步骤**一律不抛**，失败降级为 postCleanWarnings。
+      // 原因：这里任一失败都意味着「历史已重写、只是收尾没做完」，把它报成整轮失败会诱导用户
+      // 重复清理，父面板也不会重扫，界面继续显示清理前的旧数字（比不清理更难排查）。
+      // 也刻意不再传 signal：回写完成后必须把 index/worktree 与新引用对齐，取消不能停在半路；
+      // 本地 gc 本来就不受取消约束（见下方注释）。
+      const postCleanWarnings: string[] = []
+      const runPostCleanStep = async (label: string, step: () => Promise<void>): Promise<void> => {
+        try {
+          await step()
+        } catch (error: unknown) {
+          postCleanWarnings.push(`${label}：${error instanceof Error ? error.message : String(error)}`)
+        }
+      }
+
       // 当前分支 reset 同步 index/worktree（HEAD 受 BFG 保护，内容理论不变；防操作期间有残留差异）
-      await this.executor.execGit(projectPath, ["reset", "--hard"], signal, CLEAN_TIMEOUT_MS)
+      await runPostCleanStep("重置工作区", async () => {
+        await this.executor.execGit(projectPath, ["reset", "--hard"], undefined, CLEAN_TIMEOUT_MS)
+      })
 
       // 删除临时命名空间引用（失败路径由 finally 兜底）
-      await this.removeTempRefs(projectPath, signal)
+      await runPostCleanStep("清理临时引用", () => this.removeTempRefs(projectPath))
 
       // 原仓库本地瘦身（不带 --aggressive 提速；远端强推后仍需 fetch --prune 才完全瘦身）。
       // 这一步发生在回写成功之后，取消视图不应把已完成的清理判成失败，故不传 signal。
-      await this.expireAndGc(projectPath, callbacks.onOutput, false)
+      await runPostCleanStep("本地压缩", () => this.expireAndGc(projectPath, callbacks.onOutput, false))
       stepEnd("sync")
 
-      // ── 前后体积对比 ──
-      const sizeAfter = await this.readPackSize(projectPath)
+      // ── 前后体积对比（复测失败退化为清理前体积，不能因此让整轮失败）──
+      let sizeAfter: number
+      try {
+        sizeAfter = await this.readPackSize(projectPath)
+      } catch (error: unknown) {
+        sizeAfter = sizeBefore
+        postCleanWarnings.push(`体积复测：${error instanceof Error ? error.message : String(error)}`)
+      }
 
       return {
         sizeBefore,
@@ -672,6 +694,7 @@ export class RepoCleanOps {
         warnings: bfgWarnings,
         // BFG 在「没有任何提交需要改写」时仍以 0 退出：显式带回，避免空计划/错 glob 被展示成清理成功
         noop: bfg.noop,
+        ...(postCleanWarnings.length > 0 ? { postCleanWarnings } : {}),
       }
     } finally {
       // 回写失败/取消时也要清掉临时命名空间引用与 mirror 临时目录

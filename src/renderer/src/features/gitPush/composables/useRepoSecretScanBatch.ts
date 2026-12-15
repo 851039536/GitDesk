@@ -79,6 +79,20 @@ export function useRepoSecretScanBatch(
   const cachedScope = ref<SecretScanScope>("all")
   let controller: AbortController | null = null
   let cacheLoaded = false
+  /** 等待「当前轮次真正停下」的调用方（下钻时要先取消批量，再启动单项目扫描） */
+  const idleWaiters = new Set<() => void>()
+
+  /** 当前轮次收敛后 resolve；未运行时立即 resolve */
+  function whenIdle(): Promise<void> {
+    if (!running.value) return Promise.resolve()
+    return new Promise((resolve) => idleWaiters.add(resolve))
+  }
+
+  /** 跑完 finally 后唤醒全部等待者（只唤醒一次，清空集合） */
+  function flushIdleWaiters(): void {
+    for (const resolve of idleWaiters) resolve()
+    idleWaiters.clear()
+  }
 
   /** 展示行：过滤已删除项目 + 排序（命中多的在前） */
   const displayRows = computed<SecretScanProjectSummary[]>(() => {
@@ -188,12 +202,17 @@ export function useRepoSecretScanBatch(
           progress.value.done++
         }
       }
-      scannedAt.value = new Date().toISOString()
-      cachedScope.value = nextScope
-      await saveCache()
+      // 取消过的轮次是「半轮」：已完成行的摘要可以留在本次会话里看，但绝不刷新缓存，
+      // 否则下一会话会把「3/20 个项目」当成上次完整体检（与大文件全部项目体检同一口径）。
+      if (!signal.aborted) {
+        scannedAt.value = new Date().toISOString()
+        cachedScope.value = nextScope
+        await saveCache()
+      }
     } finally {
       running.value = false
       controller = null
+      flushIdleWaiters()
     }
   }
 
@@ -217,5 +236,7 @@ export function useRepoSecretScanBatch(
     runAll,
     cancel,
     loadCache,
+    /** 等待当前轮次收敛（取消后用于「先停批量，再启动单项目扫描」） */
+    whenIdle,
   }
 }

@@ -1929,6 +1929,7 @@
     "bfgHeadResidueUnavailable": "未能复查最新提交（命令超时或失败）：无法确认目标文件是否仍在 HEAD",
     "bfgOutputWarn": "BFG 运行中有 {0} 条错误：历史可能未完整重写（常见于杀软占用临时目录），建议将临时目录加入排除后重跑清理；悬停查看详情",
     "bfgOutputNoop": "BFG 没有改写任何提交：规则未命中（常见于目录名大小写与实际仓库不一致），历史与体积未发生变化；请核对规则后重试",
+    "bfgPostCleanPartial": "本地历史已按事务重写成功，但收尾步骤失败：{0}。请手动执行 git reset --hard 与 git gc --prune=now 后再重新体检；不要重复执行清理",
 
     "cardTabChanges": "变更",
     "cardTabLog": "日志",

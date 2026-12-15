@@ -532,6 +532,16 @@
               <span>{{ fmt(i18n.bfgOutputWarn, resultData.warnings.count) }}</span>
             </div>
 
+            <!-- 引用已回写成功、但收尾没做完：不能显示成「清理失败」，也不能让用户重复清理 -->
+            <div
+              v-if="resultData?.postCleanWarnings?.length"
+              class="grcp-wizard-warning grcp-wizard-warning--danger"
+              :title="resultData.postCleanWarnings.join('\n')"
+            >
+              <Icon icon="mdi:alert-circle-outline" height="12" />
+              <span>{{ fmt(i18n.bfgPostCleanPartial, resultData.postCleanWarnings.join("；")) }}</span>
+            </div>
+
             <!-- 收尾 fetch 失败：进入结果页而不是只闪一下页脚（否则重扫才发现远端还是旧的） -->
             <div
               v-if="fetchErrors.length > 0"
@@ -711,7 +721,7 @@ import { useCloneLog } from "../../composables/useCloneLog"
 import { useDialogClose } from "../../composables/useDialogClose"
 import { useGenericConfirm } from "../../composables/useGenericConfirm"
 import { fmtTemplate } from "../../utils/i18nFormat"
-import { remoteFreshness, thresholdOptionsOf } from "../../utils/repoClean"
+import { filterFetchErrorsByRemotes, remoteFreshness, thresholdOptionsOf } from "../../utils/repoClean"
 import { BFG_MIN_JAVA_MAJOR, REPO_CLEAN_STEPS } from "../../utils/repoClean"
 import { resolveValidPath } from "../../utils/project"
 import { openLocalPath, revealLocalPath } from "../../utils"
@@ -836,7 +846,7 @@ const hasConfiguredRemotes = computed(() => configuredRemoteNames.value.size > 0
 
 /** 只保留「本应用会强推的远程」的刷新失败：未配置远程的失败与本流程无关 */
 const configuredFetchErrors = computed(() =>
-  remoteCheck.value.errors.filter((e) => e.remote === "-" || configuredRemoteNames.value.has(e.remote)),
+  filterFetchErrorsByRemotes(remoteCheck.value.errors, configuredRemoteNames.value),
 )
 
 /** 清理前的远端新鲜度：ahead 阻断、diverged 告警（只关心会被强推的远程） */
@@ -1004,14 +1014,23 @@ const staleLocalBranches = computed(() => {
   return [...names]
 })
 /**
- * 远端是否真的干净：没有任何 stale 引用 + 收尾 fetch 全部成功。
+ * 收尾 fetch 里属于「本应用负责的远程」的失败。
+ *
+ * 未配置的远程（手配 origin 等）失败只作为提示列出，不参与同步判定：
+ * 否则本应用负责的远程全干净也会被判成「远端未同步」，并多弹一次关闭确认。
+ */
+const configuredFinalizeErrors = computed(() =>
+  filterFetchErrorsByRemotes(fetchErrors.value, configuredRemoteNames.value),
+)
+/**
+ * 远端是否真的干净：没有任何 stale 引用 + 已配置远程的收尾 fetch 全部成功。
  * 以 refs 实测为准，而不是「本轮点没点过强推」——没有历史变化时远端本来就已经同步。
  */
 const remoteFullySynced = computed(() =>
   hasAnyRemote.value
   && !!remoteCoverage.value
   && staleRefs.value.length === 0
-  && fetchErrors.value.length === 0,
+  && configuredFinalizeErrors.value.length === 0,
 )
 
 /** 远端状态文案（未配置 / 收尾失败 / 已同步 / 当前分支已推但有残留 / 未推送） */

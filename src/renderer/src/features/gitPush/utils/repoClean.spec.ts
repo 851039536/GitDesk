@@ -1,7 +1,7 @@
 // 仓库清理共享常量单测（阈值档位 / 步骤定义 / 下拉补值 / 按名删除取名字 / 远端新鲜度 / 排行汇总）
 import type { BfgRemoteCoverage, RepoBatchScanRow, RepoRemoteRef, RepoRemoteRefState } from "../types/meta"
 import { describe, expect, it } from "vitest"
-import { REPO_CLEAN_STEPS, REPO_CLEAN_THRESHOLD_MB, batchRowSpace, blobDeleteGlob, blobDeleteGlobs, blobDeleteGlobReason, remoteFreshness, summarizeBatchRows, thresholdOptionsOf, unreachableObjectStats } from "./repoClean"
+import { REPO_CLEAN_STEPS, REPO_CLEAN_THRESHOLD_MB, batchRowSpace, blobDeleteGlob, blobDeleteGlobs, blobDeleteGlobReason, filterFetchErrorsByRemotes, remoteFreshness, summarizeBatchRows, thresholdOptionsOf, unreachableObjectStats } from "./repoClean"
 
 describe("仓库清理常量", () => {
   it("阈值档位递增且无重复", () => {
@@ -100,6 +100,22 @@ describe("remoteFreshness（清理前远端新鲜度）", () => {
 
   it("覆盖度读取失败（null）：返回空，不据此硬拦", () => {
     expect(remoteFreshness(null, new Set(["github"]))).toEqual({ ahead: [], diverged: [] })
+  })
+})
+
+describe("filterFetchErrorsByRemotes（收尾失败口径）", () => {
+  it("只保留已配置远程与整体失败（remote=-），未配置远程不参与判定", () => {
+    const errors = [
+      { remote: "github", error: "timeout" },
+      { remote: "origin", error: "network down" },
+      { remote: "-", error: "path invalid" },
+    ]
+    expect(filterFetchErrorsByRemotes(errors, new Set(["github"])).map((e) => e.remote))
+      .toEqual(["github", "-"])
+    // 没配置任何平台远程：只剩整体失败能说明「这次收尾确实没做成」
+    expect(filterFetchErrorsByRemotes(errors, new Set()).map((e) => e.remote)).toEqual(["-"])
+    // 省略过滤集合 = 原样返回（检查页/提示行仍要能看到全部失败）
+    expect(filterFetchErrorsByRemotes(errors)).toEqual(errors)
   })
 })
 

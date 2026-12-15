@@ -121,8 +121,6 @@ const props = defineProps<{
   batchProgress: { done: number, total: number }
   /** 远端引用复核（fetch --prune）进行中 */
   pruning: boolean
-  /** 回收旧历史对象（reflog 过期 + gc）进行中：写操作期间禁止换项目/联网复核/发起清理 */
-  reclaiming: boolean
   /** 扫描前是否自动 fetch --prune 全部远程（持久化偏好，单项目扫描共用） */
   autoPruneRemote: boolean
   /** 敏感信息扫描进行中（面板可能切走，状态行仍需可见） */

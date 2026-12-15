@@ -58,10 +58,6 @@ const props = defineProps<{
   batchRunning: boolean
   /** 全部项目体检的模式：按钮 loading 只落在实际运行的那个入口上 */
   batchMode: "quick" | "deep"
-  /** 远端引用复核（fetch --prune）进行中 */
-  pruning: boolean
-  /** 回收旧历史对象（reflog 过期 + gc）进行中：写操作期间禁止发起扫描 */
-  reclaiming: boolean
 }>()
 
 const emit = defineEmits<{

@@ -114,7 +114,7 @@
           icon="mdi:alert-circle-outline"
           height="12"
         />
-        <span>{{ fmt(i18n.repoCleanSecretLimit, result.findings.length) }}</span>
+        <span>{{ fmtTemplate(i18n.repoCleanSecretLimit, result.findings.length) }}</span>
       </div>
       <div
         v-if="result && result.truncated"
@@ -124,7 +124,7 @@
           icon="mdi:alert-circle-outline"
           height="12"
         />
-        <span>{{ fmt(i18n.repoCleanSecretTruncated, result.scannedCommits) }}</span>
+        <span>{{ fmtTemplate(i18n.repoCleanSecretTruncated, result.scannedCommits) }}</span>
       </div>
       <div
         v-if="result && (result.skippedLongLines ?? 0) > 0"
@@ -134,7 +134,7 @@
           icon="mdi:alert-circle-outline"
           height="12"
         />
-        <span>{{ fmt(i18n.repoCleanSecretSkippedLong, result.skippedLongLines ?? 0) }}</span>
+        <span>{{ fmtTemplate(i18n.repoCleanSecretSkippedLong, result.skippedLongLines ?? 0) }}</span>
       </div>
       <div
         v-if="result && (result.skippedBinaryFiles ?? 0) > 0"
@@ -144,7 +144,7 @@
           icon="mdi:alert-circle-outline"
           height="12"
         />
-        <span>{{ fmt(i18n.repoCleanSecretSkippedBinary, result.skippedBinaryFiles ?? 0) }}</span>
+        <span>{{ fmtTemplate(i18n.repoCleanSecretSkippedBinary, result.skippedBinaryFiles ?? 0) }}</span>
       </div>
       <div
         v-if="result && (result.skippedLargeFiles ?? 0) > 0"
@@ -154,7 +154,7 @@
           icon="mdi:alert-circle-outline"
           height="12"
         />
-        <span>{{ fmt(i18n.repoCleanSecretSkippedLarge, result.skippedLargeFiles ?? 0) }}</span>
+        <span>{{ fmtTemplate(i18n.repoCleanSecretSkippedLarge, result.skippedLargeFiles ?? 0) }}</span>
       </div>
       <div
         v-if="staleScope"
@@ -270,14 +270,14 @@
             icon="mdi:eye-off"
             height="16"
           />
-          <span>{{ fmt(i18n.repoCleanSecretIgnoredCount, ignoredCount) }}</span>
+          <span>{{ fmtTemplate(i18n.repoCleanSecretIgnoredCount, ignoredCount) }}</span>
           <Button
             variant="ghost"
             size="xsmall"
             dense
             icon="eye"
             @click="emit('unignoreAll')"
-          >{{ fmt(i18n.repoCleanSecretUnignoreAll, ignoredCount) }}</Button>
+          >{{ fmtTemplate(i18n.repoCleanSecretUnignoreAll, ignoredCount) }}</Button>
         </div>
         <!-- 当前筛选无命中 -->
         <div
@@ -481,14 +481,14 @@
           <span
             v-if="addable.length > 0"
             class="grcp-secret-check"
-            :title="fmt(i18n.repoCleanSecretSelectAll, addable.length)"
+            :title="fmtTemplate(i18n.repoCleanSecretSelectAll, addable.length)"
           >
             <Checkbox
               binary
               size="xsmall"
               :model-value="allAddableSelected"
               :indeterminate="selectedAddable.length > 0 && !allAddableSelected"
-              :label="fmt(i18n.repoCleanSecretSelectAll, addable.length)"
+              :label="fmtTemplate(i18n.repoCleanSecretSelectAll, addable.length)"
               @update:model-value="toggleSelectAll"
             />
           </span>
@@ -500,22 +500,22 @@
             icon="databaseRemoveOutline"
             :disabled="busy"
             @click="emit('addSelected', selectedAddable)"
-          >{{ fmt(i18n.repoCleanSecretAddSelected, selectedAddable.length) }}</Button>
+          >{{ fmtTemplate(i18n.repoCleanSecretAddSelected, selectedAddable.length) }}</Button>
           <Button
-            v-if="ignoredCount > 0"
+            v-if="ignoredCount > 0 && findings.length > 0"
             variant="ghost"
             size="xsmall"
             dense
             icon="eye"
             @click="emit('unignoreAll')"
-          >{{ fmt(i18n.repoCleanSecretUnignoreAll, ignoredCount) }}</Button>
+          >{{ fmtTemplate(i18n.repoCleanSecretUnignoreAll, ignoredCount) }}</Button>
           <span class="grcp-secrets-privacy">{{ i18n.repoCleanSecretPrivacy }}</span>
         </div>
 
         <p
           v-if="result.scannedAt"
           class="grcp-secrets-last"
-        >{{ fmt(i18n.repoCleanSecretLastScan, relativeTime(result.scannedAt, i18n)) }} · {{ fmt(i18n.repoCleanSecretTook, formatDuration(result.durationMs)) }}</p>
+        >{{ fmtTemplate(i18n.repoCleanSecretLastScan, relativeTime(result.scannedAt, i18n)) }} · {{ fmtTemplate(i18n.repoCleanSecretTook, formatDuration(result.durationMs)) }}</p>
       </template>
     </template>
   </section>
@@ -715,10 +715,6 @@ const helpItems = computed(() => [
   { icon: "mdi:shield-key", text: String(props.i18n.repoCleanSecretHelpRemediate ?? "") },
   { icon: "mdi:lock-outline", text: String(props.i18n.repoCleanSecretHelpPrivacy ?? "") },
 ])
-
-function fmt(template: string, ...args: (string | number)[]): string {
-  return fmtTemplate(template, ...args)
-}
 
 function onScopeChange(value: string | number | boolean | null): void {
   if (value === "all" || value === "recent") scope.value = value

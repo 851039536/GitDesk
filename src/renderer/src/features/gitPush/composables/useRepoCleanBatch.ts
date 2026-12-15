@@ -349,6 +349,5 @@ export function useRepoCleanBatch(
     /** 等待当前轮次收敛（取消后用于「先停批量，再启动单项目扫描」） */
     whenIdle,
     recordResult,
-    loadCache,
   }
 }

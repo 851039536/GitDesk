@@ -54,11 +54,11 @@
                   <span
                     v-if="presetPaths.length > 1"
                     class="grcp-backup-path"
-                  >{{ fmt(i18n.bfgPresetDeleteHintMulti, presetGlobCount, presetPathsSample) }}</span>
+                  >{{ fmtTemplate(i18n.bfgPresetDeleteHintMulti, presetGlobCount, presetPathsSample) }}</span>
                   <span
                     v-else
                     class="grcp-backup-path"
-                  >{{ fmt(i18n.bfgPresetDeleteHint, presetFileName, presetPaths[0]) }}</span>
+                  >{{ fmtTemplate(i18n.bfgPresetDeleteHint, presetFileName, presetPaths[0]) }}</span>
                 </div>
                 <div
                   v-if="preset?.fromInHead"
@@ -82,7 +82,7 @@
                     icon="mdi:folder-remove-outline"
                     height="12"
                   />
-                  <span class="grcp-backup-path">{{ fmt(i18n.bfgPresetFolderHint, presetFolderGlobs.join("、")) }}</span>
+                  <span class="grcp-backup-path">{{ fmtTemplate(i18n.bfgPresetFolderHint, presetFolderGlobs.join("、")) }}</span>
                 </div>
                 <div class="grcp-wizard-warning">
                   <Icon
@@ -104,7 +104,7 @@
                     icon="mdi:shield-key"
                     height="12"
                   />
-                  <span>{{ fmt(i18n.bfgSecretRulesSummary, secretSummary.total, secretSummary.replaceCount, secretSummary.deleteCount) }}</span>
+                  <span>{{ fmtTemplate(i18n.bfgSecretRulesSummary, secretSummary.total, secretSummary.replaceCount, secretSummary.deleteCount) }}</span>
                 </div>
                 <div class="grcp-wizard-note">
                   <Icon
@@ -131,7 +131,7 @@
                     icon="mdi:alert-circle-outline"
                     height="12"
                   />
-                  <span>{{ fmt(i18n.bfgSecretWarnInHead, secretSummary.inHeadCount) }}</span>
+                  <span>{{ fmtTemplate(i18n.bfgSecretWarnInHead, secretSummary.inHeadCount) }}</span>
                 </div>
                 <div
                   v-if="secretSummary.deleteCount > 0"
@@ -168,7 +168,7 @@
                 <p
                   v-if="scanResult"
                   class="grcp-wizard-recommend-hint"
-                >{{ fmt(i18n.bfgRecommendHint, thresholdMb, scanResult.oversizedCount, formatBytes(scanResult.oversizedBytes, 1)) }}</p>
+                >{{ fmtTemplate(i18n.bfgRecommendHint, thresholdMb, scanResult.oversizedCount, formatBytes(scanResult.oversizedBytes, 1)) }}</p>
               </div>
 
               <!-- 高级规则：默认折叠，展开后才显示手写 glob / 文本替换 -->
@@ -318,7 +318,7 @@
               >
                 <Icon icon="mdi:alert-circle-outline" height="12" />
                 <div class="grcp-remote-stale">
-                  <span class="grcp-backup-path">{{ fmt(i18n.bfgCheckRemoteAheadDetail, freshness.ahead.map(refLabel).join("、")) }}</span>
+                  <span class="grcp-backup-path">{{ fmtTemplate(i18n.bfgCheckRemoteAheadDetail, freshness.ahead.map(refLabel).join("、")) }}</span>
                   <span class="grcp-backup-path">{{ i18n.bfgCheckRemoteAheadHint }}</span>
                 </div>
               </div>
@@ -330,7 +330,7 @@
               >
                 <Icon icon="mdi:alert-circle-outline" height="12" />
                 <div class="grcp-remote-stale">
-                  <span class="grcp-backup-path">{{ fmt(i18n.bfgCheckRemoteDivergedDetail, freshness.diverged.map(refLabel).join("、")) }}</span>
+                  <span class="grcp-backup-path">{{ fmtTemplate(i18n.bfgCheckRemoteDivergedDetail, freshness.diverged.map(refLabel).join("、")) }}</span>
                   <span class="grcp-remote-hint">{{ i18n.bfgCheckRemoteDivergedHint }}</span>
                 </div>
               </div>
@@ -341,7 +341,7 @@
                 :title="configuredFetchErrors.map((e) => `${e.remote}: ${e.error}`).join('\n')"
               >
                 <Icon icon="mdi:cloud-off-outline" height="12" />
-                <span class="grcp-backup-path">{{ fmt(i18n.bfgCheckRemoteFetchDetail, configuredFetchErrors.map((e) => `${e.remote}: ${e.error}`).join("；")) }}</span>
+                <span class="grcp-backup-path">{{ fmtTemplate(i18n.bfgCheckRemoteFetchDetail, configuredFetchErrors.map((e) => `${e.remote}: ${e.error}`).join("；")) }}</span>
               </div>
               <div
                 v-else-if="hasConfiguredRemotes && remoteCheck.state === 'ok' && !checkCoverage"
@@ -440,7 +440,7 @@
                 icon="mdi:shield-key"
                 height="12"
               />
-              <span>{{ fmt(i18n.bfgSecretResultHint, secretSummary.total) }}</span>
+              <span>{{ fmtTemplate(i18n.bfgSecretResultHint, secretSummary.total) }}</span>
             </div>
 
             <!-- 远端仍与本地不一致：BFG 只重写本地分支，强推当前分支覆盖不到其余分支 -->
@@ -450,7 +450,7 @@
             >
               <Icon icon="mdi:alert-circle-outline" height="12" />
               <div class="grcp-remote-stale">
-                <span>{{ fmt(i18n.bfgRemoteStaleList, staleRefs.length) }}</span>
+                <span>{{ fmtTemplate(i18n.bfgRemoteStaleList, staleRefs.length) }}</span>
                 <span
                   class="grcp-backup-path"
                   :title="staleRefs.map(refLabel).join('\n')"
@@ -458,7 +458,7 @@
                 <span
                   v-if="remoteOnlyRefs.length > 0"
                   class="grcp-remote-hint"
-                >{{ fmt(i18n.bfgRemoteOnlyHint, remoteOnlyRefs.length, remoteOnlyCommands) }}</span>
+                >{{ fmtTemplate(i18n.bfgRemoteOnlyHint, remoteOnlyRefs.length, remoteOnlyCommands) }}</span>
                 <Button
                   v-if="staleLocalBranches.length > 0"
                   variant="ghost"
@@ -468,7 +468,7 @@
                   :loading="forcePushing || finalizing"
                   :disabled="forcePushing || finalizing"
                   @click="forcePushBranches"
-                >{{ fmt(i18n.bfgPushBranches, staleLocalBranches.length) }}</Button>
+                >{{ fmtTemplate(i18n.bfgPushBranches, staleLocalBranches.length) }}</Button>
               </div>
             </div>
             <div
@@ -510,7 +510,7 @@
               :title="headResidue.sample.join('\n')"
             >
               <Icon icon="mdi:alert-circle-outline" height="12" />
-              <span>{{ fmt(i18n.bfgHeadResidueWarn, headResidue.count) }}</span>
+              <span>{{ fmtTemplate(i18n.bfgHeadResidueWarn, headResidue.count) }}</span>
             </div>
 
             <!-- BFG 未改写任何提交：退出码 0，但历史/体积没变（规则没命中或目录名大小写不符） -->
@@ -529,7 +529,7 @@
               :title="resultData.warnings.sample.join('\n')"
             >
               <Icon icon="mdi:alert-circle-outline" height="12" />
-              <span>{{ fmt(i18n.bfgOutputWarn, resultData.warnings.count) }}</span>
+              <span>{{ fmtTemplate(i18n.bfgOutputWarn, resultData.warnings.count) }}</span>
             </div>
 
             <!-- 引用已回写成功、但收尾没做完：不能显示成「清理失败」，也不能让用户重复清理 -->
@@ -539,7 +539,7 @@
               :title="resultData.postCleanWarnings.join('\n')"
             >
               <Icon icon="mdi:alert-circle-outline" height="12" />
-              <span>{{ fmt(i18n.bfgPostCleanPartial, resultData.postCleanWarnings.join("；")) }}</span>
+              <span>{{ fmtTemplate(i18n.bfgPostCleanPartial, resultData.postCleanWarnings.join("；")) }}</span>
             </div>
 
             <!-- 收尾 fetch 失败：进入结果页而不是只闪一下页脚（否则重扫才发现远端还是旧的） -->
@@ -549,7 +549,7 @@
               :title="fetchErrors.map((e) => `${e.remote}: ${e.error}`).join('\n')"
             >
               <Icon icon="mdi:alert-circle-outline" height="12" />
-              <span>{{ fmt(i18n.bfgFinalizeFetchFailed, fetchErrors.map((e) => e.remote).join(", ")) }}</span>
+              <span>{{ fmtTemplate(i18n.bfgFinalizeFetchFailed, fetchErrors.map((e) => e.remote).join(", ")) }}</span>
             </div>
 
             <!-- 强推逐平台结果（替换原先「结果见上方提示」这句指向不存在内容的话） -->
@@ -862,7 +862,7 @@ const javaTooOld = computed(() => {
 function javaCheckLabel(pre: BfgPreflight | null): string {
   if (!pre?.javaOk) return String(props.i18n.bfgCheckJava)
   if (pre.javaMajor > 0 && pre.javaMajor < BFG_MIN_JAVA_MAJOR) {
-    return fmt(String(props.i18n.bfgCheckJavaTooOld ?? ""), pre.javaVersion, BFG_MIN_JAVA_MAJOR)
+    return fmtTemplate(String(props.i18n.bfgCheckJavaTooOld ?? ""), pre.javaVersion, BFG_MIN_JAVA_MAJOR)
   }
   return `${props.i18n.bfgCheckJava} (${pre.javaVersion})`
 }
@@ -902,7 +902,7 @@ const remoteCheckItem = computed<CheckItem>(() => {
     return {
       key: "remote",
       status: "fail",
-      label: fmt(props.i18n.bfgCheckRemoteAhead, ahead.length),
+      label: fmtTemplate(props.i18n.bfgCheckRemoteAhead, ahead.length),
       title: ahead.map(refLabel).join("\n"),
     }
   }
@@ -925,7 +925,7 @@ const remoteCheckItem = computed<CheckItem>(() => {
     return {
       key: "remote",
       status: "warn",
-      label: fmt(props.i18n.bfgCheckRemoteDiverged, diverged.length),
+      label: fmtTemplate(props.i18n.bfgCheckRemoteDiverged, diverged.length),
       title: diverged.map(refLabel).join("\n"),
     }
   }
@@ -1039,7 +1039,7 @@ const remoteStateText = computed(() => {
   if (remoteFullySynced.value) return props.i18n.bfgRemoteSynced
   // 没有残留分支、但收尾 fetch 失败：无法确认远端状态，不能说「同步」也不能说「未推送」
   if (staleRefs.value.length === 0) return props.i18n.bfgRemoteFetchFailed
-  if (pushAttemptedOk.value) return fmt(props.i18n.bfgRemotePartial, staleRefs.value.length)
+  if (pushAttemptedOk.value) return fmtTemplate(props.i18n.bfgRemotePartial, staleRefs.value.length)
   return props.i18n.bfgRemoteStatePending
 })
 
@@ -1058,11 +1058,6 @@ const remoteOnlyCommands = computed(() =>
 
 /** 通用确认弹窗（未强推就点「完成」时二次确认） */
 const { genericConfirm, showConfirm, doGenericConfirm, cancelGenericConfirm } = useGenericConfirm()
-
-/** i18n 模板填充（{0}/{1} 占位） */
-function fmt(template: string, ...args: (string | number)[]): string {
-  return fmtTemplate(template, ...args)
-}
 
 /** 清理前后体积对比卡（共享 StatCardGrid；清理后变小则标绿以突出收益） */
 const resultCards = computed<StatCardItem[]>(() => {
@@ -1359,7 +1354,7 @@ function forcePushBranches(): void {
   if (branches.length === 0 || forcePushing.value || finalizing.value) return
   showConfirm(
     props.i18n.bfgPushBranchesTitle,
-    fmt(
+    fmtTemplate(
       props.i18n.bfgPushBranchesConfirm,
       branches.length,
       branches.slice(0, 8).join("、"),
@@ -1397,7 +1392,7 @@ async function runFinalize(prefixMsg?: string) {
       resultData.value = { ...resultData.value, sizeAfter: freshSize }
     }
     const suffix = result.fetchErrors.length > 0
-      ? fmt(props.i18n.bfgFinalizeFetchFailed, result.fetchErrors.map((e) => e.remote).join(", "))
+      ? fmtTemplate(props.i18n.bfgFinalizeFetchFailed, result.fetchErrors.map((e) => e.remote).join(", "))
       : props.i18n.bfgFinalizeDone
     actionError.value = prefixMsg ? `${prefixMsg}；${suffix}` : suffix
   } catch (e) {
@@ -1436,7 +1431,7 @@ function onDoneClick(): void {
   // 只有「当前分支已推、但仍有其它分支残留」才用「只强推了当前分支」这条文案；
   // 完全没推时用通用文案，避免答非所问。
   const message = pushAttemptedOk.value && staleRefs.value.length > 0
-    ? fmt(props.i18n.bfgConfirmFinishStale, staleRefs.value.length)
+    ? fmtTemplate(props.i18n.bfgConfirmFinishStale, staleRefs.value.length)
     : props.i18n.bfgConfirmFinishMessage
   showConfirm(
     props.i18n.bfgConfirmFinishTitle,

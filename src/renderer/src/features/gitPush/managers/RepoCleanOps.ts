@@ -150,8 +150,7 @@ export class RepoCleanOps {
     signal?: AbortSignal,
   ): Promise<{ packSize: number, objectCount: number }> {
     const raw = await this.executor.execGit(projectPath, ["count-objects", "-v"], signal, SCAN_TIMEOUT_MS)
-    const { packSize, objectCount } = parseCountObjects(raw)
-    return { packSize, objectCount }
+    return parseCountObjects(raw)
   }
 
   /**

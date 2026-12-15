@@ -276,7 +276,6 @@ export function useBfgCleanChecks(deps: BfgCleanChecksDeps) {
     refreshBeforeCheck,
     remoteCheck,
     checkCoverage,
-    configuredRemoteNames,
     hasConfiguredRemotes,
     configuredFetchErrors,
     freshness,

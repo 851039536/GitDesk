@@ -48,7 +48,7 @@
           :aria-label="i18n.repoCleanTabSwitchLabel"
         />
 
-        <!-- 单项目体检真实流水线：三条 git 命令依次推进；无大文件时锚定阶段标跳过。
+        <!-- 单项目体检真实流水线：体积→对象→路径→锚定→时间线依次推进；空仓库时后两段标跳过。
              放在吸附区里紧凑展示，运行中不挤占结果区。 -->
         <OpPipeline
           v-if="activeTab === 'blobs' && pipelineLanes.length"
@@ -412,7 +412,6 @@ async function openSecretCommitDiff(finding: SecretFinding) {
     showMessage(getErrorMessage(e) || String(e), 6000, "error")
   }
 }
-
 
 /** 仓库清理的两个体检类型：大文件 / 敏感信息 */
 type RepoCleanTab = "blobs" | "secrets"

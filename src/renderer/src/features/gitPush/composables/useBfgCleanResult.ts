@@ -316,7 +316,6 @@ export function useBfgCleanResult(deps: BfgCleanResultDeps) {
     remoteStateText,
     remoteOnlyCommands,
     refreshPostCleanFacts,
-    refreshCoverage,
     forcePush,
     forcePushBranches,
     runFinalize,

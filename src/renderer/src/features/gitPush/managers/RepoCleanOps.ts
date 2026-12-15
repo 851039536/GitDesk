@@ -111,9 +111,13 @@ export class RepoCleanOps {
 
     // 附加事实：Top N 的变更时间线与「是否仍在 HEAD」标记。
     // 附加信息允许缺失（超大仓库 git log --raw 可能超时），失败只降级不阻断体检；取消除外。
-    onStage?.("repoTimeScan")
+    // 没有任何可达 blob（空仓库）时不起这条命令，阶段保持 pending 由流水线标「跳过」，
+    // 不能先上报再空跑——那会把没执行的阶段展示成「已完成」。
     const topBlobs = reachable.blobs.slice(0, topN)
-    await this.attachBlobFacts(projectPath, topBlobs, signal)
+    if (topBlobs.length > 0) {
+      onStage?.("repoTimeScan")
+      await this.attachBlobFacts(projectPath, topBlobs, signal)
+    }
 
     // 远端残留清单：把「远程引用」从一句模糊结论变成可执行的具体分支名单。
     // 只在确实存在 remote 锚定时才跑（要逐条 merge-base），普通干净仓库不付这个成本。

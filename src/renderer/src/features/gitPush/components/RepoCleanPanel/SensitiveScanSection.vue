@@ -344,7 +344,7 @@
                     size="xsmall"
                     dense
                     icon="databaseRemoveOutline"
-                    :disabled="!canClean(finding)"
+                    :disabled="busy || !canClean(finding)"
                     @click.stop="emit('addFinding', finding)"
                   >{{ canClean(finding) ? i18n.repoCleanSecretAddOne : i18n.repoCleanSecretManual }}</Button>
                 </span>
@@ -498,6 +498,7 @@
             size="xsmall"
             dense
             icon="databaseRemoveOutline"
+            :disabled="busy"
             @click="emit('addSelected', selectedAddable)"
           >{{ fmt(i18n.repoCleanSecretAddSelected, selectedAddable.length) }}</Button>
           <Button

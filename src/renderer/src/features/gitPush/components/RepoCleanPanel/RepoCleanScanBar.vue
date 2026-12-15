@@ -8,7 +8,7 @@
       size="xsmall"
       :options="thresholdOptions"
       :title="i18n.repoCleanThresholdTitle"
-      :disabled="scanning || batchRunning || pruning || reclaiming"
+      :disabled="busy"
       @change="onThresholdChange"
     />
 
@@ -20,7 +20,7 @@
         dense
         icon="magnify"
         :loading="batchRunning && batchMode === 'quick'"
-        :disabled="scanning || batchRunning || pruning || reclaiming"
+        :disabled="busy"
         :title="i18n.repoCleanBatchQuickTip"
         @click="emit('runAll')"
       >{{ batchRunning && batchMode === "quick" ? i18n.repoCleanBatchRunning : i18n.repoCleanBatchRun }}</Button>
@@ -30,7 +30,7 @@
         dense
         :icon="scanning ? 'loading' : 'magnify'"
         :loading="scanning"
-        :disabled="scanning || batchRunning || pruning || reclaiming"
+        :disabled="busy"
         @click="emit('runScan')"
       >{{ scanned ? i18n.auditRerun : i18n.repoCleanRun }}</Button>
     </div>
@@ -49,6 +49,8 @@ const props = defineProps<{
   i18n: Record<string, any>
   /** 大文件阈值（MB） */
   thresholdMb: number
+  /** 面板级互斥（两类扫描 + 复核 + 回收的并集）：敏感扫描期间同样不允许起大文件扫描 */
+  busy: boolean
   scanning: boolean
   /** 是否已跑过一次体检（决定按钮文案「开始体检 / 重新体检」） */
   scanned: boolean

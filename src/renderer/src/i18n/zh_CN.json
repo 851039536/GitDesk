@@ -1762,6 +1762,7 @@
     "repoCleanPruneRemotes": "fetch --prune 重新校验",
     "repoCleanPruneRemotesTip": "对全部远程执行 fetch --prune：清掉远端已删除分支留下的本地远程跟踪引用，然后重新体检（只同步引用，不重写历史、不压缩对象）",
     "repoCleanPruneDone": "远程引用已同步",
+    "repoCleanRefreshUnverified": "远程引用已刷新，但无法确认与本地是否一致（读取覆盖度失败；清理向导会重新校验）",
     "repoCleanRefreshRemote": "刷新远程",
     "repoCleanRefreshRemoteTip": "对当前项目（单个）的全部远程执行 fetch --prune 并刷新体检结果；只同步远程跟踪引用，不改动本地历史。清理向导会据此校验本地是否已包含远端最新提交",
     "repoCleanRefreshRemoteAhead": "远程引用已同步，但本地落后 {0} 个分支：{1}；清理后强推会覆盖远端这些提交，请先拉取并合并",

@@ -154,6 +154,20 @@ describe("RepoCleanOps.scan（流式）", () => {
     expect(result.oversizedCount).toBe(0)
   })
 
+  it("阶段上报与真实命令一致：空仓库不报时间线阶段，非空仓库才报", async () => {
+    const empty = newRepo("stages-empty")
+    const emptyStages: string[] = []
+    await ops().scan(empty, 1, { onStage: (stage) => emptyStages.push(stage) })
+    // 没有可展示的 blob 时 git log --raw 根本没跑，阶段不能显示成「已完成」
+    expect(emptyStages).not.toContain("repoTimeScan")
+
+    const repo = newRepo("stages-normal")
+    commitFile(repo, "a.txt", "hello")
+    const stages: string[] = []
+    await ops().scan(repo, 1, { onStage: (stage) => stages.push(stage) })
+    expect(stages).toContain("repoTimeScan")
+  })
+
   it("取消信号：扫描 reject 且不返回半成品", async () => {
     const repo = newRepo("cancel")
     writeFileSync(join(repo, "a.bin"), "x".repeat(1024))

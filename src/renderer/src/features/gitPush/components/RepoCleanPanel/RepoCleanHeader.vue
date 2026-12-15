@@ -12,7 +12,7 @@
         :max-height="200"
         :filterable="projects.length >= 10"
         :filter-placeholder="i18n.searchPlaceholder"
-        :disabled="scanning || batchRunning || pruning || reclaiming"
+        :disabled="busy"
         @change="onProjectChange"
       />
       <!-- 打开目录：带文字（纯图标在密集操作条里不可识别），窄屏由样式只留图标 -->
@@ -44,17 +44,19 @@
           size="xsmall"
           :model-value="autoPruneRemote"
           :label="i18n.repoCleanAutoPrune"
-          :disabled="scanning || batchRunning || pruning || reclaiming"
+          :disabled="busy"
           @update:model-value="emit('updateAutoPrune', !!$event)"
         />
       </span>
+      <!-- 只服务大文件体检：敏感 Tab 的复核入口在区块内（同一动作在另一个 Tab 只重扫大文件会误导） -->
       <Button
+        v-if="tab === 'blobs'"
         variant="ghost"
         size="xsmall"
         dense
         :icon="pruning ? 'loading' : 'refresh'"
         :loading="pruning"
-        :disabled="scanning || batchRunning || pruning || reclaiming"
+        :disabled="busy"
         :title="i18n.repoCleanRefreshRemoteTip"
         @click="emit('refreshRemotes')"
       >{{ i18n.repoCleanRefreshRemote }}</Button>
@@ -66,7 +68,7 @@
           size="xsmall"
           dense
           icon="databaseRemoveOutline"
-          :disabled="scanning || batchRunning || pruning || reclaiming"
+          :disabled="busy"
           @click="emit('openWizard')"
         >{{ i18n.bfgOpenWizard }}</Button>
         <HelpPopover
@@ -103,6 +105,11 @@ const props = defineProps<{
   projects: GitProject[]
   /** 当前选中的项目 ID */
   projectId: string
+  /**
+   * 面板级互斥（两类扫描 + 复核 + 回收的并集）：
+   * 所有「会起任务/会改仓库状态」的入口共用这一个布尔，新增并发状态不再逐处补条件。
+   */
+  busy: boolean
   scanning: boolean
   /** 是否已跑过一次大文件体检（成功或失败都算） */
   scanned: boolean
@@ -122,6 +129,10 @@ const props = defineProps<{
   secretScanning: boolean
   /** 敏感信息扫描进度 */
   secretProgress: SecretScanProgress
+  /** 全部项目敏感扫描是否在跑（隐藏 Tab 里也要能在状态行看到） */
+  secretBatchRunning: boolean
+  /** 全部项目敏感扫描进度 */
+  secretBatchProgress: { done: number, total: number }
   /** 敏感信息上次扫描时间（ISO；空串 = 未扫描） */
   secretScannedAt: string
 }>()
@@ -157,6 +168,10 @@ const statusText = computed(() => {
   }
   if (props.scanning) return props.i18n.repoCleanScanning
   if (props.pruning) return props.i18n.repoCleanPruning
+  // 全部项目敏感扫描在探针/列表 Tab 里也可能在跑：不显示进度时按钮全灰、用户无法判断在等什么
+  if (props.secretBatchRunning) {
+    return fmtTemplate(props.i18n.repoCleanSecretBatchProgress, props.secretBatchProgress.done, props.secretBatchProgress.total)
+  }
   if (props.secretScanning) {
     if (props.secretProgress.phase === "count") return props.i18n.repoCleanSecretPreparing
     if (props.secretProgress.phase === "head") return props.i18n.repoCleanSecretHeadCheck

@@ -539,8 +539,8 @@ import { fmtTemplate } from "../../utils/i18nFormat"
 import { formatDuration } from "../../utils/pipelineGraph"
 import { useKeyedCopyFeedback } from "../../composables/useCopyFeedback"
 import {
-  SECRET_SCAN_RECENT_COMMITS,
   canCleanFinding,
+  secretScopeOptions,
   secretSeverityVariant,
 } from "../../utils/secretScan"
 import { secretCategoryLabel, secretRuleLabel, secretSeverityLabel } from "../../utils/secretRules"
@@ -608,11 +608,8 @@ function toggleExpanded(id: string): void {
   expandedId.value = expandedId.value === id ? null : id
 }
 
-/** 范围下拉：默认全部历史；快速模式只扫最近 N 个提交 */
-const scopeOptions = computed(() => [
-  { value: "all", label: props.i18n.repoCleanSecretScopeAll },
-  { value: "recent", label: fmtTemplate(props.i18n.repoCleanSecretScopeRecent, SECRET_SCAN_RECENT_COMMITS) },
-])
+/** 范围下拉：默认全部历史；快速模式只扫最近 N 个提交（选项与全部项目排行共用一份） */
+const scopeOptions = computed(() => secretScopeOptions(props.i18n))
 
 /** 当前范围与上次结果不一致：提示重扫，避免把旧范围结果当新口径 */
 const staleScope = computed(() => !!props.result && props.result.scope !== scope.value)

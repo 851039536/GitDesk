@@ -1,7 +1,7 @@
 // 仓库清理共享常量单测（阈值档位 / 步骤定义 / 下拉补值 / 按名删除取名字 / 远端新鲜度 / 排行汇总）
 import type { BfgRemoteCoverage, RepoBatchScanRow, RepoRemoteRef, RepoRemoteRefState } from "../types/meta"
 import { describe, expect, it } from "vitest"
-import { REPO_CLEAN_STEPS, REPO_CLEAN_THRESHOLD_MB, batchRowSpace, blobDeleteGlob, blobDeleteGlobs, blobDeleteGlobReason, filterFetchErrorsByRemotes, remoteFreshness, summarizeBatchRows, thresholdOptionsOf, unreachableObjectStats } from "./repoClean"
+import { REPO_CLEAN_STEPS, REPO_CLEAN_THRESHOLD_MB, batchRowSpace, blobDeleteGlob, blobDeleteGlobs, blobDeleteGlobReason, blobNameMatcher, filterFetchErrorsByRemotes, remoteFreshness, splitGlobList, summarizeBatchRows, thresholdOptionsOf, unreachableObjectStats } from "./repoClean"
 
 describe("仓库清理常量", () => {
   it("阈值档位递增且无重复", () => {
@@ -116,6 +116,30 @@ describe("filterFetchErrorsByRemotes（收尾失败口径）", () => {
     expect(filterFetchErrorsByRemotes(errors, new Set()).map((e) => e.remote)).toEqual(["-"])
     // 省略过滤集合 = 原样返回（检查页/提示行仍要能看到全部失败）
     expect(filterFetchErrorsByRemotes(errors)).toEqual(errors)
+  })
+})
+
+describe("blobNameMatcher（清理后 HEAD 残留复查）", () => {
+  it("按名字整串匹配：支持 * 与 ?，其余正则元字符按字面量处理", () => {
+    expect(blobNameMatcher("*.log").test("build.log")).toBe(true)
+    expect(blobNameMatcher("*.log").test("build.log.bak")).toBe(false)
+    expect(blobNameMatcher("id_rsa?").test("id_rsa1")).toBe(true)
+    // `.` 是字面量而不是任意字符
+    expect(blobNameMatcher("a.b").test("axb")).toBe(false)
+    expect(blobNameMatcher("a.b").test("a.b")).toBe(true)
+  })
+
+  it("大小写不敏感：复查宁可多报残留，也不把仍在 HEAD 的文件漏报成干净", () => {
+    expect(blobNameMatcher("Library").test("library")).toBe(true)
+    expect(blobNameMatcher("{a,b}.bin").test("a.bin")).toBe(false)
+  })
+})
+
+describe("splitGlobList（向导手写规则）", () => {
+  it("半角/全角逗号都拆，去空白与重复并保持输入顺序", () => {
+    expect(splitGlobList(" id_rsa, *.log，id_rsa ,  ")).toEqual(["id_rsa", "*.log"])
+    expect(splitGlobList("")).toEqual([])
+    expect(splitGlobList(" , ， ")).toEqual([])
   })
 })
 

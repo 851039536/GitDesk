@@ -125,7 +125,7 @@
     >
       <p
         class="grcp-remote-stale-note"
-        :title="remoteStale.map(remoteRefLabel).join('\n')"
+        :title="remoteStale.map(repoRemoteRefLabel).join('\n')"
       >{{ remoteStaleText }}</p>
       <Button
         variant="ghost"
@@ -263,7 +263,7 @@ import { formatDate, formatDateTime } from "../../utils"
 import { fmtTemplate } from "../../utils/i18nFormat"
 import { ARTIFACT_RULES, artifactFolderGlobs, matchArtifactRules } from "../../utils/artifactRules"
 import type { BlobRuleSelection } from "../../utils/artifactRules"
-import { blobDeleteGlob, blobDeleteGlobReason } from "../../utils/repoClean"
+import { blobDeleteGlob, blobDeleteGlobReason, repoRemoteRefLabel } from "../../utils/repoClean"
 import { usePagedList } from "../../composables/usePagedList"
 
 /** 大文件行视图：预计算量级条形宽度与占打包体积比 */
@@ -307,14 +307,9 @@ const emit = defineEmits<{
   prune: []
 }>()
 
-/** 远端引用展示名（`github/1.0.0.0`） */
-function remoteRefLabel(ref: RepoRemoteRef): string {
-  return `${ref.remote}/${ref.branch}`
-}
-
 /** 远端残留提示：列出具体分支名；超过 20 条时补「等 N 个」 */
 const remoteStaleText = computed(() => {
-  const names = props.remoteStale.map(remoteRefLabel).join("、")
+  const names = props.remoteStale.map(repoRemoteRefLabel).join("、")
   const total = Math.max(props.remoteStaleCount, props.remoteStale.length)
   const suffix = total > props.remoteStale.length ? ` 等 ${total} 个` : ""
   return fmtTemplate(String(props.i18n.repoCleanRemoteStale ?? ""), total, `${names}${suffix}`)

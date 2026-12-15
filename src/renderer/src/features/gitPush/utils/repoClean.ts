@@ -125,6 +125,30 @@ const BFG_GLOB_SEPARATOR_RE = /[{},，]/
 /** 批量删除计划上限（Top N 默认 50，这里只防手改/未来扩容把命令行撑爆） */
 export const BFG_DELETE_GLOB_LIMIT = 200
 
+/**
+ * 把清理计划里的文件名/目录名 glob 转成正则（只做名字匹配）。
+ *
+ * BFG 的 `--delete-files` / `--delete-folders` 匹配的是**名字**而不是完整路径，且**区分大小写**
+ * （1.15 实测：小写 `library` 删不掉 `Library`）。这里刻意保留 `i` 标志：本函数只用于清理后
+ * 「目标是否仍被 HEAD 引用」的复查，宁可多报残留让用户确认，也不要把实际仍在的文件漏报成干净。
+ *
+ * 有意只支持 `*` 与 `?`：调用方已按逗号拆过值，`{a,b}` 这类花括号语法进不来。
+ */
+export function blobNameMatcher(glob: string): RegExp {
+  const escaped = glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")
+  return new RegExp(`^${escaped}$`, "i")
+}
+
+/**
+ * 拆分逗号分隔的 glob 输入（向导「按名称删除文件/文件夹」表单）。
+ *
+ * 中文输入法下常打出全角逗号，必须一起拆；去空、去重且保持输入顺序。
+ * 只用于表单输入，不是 BFG 多值合并语法本身（合并见 `buildBfgArgs`）。
+ */
+export function splitGlobList(value: string): string[] {
+  return [...new Set(value.split(/[,，]/).map((glob) => glob.trim()).filter(Boolean))]
+}
+
 /** 取文件名（git 路径分隔符恒为 `/`，不按 Windows 的 `\` 切） */
 function blobBaseName(path: string): string {
   const slash = path.lastIndexOf("/")

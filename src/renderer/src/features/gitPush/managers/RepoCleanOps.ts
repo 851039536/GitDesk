@@ -10,7 +10,7 @@ import { getNodeFsPathOs } from "@/utils/nodeModules"
 import { createBlobTimeParser } from "../utils/blobTimes"
 import { BlobCandidates, parseBatchCheckLine, parseCountObjects, parseLsTreeLine, parseRevListObjectLine } from "../utils/repoScanParse"
 import type { RepoCleanStep } from "../utils/repoClean"
-import { BFG_MIN_JAVA_MAJOR } from "../utils/repoClean"
+import { BFG_MIN_JAVA_MAJOR, blobNameMatcher } from "../utils/repoClean"
 import { buildBfgArgs } from "../utils/bfgPlan"
 
 /** 体检扫描超时（大仓库对象遍历耗时较长） */
@@ -26,20 +26,6 @@ const MAX_ANCESTRY_CHECKS = 50
 
 /** 体检扫描的真实命令阶段（供操作流水线展示；无大文件时 anchor 不会触发） */
 export type RepoScanStage = "repoPackScan" | "repoObjectScan" | "repoPathScan" | "repoAnchorScan" | "repoTimeScan"
-
-/**
- * 把清理计划里的 glob 转成正则（只做文件名/目录名匹配）。
- *
- * BFG 的 `--delete-files` / `--delete-folders` 匹配的是**名字**而不是完整路径，且**区分大小写**
- * （1.15 实测：小写 `library` 删不掉 `Library`）。这里刻意保留 `i` 标志：本函数只用于清理后
- * 「目标是否仍被 HEAD 引用」的复查，宁可多报残留让用户确认，也不要把实际仍在的文件漏报成干净。
- *
- * 有意只支持 `*` 与 `?`：`parseGlobs` 已按逗号拆过值，`{a,b}` 这类花括号语法进不来。
- */
-function globToRegExp(glob: string): RegExp {
-  const escaped = glob.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".")
-  return new RegExp(`^${escaped}$`, "i")
-}
 
 /** 取消（而非超时/失败）造成的拒绝：体检的附加事实可以降级，但取消必须一路上抛 */
 function isCanceled(error: unknown): boolean {
@@ -507,8 +493,8 @@ export class RepoCleanOps {
    */
   async findPlanResidueInHead(projectPath: string, plan: BfgCleanPlan, limit = 20): Promise<BfgHeadResidue | null> {
     const minBytes = plan.stripBiggerThanMb * 1024 * 1024
-    const fileMatchers = plan.deleteFileGlobs.map(globToRegExp)
-    const folderMatchers = plan.deleteFolderGlobs.map(globToRegExp)
+    const fileMatchers = plan.deleteFileGlobs.map(blobNameMatcher)
+    const folderMatchers = plan.deleteFolderGlobs.map(blobNameMatcher)
     if (minBytes <= 0 && fileMatchers.length === 0 && folderMatchers.length === 0) return null
 
     const sample: string[] = []

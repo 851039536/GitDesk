@@ -162,7 +162,7 @@ import Button from "@/components/Button.vue"
 import Select from "@/components/Select.vue"
 import { formatDate } from "../../utils/format"
 import { fmtTemplate } from "../../utils/i18nFormat"
-import { SECRET_SCAN_RECENT_COMMITS } from "../../utils/secretScan"
+import { secretScopeOptions } from "../../utils/secretScan"
 
 const props = defineProps<{
   i18n: Record<string, any>
@@ -194,10 +194,7 @@ const STATUS_KEY: Record<SecretScanBatchStatus, string> = {
 
 const hasResult = computed(() => props.rows.length > 0)
 
-const scopeOptions = computed(() => [
-  { value: "all", label: props.i18n.repoCleanSecretScopeAll },
-  { value: "recent", label: fmtTemplate(props.i18n.repoCleanSecretScopeRecent, SECRET_SCAN_RECENT_COMMITS) },
-])
+const scopeOptions = computed(() => secretScopeOptions(props.i18n))
 
 function statusText(row: SecretScanProjectSummary): string {
   return String(props.i18n[STATUS_KEY[row.status]] ?? "")

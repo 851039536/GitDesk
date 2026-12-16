@@ -249,6 +249,7 @@
           :gaps-expandable="canExpandGap"
           :line-selection="selectableLineIds"
           :selected-lines="lineSelected"
+          :line-link="lineLink"
           @expand="emit('expandContext')"
           @toggle-line="toggleLine"
         >
@@ -367,6 +368,7 @@
 <script setup lang="ts">
 // gitPush 审阅流单文件段（自含折叠 / 范围切换 / 复制；行解析与渲染交给共享 DiffLines）
 import type { DiffHunkAction, DiffStatus, FileChange } from "../../types"
+import type { DiffLineLinkContext } from "../../utils/repoLinks"
 import type { DiffLayout } from "../../utils"
 import type { ImageSide } from "../../managers/ImageDiffOps"
 import { Icon } from "@iconify/vue"
@@ -446,6 +448,12 @@ const layout = defineModel<DiffLayout>("layout", { default: "auto" })
 const showLineNumbers = defineModel<boolean>("showLineNumbers", { default: true })
 const onlyChanges = defineModel<boolean>("onlyChanges", { default: false })
 const wrap = defineModel<boolean>("wrap", { default: true })
+
+/** 工作区 diff 没有可引用的稳定版本，只启用纯文本行引用 */
+const lineLink = computed<DiffLineLinkContext>(() => ({
+  path: props.file.path,
+  oldPath: props.file.oldPath,
+}))
 
 /** 本段折叠态（大文件默认折叠；用户手动切换后不再被自动折叠覆盖） */
 const collapsed = ref(false)

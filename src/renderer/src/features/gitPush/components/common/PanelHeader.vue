@@ -87,6 +87,19 @@
         </MenuPopover>
       </div>
       <span class="gp-header-sep" />
+      <!-- 命令面板入口（仅桌面端启用：showCommandPalette 默认 false，插件侧不渲染） -->
+      <button
+        v-if="showCommandPalette"
+        class="vp-btn vp-btn--ghost vp-btn--sm"
+        :title="`${i18n.commandPaletteTitle}（Ctrl+Shift+P）`"
+        :aria-label="i18n.commandPaletteTitle"
+        @click="emit('openCommandPalette')"
+      >
+        <Icon
+          icon="mdi:console-line"
+          height="12"
+        />
+      </button>
       <!-- 按钮（tooltip："设置"） -->
       <button
         class="vp-btn vp-btn--ghost vp-btn--sm"
@@ -198,9 +211,12 @@ withDefaults(defineProps<{
   showProjectSearch?: boolean
   /** 批量操作进度状态（运行中/完成时在头部最右侧显示旋转进度指示器） */
   progress?: LoadProgress
+  /** 是否显示命令面板入口（桌面端启用；插件侧不传，保持原工具栏） */
+  showCommandPalette?: boolean
 }>(), {
   projectCount: 0,
   showProjectSearch: false,
+  showCommandPalette: false,
 })
 
 // ── 双向绑定（defineModel 收敛 props + update: emit 样板） ──
@@ -215,6 +231,7 @@ const emit = defineEmits<{
   openScan: []
   openTransfer: [tab: "export" | "import"]
   openWeb: [url: string]
+  openCommandPalette: []
 }>()
 
 /** 顶层视图入口（每个入口可覆盖多个 PanelView；统计组内含项目状态/提交分析/代码报告） */

@@ -91,7 +91,7 @@
       <button
         v-if="showCommandPalette"
         class="vp-btn vp-btn--ghost vp-btn--sm"
-        :title="`${i18n.commandPaletteTitle}（Ctrl+Shift+P）`"
+        :title="`${i18n.commandPaletteTitle} (Ctrl+Shift+P)`"
         :aria-label="i18n.commandPaletteTitle"
         @click="emit('openCommandPalette')"
       >

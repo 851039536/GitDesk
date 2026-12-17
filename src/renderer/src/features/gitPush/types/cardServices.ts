@@ -1,7 +1,7 @@
 // gitPush 卡片依赖注入契约（index.vue provide，ListView/卡片 inject，消除中间人 props/emits）
 import type { InjectionKey, Ref } from "vue"
 import type { GitPushManager } from "../GitPushManager"
-import type { DiffHunkAction, DiffStatus } from "./diff"
+import type { DiffHunkAction } from "./diff"
 import type { CompareFileDiff, CompareOptions, CompareSummary } from "../managers/CompareOps"
 import type { CompareRef } from "../utils/compareRefs"
 import type { CommitRuleConfig, PlatformKey } from "./meta"

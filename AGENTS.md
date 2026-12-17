@@ -285,11 +285,15 @@ Tabs 等，可整目录复制到别的 Vue 项目）；`features/gitPush/compone
 - 根节点包 `<Teleport to="body">`；`Dialog` 设 `:closable="false"`，在 `#header` 插槽里
   自己排「图标 + 标题 + 关键上下文（路径 / 区间等）+ 关闭按钮」，不要依赖默认标题栏；
 - 标题 `flex-shrink: 0`，上下文 `min-width: 0` + `@include text-ellipsis`，长路径不得把标题挤换行；
-- 内容宽度超过 `large` 档 680px 时，用内联 `:style="{ '--si-dialog-width': 'min(Npx, 94vw)' }"`
-  覆盖，不要改 `Dialog` 全局档位；
-- 验收时按 400px 窄 Dock 与 100% 宽度各看一次：顶部完整、关闭按钮可见、标题不换行、内容不横向溢出。
+  - 内容宽度超过 `large` 档 680px 时，用内联 `:style="{ '--si-dialog-width': 'min(Npx, 94vw)' }"`
+    覆盖，不要改 `Dialog` 全局档位；
+  - 验收时按 400px 窄 Dock 与 100% 宽度各看一次：顶部完整、关闭按钮可见、标题不换行、内容不横向溢出。
 
-参考实现：`FileHistoryDialog.vue`、`RebaseDialog.vue`。
+  **结构门禁**：`pnpm audit:dialogs` 已串进 `pnpm typecheck`，用 Vue 模板 AST 检查上述
+  Teleport / `:closable="false"` / 自定义 `#header` / header 内关闭按钮。当前已无存量例外，
+  不接受白名单豁免；新增或修改弹窗必须一次通过，缺一项即失败。
+
+  参考实现：`CompareDialog.vue`、`RebaseDialog.vue`。
 
 ## 代码风格
 

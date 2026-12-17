@@ -1024,7 +1024,13 @@ export class GitPushManager {
   async fetchAllForProject(
     id: string,
     opts?: { timeoutMs?: number, signal?: AbortSignal, remotes?: string[] },
-  ): Promise<{ fetched: string[], errors: string[], failures: number, updated: boolean }> {
+  ): Promise<{
+    fetched: string[]
+    errors: string[]
+    failures: number
+    updated: boolean
+    errorEntries: { remote: string, error: string }[]
+  }> {
     return this.remoteOps.fetchAllForProject(id, opts)
   }
 
@@ -1035,7 +1041,7 @@ export class GitPushManager {
   async fetchCurrentBranchForProject(
     id: string,
     opts?: { timeoutMs?: number, signal?: AbortSignal, branch?: string },
-  ): Promise<{ failures: number, unknown: number }> {
+  ): Promise<{ failures: number, unknown: number, updated: boolean }> {
     return this.remoteOps.fetchCurrentBranchForProject(id, opts)
   }
 

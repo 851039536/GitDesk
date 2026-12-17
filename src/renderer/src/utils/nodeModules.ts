@@ -110,7 +110,7 @@ export function getNodeFsPathOs(): { fs: NodeFS, path: NodePath, os: NodeOS } | 
 export function getNodeCrypto(): { crypto: NodeCrypto } | null {
   try {
     const crypto = requireNode<NodeCrypto>("node:crypto")
-    if (!isUsableModule(crypto, ["createHash"])) return null
+    if (!isUsableModule(crypto, ["createHash", "createHmac"])) return null
     return { crypto }
   } catch {
     return null

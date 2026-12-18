@@ -46,8 +46,8 @@
 
         <!-- 右侧内容区 -->
         <div class="gp-settings-content">
-          <!-- ── 常规分区：推送与链接 / 性能与超时 / 本地索引 / 实时探测 / 提交规则 ── -->
-          <template v-if="activeSection === 'general'">
+          <!-- ── 工作流分区：推送行为与 Compare 基线 ── -->
+          <template v-if="activeSection === 'workflow'">
             <!-- 提示文案："改动即时保存并生效"（数字/文本项失焦或回车提交） -->
             <div class="gp-set-hint">
               {{ i18n.settingsDisplayHint }}
@@ -59,6 +59,13 @@
               @save-branch-mode="$emit('saveBranchMode', $event)"
               @save-compare-base="$emit('saveCompareBase', $event)"
             />
+          </template>
+
+          <!-- ── 网络与性能分区：手动命令超时 / 并发 / 需同步检查平台 ── -->
+          <template v-else-if="activeSection === 'network'">
+            <div class="gp-set-hint">
+              {{ i18n.settingsDisplayHint }}
+            </div>
             <PerformanceSettingsSection
               :i18n="i18n"
               :concurrency="concurrency"
@@ -70,10 +77,13 @@
               @save-local-timeout="$emit('saveLocalTimeout', $event)"
               @save-remote-check-platforms="$emit('saveRemoteCheckPlatforms', $event)"
             />
-            <IndexSettingsSection
-              :i18n="i18n"
-              :manager="manager"
-            />
+          </template>
+
+          <!-- ── 高级与自动化分区：实时探测 + 本地索引 ── -->
+          <template v-else-if="activeSection === 'automation'">
+            <div class="gp-set-hint">
+              {{ i18n.settingsDisplayHint }}
+            </div>
             <ProbeSettingsSection
               :i18n="i18n"
               :probe-config="probeConfig"
@@ -83,6 +93,17 @@
               @save-probe-config="$emit('saveProbeConfig', $event)"
               @probe-now="$emit('probeNow')"
             />
+            <IndexSettingsSection
+              :i18n="i18n"
+              :manager="manager"
+            />
+          </template>
+
+          <!-- ── 提交规则分区 ── -->
+          <template v-else-if="activeSection === 'rules'">
+            <div class="gp-set-hint">
+              {{ i18n.settingsDisplayHint }}
+            </div>
             <RuleCheckSettingsSection
               :i18n="i18n"
               :rule-config="ruleConfig"
@@ -165,7 +186,7 @@ import ProbeSettingsSection from "./settings/ProbeSettingsSection.vue"
 import PushLinkSettingsSection from "./settings/PushLinkSettingsSection.vue"
 import RuleCheckSettingsSection from "./settings/RuleCheckSettingsSection.vue"
 
-type SettingsSection = "general" | "categories" | "display" | "accounts" | "ai" | "gitconfig"
+type SettingsSection = "workflow" | "network" | "automation" | "rules" | "categories" | "display" | "accounts" | "ai" | "gitconfig"
 
 defineProps<{
   i18n: Record<string, any>
@@ -236,9 +257,24 @@ function onDeleteCategory(id: string) {
 /** 分区导航元数据（图标均为本地 MDI 集已注册图标） */
 const sections: { id: SettingsSection, icon: string, labelKey: string }[] = [
   {
-    id: "general",
-    icon: "mdi:tune",
-    labelKey: "settingsSectionGeneral",
+    id: "workflow",
+    icon: "mdi:source-branch-sync",
+    labelKey: "settingsSectionWorkflow",
+  },
+  {
+    id: "network",
+    icon: "mdi:timer-outline",
+    labelKey: "settingsSectionNetwork",
+  },
+  {
+    id: "automation",
+    icon: "mdi:cog-outline",
+    labelKey: "settingsSectionAutomation",
+  },
+  {
+    id: "rules",
+    icon: "mdi:source-branch-check",
+    labelKey: "settingsSectionRules",
   },
   {
     id: "categories",
@@ -267,7 +303,7 @@ const sections: { id: SettingsSection, icon: string, labelKey: string }[] = [
   },
 ]
 
-const activeSection = ref<SettingsSection>("general")
+const activeSection = ref<SettingsSection>("workflow")
 // ⚠️ `rootRef` 必须保留为本地绑定：模板 `ref="rootRef"` 依赖它把根节点交给 composable 聚焦。
 // TS 看不到「模板里的使用」，故以 void 显式消费，避免 noUnusedLocals 误判（同其他弹窗）。
 const { rootRef } = useDialogKeyboard()

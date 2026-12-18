@@ -8,6 +8,7 @@ import type { FileDiffResult } from "./types/diff"
 import type { RefSyncSnapshot } from "./types/gitRefs"
 import type { RefLogEntry } from "./types/reflog"
 import type { ResetMode, UndoOutcome } from "./types/undo"
+import type { RemoteCheckOutcome } from "./types/queryScheduler"
 import type { NumstatCommit } from "./reportMetrics"
 import type {
   BfgCleanPlan,
@@ -1035,13 +1036,13 @@ export class GitPushManager {
   }
 
   /**
-   * 后台「需同步」检查：逐个远程只 fetch 当前分支（不传 --prune、不拉 tag/子模块）。
-   * 返回值含 fetch 失败/无法判定的平台数，供调用方做「部分项目查不到」提示。
+   * 后台「需同步」检查：项目内远程经全局任务池并行，只 fetch 当前分支
+   *（不传 --prune、不拉 tag/子模块）。返回值含失败/无法判定平台数及逐远程结论。
    */
   async fetchCurrentBranchForProject(
     id: string,
-    opts?: { timeoutMs?: number, signal?: AbortSignal, branch?: string },
-  ): Promise<{ failures: number, unknown: number, updated: boolean }> {
+    opts?: { timeoutMs?: number, signal?: AbortSignal, branch?: string, remotes?: string[] },
+  ): Promise<{ failures: number, unknown: number, updated: boolean, remoteOutcomes: RemoteCheckOutcome[] }> {
     return this.remoteOps.fetchCurrentBranchForProject(id, opts)
   }
 

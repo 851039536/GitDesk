@@ -1326,6 +1326,8 @@
     "delete": "删除",
     "gitConcurrency": "Git 并发数",
     "concurrencyHint": "本地与网络命令各自的 git 子进程并发上限（1~16）",
+    "remoteCheckPlatforms": "需同步检查平台",
+    "remoteCheckPlatformsHint": "只检查勾选的平台（仅影响「需同步」列表的后台自动检查）。未勾选平台的远程状态不会自动刷新；手动刷新远程仍检查全部平台。至少保留一个平台。",
     "networkTimeout": "网络超时（秒）",
     "networkTimeoutHint": "网络/推送命令超时上限（30~600 秒），推送大仓库时网络较慢可将值调大",
     "localTimeout": "本地命令超时（秒）",

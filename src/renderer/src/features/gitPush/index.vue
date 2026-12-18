@@ -196,6 +196,7 @@
         :concurrency="gitConcurrency"
         :network-timeout="networkTimeout"
         :local-timeout="localTimeout"
+        :remote-check-platforms="remoteCheckPlatforms"
         :rule-config="ruleConfig"
         :push-branch-mode="pushBranchMode"
         :compare-base-branch="compareBaseBranch"
@@ -210,6 +211,7 @@
         @save="setGitConcurrency"
         @save-network-timeout="setNetworkTimeout"
         @save-local-timeout="setLocalTimeout"
+        @save-remote-check-platforms="saveRemoteCheckPlatforms"
         @save-rule-config="updateCommitRuleConfig"
         @save-branch-mode="handleSaveBranchMode"
         @save-compare-base="setCompareBaseBranch"
@@ -394,6 +396,7 @@ import { CARD_SERVICES_KEY, PLATFORM_META } from "./types"
 import type { ViewMode } from "./types"
 import { TimerRegistry } from "@/utils/timerRegistry"
 import { clampProbeConfig, DEFAULT_PROBE_CONFIG } from "./types/probeConfig"
+import { clampRemoteCheckPlatforms, DEFAULT_REMOTE_CHECK_PLATFORMS } from "./types/remoteCheckPlatforms"
 import {
   openLocalPath,
   openRepoWebUrl,
@@ -1062,6 +1065,9 @@ const { compareBaseBranch, loadCompareBaseBranch, setCompareBaseBranch } = useCo
  */
 const RENDER_BUDGET_MS = 800
 
+/** 「需同步」后台检查平台白名单（持久化；默认全选，保持旧行为） */
+const remoteCheckPlatforms = ref<PlatformKey[]>([...DEFAULT_REMOTE_CHECK_PLATFORMS])
+
 /**
  * 智能视图补载的令牌与卸载标记。
  *
@@ -1077,6 +1083,7 @@ const needsSyncCheck = useNeedsSyncCheck({
   scheduler,
   isPaused: () => gitOpsPaused.value,
   showArchived: () => showArchived.value,
+  enabledPlatforms: () => remoteCheckPlatforms.value,
   loadLocal: (list, hooks) => ensureSmartViewData(list, {
     budgetMs: RENDER_BUDGET_MS,
     statusOnly: true,
@@ -1588,6 +1595,15 @@ async function loadProbeConfig() {
   }
 }
 
+/** 读取「需同步」后台检查平台白名单（失败回落默认全部） */
+async function loadRemoteCheckPlatforms() {
+  try {
+    remoteCheckPlatforms.value = await props.manager.getRemoteCheckPlatforms()
+  } catch {
+    remoteCheckPlatforms.value = [...DEFAULT_REMOTE_CHECK_PLATFORMS]
+  }
+}
+
 /**
  * 保存探测配置并让运行中的探测立即按新配置重排（无需重启面板）。
  * 用 try/finally 保证即使持久化失败也把新配置应用到运行中的探测，
@@ -1601,6 +1617,24 @@ async function saveProbeConfig(next: ProbeConfig) {
     // 落盘失败不回滚内存值：本次会话仍按用户选择生效，下次启动回落到已持久化的旧值
   } finally {
     gitProbe.applyConfig()
+  }
+}
+
+/**
+ * 保存「需同步」检查平台并让当前轮按新白名单重排。
+ * 落盘失败不回滚内存值（本次会话按用户选择生效，下次启动回落旧值）。
+ */
+async function saveRemoteCheckPlatforms(next: PlatformKey[]) {
+  const normalized = clampRemoteCheckPlatforms(next)
+  const changed = normalized.join(",") !== remoteCheckPlatforms.value.join(",")
+  remoteCheckPlatforms.value = normalized
+  try {
+    await props.manager.setRemoteCheckPlatforms(normalized)
+  } catch {
+    // 落盘失败不回滚内存值，保持与其它设置一致的会话内生效语义
+  }
+  if (changed && currentView.value === "list" && viewMode.value === "needsSync" && panelVisible.value) {
+    void ensureNeedsSyncData({ restart: true })
   }
 }
 
@@ -1777,6 +1811,7 @@ onMounted(async () => {
   loadGitConcurrency()
   loadNetworkTimeout()
   loadLocalTimeout()
+  await loadRemoteCheckPlatforms()
   // 预载提交规则检查偏好（含描述最短字数阈值），保证设置弹窗打开即显示已保存值
   void loadRuleCheckPrefs()
   // 实时探测配置：必须在 start() 之前加载，否则会按默认值建立监听与定时器

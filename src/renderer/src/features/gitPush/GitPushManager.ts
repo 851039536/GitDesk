@@ -114,6 +114,7 @@ import {
   INDEX_META_VERSION,
 } from "./types/indexCache"
 import { clampProbeConfig } from "./types/probeConfig"
+import { clampSuccessAutoCloseSeconds } from "./types/feedbackPrefs"
 import { clampRemoteCheckPlatforms } from "./types/remoteCheckPlatforms"
 import { GitPushStorage } from "./types/storage"
 import {
@@ -745,6 +746,17 @@ export class GitPushManager {
   /** 保存实时探测配置（归一化后落盘，保证内存与磁盘口径一致） */
   async setProbeConfig(config: Partial<ProbeConfig>): Promise<void> {
     await this.storage.probeConfig.save(clampProbeConfig(config))
+  }
+
+  // ── 操作反馈显示（推送/提交成功结果的自动关闭秒数）──
+
+  /** 读取成功结果自动关闭秒数；旧版本无键时回落 5 秒，越界/非法值统一钳位 */
+  async getSuccessAutoCloseSeconds(): Promise<number> {
+    return clampSuccessAutoCloseSeconds(await this.storage.successAutoCloseSeconds.loadOrDefault())
+  }
+
+  async setSuccessAutoCloseSeconds(seconds: number): Promise<void> {
+    await this.storage.successAutoCloseSeconds.save(clampSuccessAutoCloseSeconds(seconds))
   }
 
   /** 读取「需同步」后台检查的平台白名单（缺省/非法回落全部平台） */

@@ -202,6 +202,7 @@
         :rule-config="ruleConfig"
         :push-branch-mode="pushBranchMode"
         :compare-base-branch="compareBaseBranch"
+        :success-auto-close-seconds="successAutoCloseSeconds"
         :view-settings="analysisViewSettings"
         :year-options="settingsYearOptions"
         :probe-config="probeConfig"
@@ -218,6 +219,7 @@
         @save-rule-config="updateCommitRuleConfig"
         @save-branch-mode="handleSaveBranchMode"
         @save-compare-base="setCompareBaseBranch"
+        @save-success-auto-close-seconds="saveSuccessAutoCloseSeconds"
         @update-view-settings="updateViewSettings"
         @save-probe-config="saveProbeConfig"
         @probe-now="handleProbeNow"
@@ -403,6 +405,10 @@ import { CARD_SERVICES_KEY, PLATFORM_META } from "./types"
 import type { ViewMode } from "./types"
 import { TimerRegistry } from "@/utils/timerRegistry"
 import { clampProbeConfig, DEFAULT_PROBE_CONFIG } from "./types/probeConfig"
+import {
+  clampSuccessAutoCloseSeconds,
+  DEFAULT_SUCCESS_AUTO_CLOSE_SECONDS,
+} from "./types/feedbackPrefs"
 import { clampRemoteCheckPlatforms, DEFAULT_REMOTE_CHECK_PLATFORMS } from "./types/remoteCheckPlatforms"
 import {
   openLocalPath,
@@ -1550,6 +1556,8 @@ const {
 // ── Git 操作 handler 集群 ──
 const {
   commitOutputs,
+  commitSuccessTokens,
+  clearCommitOutput,
   generatingMsgs,
   gitOpLoading,
   genStashDescLoading,
@@ -1651,6 +1659,29 @@ async function saveProbeConfig(next: ProbeConfig) {
     // 落盘失败不回滚内存值：本次会话仍按用户选择生效，下次启动回落到已持久化的旧值
   } finally {
     gitProbe.applyConfig()
+  }
+}
+
+/**
+ * 推送/提交成功结果自动关闭秒数。
+ * 默认 5 秒；0 表示不自动关闭。读取失败沿用默认，保存失败保留本次会话内存值。
+ */
+const successAutoCloseSeconds = ref(DEFAULT_SUCCESS_AUTO_CLOSE_SECONDS)
+
+async function loadSuccessAutoCloseSeconds() {
+  try {
+    successAutoCloseSeconds.value = await props.manager.getSuccessAutoCloseSeconds()
+  } catch {
+    successAutoCloseSeconds.value = DEFAULT_SUCCESS_AUTO_CLOSE_SECONDS
+  }
+}
+
+async function saveSuccessAutoCloseSeconds(seconds: number) {
+  successAutoCloseSeconds.value = clampSuccessAutoCloseSeconds(seconds)
+  try {
+    await props.manager.setSuccessAutoCloseSeconds(successAutoCloseSeconds.value)
+  } catch {
+    // 与其它设置一致：落盘失败不回退本次会话选择，下次启动读取已持久化值
   }
 }
 
@@ -1848,6 +1879,7 @@ onMounted(async () => {
         loadShowArchived(), // 归档是否可见影响首屏项目集合
         loadCardLayout(), // 手风琴 / 详细必须在第一张卡片挂载前确定
         loadCardCompact(), // 密度同样影响卡片首帧
+        loadSuccessAutoCloseSeconds(), // 成功结果倒计时时长影响首帧后的自动收起
       ])
     },
     loadProjects,
@@ -2592,6 +2624,7 @@ provide(CARD_SERVICES_KEY, {
     // 卡片高亮与列表过滤共用防抖后的生效词，避免「高亮已变、列表未变」两套时间基准
     searchQuery: activeQuery,
     compareBaseBranch,
+    successAutoCloseSeconds,
   },
   records: {
     pushStatuses,
@@ -2602,6 +2635,7 @@ provide(CARD_SERVICES_KEY, {
     pullOutputs,
     opPipelines,
     commitOutputs,
+    commitSuccessTokens,
     generatingMsgs,
     gitOpLoading,
     genStashDescLoading,
@@ -2655,7 +2689,7 @@ provide(CARD_SERVICES_KEY, {
     handleGenerateMsg,
     handleDeepGenerateMsg,
     handleStageGenerateCommit,
-    clearOutput: (id: string) => { commitOutputs.value[id] = "" },
+    clearOutput: clearCommitOutput,
     handleDiscard,
     handleHunkAction,
     handleDiscardMany,

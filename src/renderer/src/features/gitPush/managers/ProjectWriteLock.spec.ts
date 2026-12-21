@@ -10,9 +10,9 @@ import { ProjectWriteLock } from "./ProjectWriteLock"
 
 const sleep = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms) })
 
-/** 读取私有 chains（白盒：这里要断言的正是「有没有残留条目」，没有公开访问器也无需为测试加接口） */
-function chainsOf(lock: ProjectWriteLock): Map<string, unknown> {
-  return (lock as unknown as { chains: Map<string, unknown> }).chains
+/** 读取内部串行队列的键数（白盒：这里要断言的正是「有没有残留条目」） */
+function chainsOf(lock: ProjectWriteLock): { size: number } {
+  return (lock as unknown as { queue: { size: number } }).queue
 }
 
 describe("ProjectWriteLock", () => {

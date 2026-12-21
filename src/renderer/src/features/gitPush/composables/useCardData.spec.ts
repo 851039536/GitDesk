@@ -303,3 +303,52 @@ describe("提交行数按需取数（ensureCommitStat）", () => {
     expect(card.commitStatStatusOf(HASH)).toBeUndefined()
   })
 })
+
+// 折叠卡片 / 未展开详情的卡片不应因为一次工作区保存就后台启动完整 log/branches/stash 查询；
+// 但首次详情加载在飞期间收到的脏域不能吞掉，否则首载取到写前快照后会一直陈旧。
+describe("卡片脏域懒重载", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it("详情未加载时收到脏域不启动详情查询，首次 ensureDetailsLoaded 仍取最新", async () => {
+    const { card, calls, scheduler, dirty } = makeHarness()
+
+    dirty.add("log")
+    dirty.add("branches")
+    dirty.add("stash")
+    scheduler.epoch.value += 1
+    await nextTick()
+
+    expect(calls.log).not.toHaveBeenCalled()
+    expect(calls.branches).not.toHaveBeenCalled()
+    expect(calls.stash).not.toHaveBeenCalled()
+
+    await card.ensureDetailsLoaded()
+    expect(calls.log).toHaveBeenCalledTimes(1)
+    expect(calls.branches).toHaveBeenCalledTimes(1)
+    expect(calls.stash).toHaveBeenCalledTimes(1)
+  })
+
+  it("首次详情加载在飞期间收到脏域：收尾后只重载对应域", async () => {
+    const { card, calls, scheduler, dirty } = makeHarness()
+    let resolveBranches: (() => void) | undefined
+    calls.branches.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveBranches = () => resolve([])
+    }))
+
+    const pending = card.ensureDetailsLoaded()
+    await Promise.resolve()
+    dirty.add("log")
+    scheduler.epoch.value += 1
+    await nextTick()
+
+    resolveBranches?.()
+    await pending
+    await nextTick()
+
+    expect(calls.log).toHaveBeenCalledTimes(2)
+    expect(calls.branches).toHaveBeenCalledTimes(1)
+    expect(calls.stash).toHaveBeenCalledTimes(1)
+  })
+})

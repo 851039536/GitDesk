@@ -1,4 +1,4 @@
-// gitPush 项目抓取失败原因分类（纯函数 + 专用错误类型，供失败明细与预检复用）
+// gitPush 错误工具：失败原因分类、取消判定与专用错误类型（纯函数，供失败明细与预检复用）
 import type { FetchFailureKind } from "../types"
 
 /** 取消操作统一异常的 message；错误对象身份不可跨进程/包装保留，调用方按此常量或 AbortSignal 判定 */

@@ -15,6 +15,7 @@ export interface RunLease {
   whenIdle(): Promise<void>
 }
 
+/** 创建一份运行租约；同一实例只允许一个当前令牌，旧令牌的迟到 settle 会被忽略。 */
 export function createRunLease(): RunLease {
   let token = 0
   let controller: AbortController | null = null

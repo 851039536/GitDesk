@@ -11,6 +11,7 @@ export interface KeyedSerialQueue {
   readonly size: number
 }
 
+/** 创建一个空的键控串行队列；不同键各自独立，调用方自行决定何时 clear。 */
 export function createKeyedSerialQueue(): KeyedSerialQueue {
   const tails = new Map<string, Promise<unknown>>()
 

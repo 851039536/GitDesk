@@ -47,6 +47,8 @@ describe("createKeyedSerialQueue", () => {
     third.resolve("last")
     await expect(a3).resolves.toBe("last")
     expect(calls.slice(-2)).toEqual(["a2", "a3"])
+    await Promise.resolve()
+    expect(queue.size).toBe(0)
   })
 
   it("clear 后新任务不再等待旧链；旧任务仍正常结算", async () => {
@@ -61,5 +63,7 @@ describe("createKeyedSerialQueue", () => {
     await expect(fresh).resolves.toBe("fresh")
     oldGate.resolve()
     await expect(old).resolves.toBe("old")
+    await Promise.resolve()
+    expect(queue.size).toBe(0)
   })
 })

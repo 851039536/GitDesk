@@ -18,6 +18,7 @@ export interface AsyncSemaphore {
   run: <T>(task: () => Promise<T>, signal?: AbortSignal) => Promise<T>
 }
 
+/** 创建 FIFO 异步信号量；limit 小于 1 时按 1 处理，释放的槽位直接转交给队首等待者。 */
 export function createAsyncSemaphore(limit: number): AsyncSemaphore {
   const max = Math.max(1, Math.floor(limit))
   let active = 0

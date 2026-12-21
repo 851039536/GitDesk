@@ -407,7 +407,6 @@ describe("useGitProbe —— 工作区内容改动的兜底发现", () => {
       scheduler,
       loadStatus,
       loadWorkingTree,
-      loadPushStatus,
     } = makeScheduler(() => CLEAN)
     const manager = { getGitDir: async () => gitDir }
     const probe = useGitProbe({

@@ -88,6 +88,7 @@
               :i18n="i18n"
               :probe-config="probeConfig"
               :probe-watched-count="probeWatchedCount"
+              :probe-workspace-watched-count="probeWorkspaceWatchedCount"
               :probe-network-last-at="probeNetworkLastAt"
               :probe-network-failures="probeNetworkFailures"
               @save-probe-config="$emit('saveProbeConfig', $event)"
@@ -211,6 +212,7 @@ defineProps<{
   probeConfig: ProbeConfig
   /** 已建立 .git 文件监听的项目数（0 = 环境不支持或监听关闭，已降级到轮询层） */
   probeWatchedCount: number
+  probeWorkspaceWatchedCount: number
   /** 上次网络轮询完成时间（仅桌面端/当前会话；插件侧可不提供） */
   probeNetworkLastAt?: number | null
   /** 上次网络轮询失败的项目数 */

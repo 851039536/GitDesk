@@ -145,8 +145,15 @@ export function useCommitAnalysis(
   let cacheLoaded = false
   /** 是否已尝试过从存储载入行数统计独立缓存（防重复读盘） */
   let lineStatsCacheLoaded = false
-  /** 分析请求在「分析进行中」被拒绝后置位，供下次 ensureAnalysis 强制执行重跑（避免 loadCachedAnalysis 恢复 analyzed=true 吞掉重跑请求） */
-  let pendingReanalyze = false
+  /**
+   * 各域「分析进行中被拒绝」的待重跑标志，**按域拆分**（原共用一个 pendingReanalyze）：
+   * 共用时 runLineStatsAnalysis 的排队会被 ensureAnalysis 误消费去跑提交域、
+   * 而 ensureLineStats 根本不消费，行数域的重跑请求会被对方吞掉或错位执行。
+   * 提交域标志供 ensureAnalysis 强制重跑（避免 loadCachedAnalysis 恢复 analyzed=true 吞掉请求）；
+   * 行数域标志由 ensureLineStats 消费：清除并保持未分析态（维持「进入行数视图不自动重跑、由用户点开始行数分析」的既有入口语义）。
+   */
+  let pendingCommitReanalyze = false
+  let pendingLineReanalyze = false
   /** 运行锁：提交分析与行数统计共用（二者都要跑 git 子进程，并发触发会造成进程风暴），非响应式 */
   let runBusy = false
   /** 热力图显示设置（范围/每周第一天/格子主色/指标/密度/分级方式，持久化到 git-push-analysis-view） */
@@ -253,13 +260,20 @@ export function useCommitAnalysis(
     }
   }
 
-  /** 更新显示设置并持久化（面板每项改动即时调用） */
+  /** 更新显示设置并持久化（面板每项改动即时调用；保存失败时回退内存值并抛错，不谎报已保存） */
   async function updateViewSettings(patch: Partial<CommitAnalysisViewSettings>) {
-    viewSettings.value = {
-      ...viewSettings.value,
+    const previous = viewSettings.value
+    const next = {
+      ...previous,
       ...patch,
     }
-    await manager.storage.commitAnalysisView.save(viewSettings.value)
+    viewSettings.value = next
+    try {
+      await manager.storage.commitAnalysisView.save(next)
+    } catch (e) {
+      viewSettings.value = previous
+      throw e
+    }
   }
 
   /**
@@ -537,7 +551,7 @@ export function useCommitAnalysis(
         lineFailedCount.value = fail
         fetchFailures.value = runFailures
         lineAnalyzedAt.value = stamp
-        lineAnalyzed.value = true
+        // 先落盘成功再翻转完成态（见下方缓存保存段）；此处仅记下待置位，保存抛错时不谎报已分析
         // 行数统计重算项目排行（存量口径，无增删净聚合）
         const nameById = new Map(projects.value.map((p) => [p.id, p.name]))
         const {
@@ -600,7 +614,7 @@ export function useCommitAnalysis(
           cachedHeads = headUpdates
         }
         analyzedAt.value = stamp
-        analyzed.value = true
+        // 完成态待缓存保存成功后置位（见下方保存段）；局部刷新同样等保存成功才可见新结果口径
       }
       if (needNumstat) {
         // 全量行数扫描：以本轮成功项目的新基线整体替换，失败项目不再持有有效快照
@@ -637,13 +651,27 @@ export function useCommitAnalysis(
           summary: lineStatsSummary.value,
         })
       }
+      // 两处缓存都落盘成功后才翻转所属域完成态；任一保存抛错时完成态保持假、
+      // 上层流水线据此报错，用户可重跑，不会出现「界面显示已分析、重启后为空」
+      if (needNumstat) lineAnalyzed.value = true
+      else analyzed.value = true
+    } catch (e) {
+      // 保存失败：回退本域完成态并向上抛错到流水线提示；已写入内存的聚合结果保留展示
+      // （下次重跑覆盖），但不得标记为已分析完成
+      if (needNumstat) lineAnalyzed.value = false
+      else analyzed.value = false
+      throw e
     } finally {
       runBusy = false
       if (needNumstat) lineAnalyzing.value = false
       else analyzing.value = false
     }
-    // 分析真正执行完成，撤销待重跑标记（仅全量模式消费；子集局部刷新不消费排队请求，避免覆盖其他保存的排队标记）
-    if (!projectIds?.length) pendingReanalyze = false
+    // 本域全量真正执行完成后撤销本域待重跑标记（仅全量模式消费；子集局部刷新不消费排队请求，
+    // 避免覆盖其他保存的排队标记；另一域的标志绝不代为清除——那正是跨域吞请求的来源）
+    if (!projectIds?.length) {
+      if (needNumstat) pendingLineReanalyze = false
+      else pendingCommitReanalyze = false
+    }
     return true
   }
 
@@ -660,14 +688,14 @@ export function useCommitAnalysis(
     const ids = Array.isArray(projectId) ? projectId : projectId ? [projectId] : undefined
     const scoped = ids?.length ? ids : undefined
     const ran = await runCore(false, scoped, onStage)
-    // 分析进行中被拒绝：全量请求置 analyzed=false 并标记待重跑；子集请求仅排队（保持界面数据，避免白屏）
+    // 分析进行中被拒绝：全量请求置 analyzed=false 并标记提交域待重跑；子集请求仅排队（保持界面数据，避免白屏）
     if (!ran) {
       if (scoped) {
-        pendingReanalyze = true
+        pendingCommitReanalyze = true
         console.warn("[gitPush] 分析进行中，该项目局部刷新已排队待下次全量执行")
       } else {
         analyzed.value = false
-        pendingReanalyze = true
+        pendingCommitReanalyze = true
         console.warn("[gitPush] 分析进行中，重新分析请求已排队待下次执行")
       }
     }
@@ -679,7 +707,7 @@ export function useCommitAnalysis(
     const ran = await runCore(true, undefined, onStage)
     if (!ran) {
       lineAnalyzed.value = false
-      pendingReanalyze = true
+      pendingLineReanalyze = true
       console.warn("[gitPush] 分析进行中，行数统计重跑请求已排队待下次执行")
     }
     return ran
@@ -776,9 +804,11 @@ export function useCommitAnalysis(
     await loadViewSettings()
     await loadRuleCheckPrefs()
     await loadCachedAnalysis()
-    // pendingReanalyze 优先于缓存复用，保证分析进行中被拒绝的重跑请求不被 loadCachedAnalysis 覆盖
-    if ((pendingReanalyze || !analyzed.value || entries.value.length === 0) && !runBusy) {
-      pendingReanalyze = false
+    // 只消费提交域标志：pendingCommitReanalyze 优先于缓存复用，保证分析进行中被拒绝的重跑请求
+    // 不被 loadCachedAnalysis 恢复 analyzed=true 吞掉。行数域的待重跑绝不在此消费，
+    // 否则一次切进提交视图会把行数域的排队请求错位执行成全量提交分析。
+    if ((pendingCommitReanalyze || !analyzed.value || entries.value.length === 0) && !runBusy) {
+      pendingCommitReanalyze = false
       await runAnalysis()
       return
     }
@@ -816,16 +846,30 @@ export function useCommitAnalysis(
   /** 进入行数统计视图的统一入口：复用独立行数统计缓存（含上次行数排行），无有效缓存时需用户手动点击「开始行数分析」 */
   async function ensureLineStats() {
     await loadLineStatsCache()
+    // 行数域待重跑只能在此消费：清除标志并维持「已拒绝即未分析」状态。
+    // 不自动重跑是刻意取舍——进入行数视图历来不自动发起全量扫描（成本高、由用户手动点
+    // 「开始行数分析」触发）；若在此自动 runLineStatsAnalysis，等于给每次切页签都可能挂一次全量扫描。
+    // 标志若不在此清除会被无限期滞留，并在日后某次全量成功时经 runCore 收尾误清，语义不可追踪。
+    if (pendingLineReanalyze) {
+      pendingLineReanalyze = false
+      lineAnalyzed.value = false
+    }
   }
 
-  /** 更新扩展名过滤并即时持久化到行数统计缓存（弹窗确定后调用；下次分析按新过滤生效，切换视图后选择不丢失） */
+  /** 更新扩展名过滤并即时持久化到行数统计缓存（弹窗确定后调用；下次分析按新过滤生效，切换视图后选择不丢失；保存失败回退过滤并抛错） */
   async function updateSelectedExtensions(exts: string[]) {
+    const previous = selectedExtensions.value
     selectedExtensions.value = exts
-    const cache = await manager.storage.lineStatsCache.loadOrDefault()
-    await manager.storage.lineStatsCache.save({
-      ...cache,
-      selectedExtensions: exts,
-    })
+    try {
+      const cache = await manager.storage.lineStatsCache.loadOrDefault()
+      await manager.storage.lineStatsCache.save({
+        ...cache,
+        selectedExtensions: exts,
+      })
+    } catch (e) {
+      selectedExtensions.value = previous
+      throw e
+    }
   }
 
   /**
@@ -881,7 +925,8 @@ export function useCommitAnalysis(
         ...lineStatsSummary.value,
         totalLines: lineStatsSummary.value.totalLines + totalLines - (old?.totalLines ?? 0),
       }
-      // 持久化到独立行数统计快照缓存（analyzedAt/扩展名沿用现有缓存值）
+      // 持久化到独立行数统计快照缓存（analyzedAt/扩展名沿用现有缓存值）；
+      // 保存抛错会进入下方 catch 并向上抛出（不再伪报成功），基线只在保存成功后登记
       const cache = await manager.storage.lineStatsCache.loadOrDefault()
       await manager.storage.lineStatsCache.save({
         ...cache,
@@ -894,9 +939,10 @@ export function useCommitAnalysis(
       }
       return true
     } catch (e) {
-      // 刷新失败仅控制台告警：不改全局 failedCount 口径（详情弹窗局部操作，重试成本低）
+      // 刷新失败（含保存失败）向上抛错：详情弹窗据此提示，不再伪报刷新成功。
+      // 不改全局 failedCount 口径（详情弹窗局部操作，重试成本低）
       console.warn("[gitPush] 单项目行数刷新失败", e)
-      return true
+      throw e
     } finally {
       lineDetailRefreshing.value = false
     }
@@ -918,15 +964,21 @@ export function useCommitAnalysis(
     return projects.value.some((p) => p.id === ruleCheckProjectId.value) ? ruleCheckProjectId.value : ""
   })
 
-  /** 切换提交规则检查过滤项目（"" = 全部项目；选择即时持久化；load-merge-save 保留 minSubjectLength） */
+  /** 切换提交规则检查过滤项目（"" = 全部项目；选择即时持久化；load-merge-save 保留 minSubjectLength；保存失败回退并抛错） */
   async function setRuleCheckProject(id: string) {
     if (ruleCheckProjectId.value === id) return
+    const previous = ruleCheckProjectId.value
     ruleCheckProjectId.value = id
-    const saved = await manager.storage.ruleCheckPrefs.loadOrDefault()
-    await manager.storage.ruleCheckPrefs.save({
-      ...saved,
-      projectId: id,
-    })
+    try {
+      const saved = await manager.storage.ruleCheckPrefs.loadOrDefault()
+      await manager.storage.ruleCheckPrefs.save({
+        ...saved,
+        projectId: id,
+      })
+    } catch (e) {
+      ruleCheckProjectId.value = previous
+      throw e
+    }
   }
 
   /** 更新提交规则配置（patch 局部合并，阈值整数化钳位；load-merge-save 保留 projectId；下次规则检查按新配置判定） */
@@ -939,12 +991,18 @@ export function useCommitAnalysis(
       diffContextBudget: patch.diffContextBudget !== undefined ? clampDiffContextBudget(patch.diffContextBudget) : ruleConfig.value.diffContextBudget,
     }
     if (JSON.stringify(merged) === JSON.stringify(ruleConfig.value)) return
+    const previous = ruleConfig.value
     ruleConfig.value = merged
-    const saved = await manager.storage.ruleCheckPrefs.loadOrDefault()
-    await manager.storage.ruleCheckPrefs.save({
-      ...saved,
-      ...merged,
-    })
+    try {
+      const saved = await manager.storage.ruleCheckPrefs.loadOrDefault()
+      await manager.storage.ruleCheckPrefs.save({
+        ...saved,
+        ...merged,
+      })
+    } catch (e) {
+      ruleConfig.value = previous
+      throw e
+    }
   }
 
   /** 按 projectId 获取该项目的已跟踪文件存量行数 Map（仅内存，未分析或项目无文件时返回空 Map；值 null=2MB/二进制/读失败/已删除） */

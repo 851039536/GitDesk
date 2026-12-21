@@ -304,6 +304,77 @@ describe("提交行数按需取数（ensureCommitStat）", () => {
   })
 })
 
+// force 穿透后旧查后到不得覆盖 force 新结果（调度器只守卫新鲜度时间戳，
+// 不守卫卡片赋值）：用可控延迟让 force 结果先回、旧非 force 结果后回，断言状态保留新结果。
+// branches 与 tags 两类参数化覆盖（tags 还验证列表与映射同属一笔，不跨代混搭）。
+describe("卡片 force 重取不被旧结果覆盖", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it("branches：force 新结果先回、旧查后回，状态保留新分支列表", async () => {
+    const { card, calls, scheduler, dirty } = makeHarness()
+    await card.ensureDetailsLoaded()
+    calls.branches.mockClear()
+
+    const branch = (name: string) => ({ name }) as never
+    let resolveOld!: (value: unknown) => void
+    calls.branches.mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve }))
+    // 旧非 force 查在途：直接驱动脏域入口（applyDirty 对 branches 走 loadBranches(true)），
+    // 其 getBranches 被 mockImplementationOnce 挂起；此时再排一笔 force 新查：
+    // applyDirty 是 fire-and-forget，无法 await，须轮询等新结果真正落盘后才放行旧查，
+    // 不能用固定 nextTick 次数断言（多一拍少一拍都会测错时序）
+    dirty.add("branches")
+    scheduler.epoch.value += 1
+    await nextTick()
+    calls.branches.mockResolvedValueOnce([branch("fresh")])
+    dirty.add("branches")
+    scheduler.epoch.value += 1
+    for (let i = 0; i < 50; i++) {
+      await nextTick()
+      if (card.branches.value.length > 0) break
+    }
+    expect(card.branches.value.map((b: { name: string }) => b.name)).toEqual(["fresh"])
+
+    // 旧查此时才回：必须被序号守卫丢弃，不能盖回新结果
+    resolveOld([branch("stale")])
+    await nextTick()
+    await Promise.resolve()
+    await nextTick()
+    expect(card.branches.value.map((b: { name: string }) => b.name)).toEqual(["fresh"])
+  })
+
+  it("tags：force 新结果先回、旧查后回，列表与 hash 映射整笔保留新代", async () => {
+    const { card, calls, scheduler, dirty } = makeHarness()
+    await card.ensureDetailsLoaded()
+    calls.tags.mockClear()
+
+    let resolveOld!: (value: unknown) => void
+    calls.tags.mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve }))
+    // 经脏域入口起一笔在途旧查（applyDirty 对 tags 走 loadTags(true) 的 .then 链，
+    // fire-and-forget；getTags 被上方 once 挂起）。再以可 await 的 refreshTags
+    // （内部 loadTags(true)）起 force 新查对冲：两笔并存即真实穿透时序
+    dirty.add("tags")
+    scheduler.epoch.value += 1
+    await nextTick()
+    await Promise.resolve()
+    const staleTags = [{ name: "v-stale", hash: "h-stale" }] as never[]
+    const freshTags = [{ name: "v-fresh", hash: "h-fresh" }] as never[]
+    calls.tags.mockResolvedValueOnce(freshTags)
+    await card.refreshTags()
+    expect(card.tags.value.map((t: { name: string }) => t.name)).toEqual(["v-fresh"])
+    expect(card.tagCommitMap.value.get("h-fresh")).toEqual(["v-fresh"])
+
+    // 旧查后回：列表与映射必须整笔丢弃（任一被写入都会造成跨代混搭）
+    resolveOld(staleTags)
+    await nextTick()
+    await Promise.resolve()
+    expect(card.tags.value.map((t: { name: string }) => t.name)).toEqual(["v-fresh"])
+    expect(card.tagCommitMap.value.get("h-fresh")).toEqual(["v-fresh"])
+    expect(card.tagCommitMap.value.has("h-stale")).toBe(false)
+  })
+})
+
 // 折叠卡片 / 未展开详情的卡片不应因为一次工作区保存就后台启动完整 log/branches/stash 查询；
 // 但首次详情加载在飞期间收到的脏域不能吞掉，否则首载取到写前快照后会一直陈旧。
 describe("卡片脏域懒重载", () => {

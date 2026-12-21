@@ -281,16 +281,11 @@ export class ProjectStore {
           categories.push(category)
           changed = true
         }
-        // 分类先落盘：避免项目写入后短暂引用一个不存在的分类
-        if (changed && !(await this.storage.categories.save(categories))) {
-          throw new Error("保存分类失败")
-        }
+        // 分类先落盘：避免项目写入后短暂引用一个不存在的分类（save 失败直接抛错，不吞）
+        if (changed) await this.storage.categories.save(categories)
       }
 
-      // PluginStorage.save 失败只返回 false 不抛错，必须显式检查，否则静默丢数据
-      if (!(await this.storage.projects.save(projects))) {
-        throw new Error("保存项目失败")
-      }
+      await this.storage.projects.save(projects)
       this.invalidateProjectCache()
 
       await this.syncGlobalTags()

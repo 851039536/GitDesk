@@ -20,9 +20,10 @@ export class TypedStorage<T> {
     this._defaultValue = defaultValue
   }
 
-  /** 保存数据 */
-  async save(data: T): Promise<boolean> {
-    return this._storage.save(this._key, data)
+  /** 保存数据；失败时抛错（底层 PluginStorage 只返回 false，在此统一成异常契约，禁止静默吞错） */
+  async save(data: T): Promise<void> {
+    const ok = await this._storage.save(this._key, data)
+    if (!ok) throw new Error(`保存存储失败：${this._key}`)
   }
 
   /** 加载数据，不存在返回 null */

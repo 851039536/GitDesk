@@ -45,11 +45,12 @@ function fake(initial?: { resolutions?: unknown, key?: unknown }) {
   const storage = {
     secretResolutionKey: {
       loadSafe: async () => failRead ? { ok: false, error: new Error("disk") } : { ok: true, value: state.key },
-      save: async (value: unknown) => { if (failSave) return false; state.key = value; return true },
+      // TypedStorage.save 新契约：失败抛错（同步更新替身，否则测试会测旧 boolean 契约）
+      save: async (value: unknown) => { if (failSave) throw new Error("disk full"); state.key = value },
     },
     secretResolutions: {
       loadSafe: async () => failRead ? { ok: false, error: new Error("disk") } : { ok: true, value: state.resolutions },
-      save: async (value: unknown) => { if (failSave) return false; state.resolutions = value; return true },
+      save: async (value: unknown) => { if (failSave) throw new Error("disk full"); state.resolutions = value },
     },
   }
   return {

@@ -19,10 +19,9 @@ function makeSlot<T>(initial: T, calls: string[], label: string, saveOk = true) 
     save: async (next: T) => {
       box.saves++
       calls.push(label)
-      if (saveOk) {
-        box.value = next
-      }
-      return saveOk
+      // TypedStorage.save 新契约：失败抛错（替身须同步，否则测的是旧 boolean 契约）
+      if (!saveOk) throw new Error("disk full")
+      box.value = next
     },
   }
   return { box, slot }
@@ -181,7 +180,7 @@ describe("ProjectStore.importProjects", () => {
 
   it("项目保存失败时抛错（不静默丢数据）", async () => {
     const { store } = makeStore({ projectsSaveOk: false })
-    await expect(store.importProjects({ adds: [project()], overwrites: [] })).rejects.toThrow("保存项目失败")
+    await expect(store.importProjects({ adds: [project()], overwrites: [] })).rejects.toThrow("disk full")
   })
 
   it("写后缓存失效，再次读取拿到新列表", async () => {

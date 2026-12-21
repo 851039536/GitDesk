@@ -72,8 +72,9 @@ export function useSecretResolutions(manager: GitPushManager, i18n: Record<strin
         loadError.value = String(i18n.repoCleanSecretMarkCryptoUnavailable ?? "当前环境不能安全生成标记标识")
         return
       }
-      const saved = await manager.storage.secretResolutionKey.save({ version: 1, secret })
-      if (!saved) {
+      try {
+        await manager.storage.secretResolutionKey.save({ version: 1, secret })
+      } catch {
         loadError.value = String(i18n.repoCleanSecretMarkKeySaveFailed ?? "保存本地标记密钥失败")
         return
       }
@@ -157,11 +158,7 @@ export function useSecretResolutions(manager: GitPushManager, i18n: Record<strin
       }
       if (next === current) return true
       try {
-        const saved = await manager.storage.secretResolutions.save(next)
-        if (!saved) {
-          writeError.value = String(i18n.repoCleanSecretMarkSaveFailed ?? "保存本地标记失败，请重试")
-          return false
-        }
+        await manager.storage.secretResolutions.save(next)
       } catch (error: unknown) {
         writeError.value = errorText(i18n, "repoCleanSecretMarkSaveFailed", "保存本地标记失败，请重试", error)
         return false

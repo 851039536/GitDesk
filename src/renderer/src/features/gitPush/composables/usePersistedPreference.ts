@@ -24,10 +24,18 @@ export function usePersistedPreference<T>(
     value.value = loaded
   }
 
-  watch(value, (next) => {
+  watch(value, (next, prev) => {
     if (!hydrated || Object.is(next, persisted)) return
+    const previousPersisted = persisted
     persisted = next
-    storage.save(next).catch(() => {})
+    // watch 回调无 await 入口：保存失败必须回退到上次已落盘值并告警，
+    // 不能让内存值与磁盘值静默分叉（重启后偏好「自己变回去」且无任何提示）
+    storage.save(next).catch((e) => {
+      console.warn("[gitPush] 偏好保存失败，已回退到上次保存值", e)
+      persisted = previousPersisted
+      if (!Object.is(value.value, next)) return
+      value.value = prev ?? previousPersisted
+    })
   })
 
   return { value, load }

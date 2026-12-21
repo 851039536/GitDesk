@@ -948,11 +948,11 @@ export class GitPushStorage {
     }
     // 仅当仍是历史默认值时才提升；其余值视为用户自定义，原样保留
     if (num === LEGACY_GIT_CONCURRENCY) {
-      // 必须检查写入结果：PluginStorage.save() **失败时不抛错、只返回 false**。
-      // 若忽略返回值继续落标记，会出现「值为 3 + 标记说已迁移」的永久不一致——
-      // 正是本迁移要避免的失效模式。
-      const written = await this.gitConcurrency.save(DEFAULT_GIT_CONCURRENCY)
-      if (!written) {
+      // 写入失败直接抛错到这里捕获并跳过落标记：若继续落标记，会出现
+      // 「值为 3 + 标记说已迁移」的永久不一致——正是本迁移要避免的失效模式。
+      try {
+        await this.gitConcurrency.save(DEFAULT_GIT_CONCURRENCY)
+      } catch {
         console.warn("[gitPush] 并发数升级写入失败，本次不落迁移标记（下次启动重试）")
         return
       }

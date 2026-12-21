@@ -59,6 +59,16 @@ export interface ProjectStatsRecord {
    * 空串 = 旧数据行（升级前写入，未记录身份）→ 视为不匹配，触发一次重算并补写。
    */
   repoId: string
+  /**
+   * 根提交时间最近一次成功探测的时间戳（ISO，空串 = 尚未探测成功）。
+   *
+   * 为什么需要：根时间在历史不被改写时恒久不变，探测成功后下次扫描可走
+   * headOnly 轻量路径（省一次 `rev-list --max-parents=0` 的 git 进程）。
+   * 探测失败（shallow 未就绪 / git 抖动）不得写入：写一次就被当成「已探测」，
+   * shallow 转完整克隆后根时间永远错（见 LineStatsScanOps 的回填规则）。
+   * 旧库无此列时补列后为空串 → 视为未探测，触发一次完整探测并回填。
+   */
+  rootProbedAt: string
   /** 本次统计完成时间（ISO） */
   analyzedAt: string
 }
@@ -88,6 +98,8 @@ interface ProjectStatsRow {
   git_dir: string
   /** 仓库身份（.git 规范化路径）；旧库经 ALTER 补列后为空串 */
   repo_id?: string
+  /** 根时间成功探测时间戳；旧库经 ALTER 补列后为空串（= 未探测） */
+  root_probed_at?: string
   analyzed_at: string
 }
 
@@ -111,6 +123,8 @@ function toProjectStats(row: ProjectStatsRow): ProjectStatsRecord {
     headOid: row.head_oid ?? "",
     // 旧库（ALTER 前写入）无此列 → 空串 → 视为不匹配，触发一次重算并补写
     repoId: row.repo_id ?? "",
+    // 旧库无此列 → 空串 = 未探测：下次扫描走完整双探测并回填，期间行数口径不受影响
+    rootProbedAt: row.root_probed_at ?? "",
     analyzedAt: row.analyzed_at ?? "",
   }
 }
@@ -164,6 +178,12 @@ export class LineStatsStore {
     if (!cols.some((c) => c.name === "repo_id")) {
       db.exec(`ALTER TABLE ${TABLE.project_stats} ADD COLUMN repo_id TEXT NOT NULL DEFAULT ''`)
     }
+    // 旧库补列：根时间已探测标记。补列后旧行为空串 → 视为未探测，下次扫描完整探测一次并回填
+    // （cols 在上面 repo_id 的 ALTER 之后需重查：同一批旧库可能两个列都缺）
+    const colsAfterRepoId = db.all<{ name: string }>(`PRAGMA table_info(${TABLE.project_stats})`)
+    if (!colsAfterRepoId.some((c) => c.name === "root_probed_at")) {
+      db.exec(`ALTER TABLE ${TABLE.project_stats} ADD COLUMN root_probed_at TEXT NOT NULL DEFAULT ''`)
+    }
     // (project_id, path) 复合主键即天然索引；无需额外建 project_id 单列索引
     db.exec(`CREATE TABLE IF NOT EXISTS ${TABLE.file_lines} (
       project_id TEXT NOT NULL,
@@ -213,8 +233,8 @@ export class LineStatsStore {
     this.db.withTransaction(() => {
       this.db.run(
         `INSERT INTO ${TABLE.project_stats}
-          (project_id, name, total_lines, file_count, first_commit, last_commit, head_oid, git_dir, repo_id, analyzed_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          (project_id, name, total_lines, file_count, first_commit, last_commit, head_oid, git_dir, repo_id, root_probed_at, analyzed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(project_id) DO UPDATE SET
            name = excluded.name,
            total_lines = excluded.total_lines,
@@ -224,6 +244,7 @@ export class LineStatsStore {
            head_oid = excluded.head_oid,
            git_dir = excluded.git_dir,
            repo_id = excluded.repo_id,
+           root_probed_at = excluded.root_probed_at,
            analyzed_at = excluded.analyzed_at`,
         record.projectId,
         record.name,
@@ -235,6 +256,7 @@ export class LineStatsStore {
         // git_dir 列已废弃（曾存「时间已尝试」标记），写入空串以清掉旧标记值
         "",
         record.repoId,
+        record.rootProbedAt,
         record.analyzedAt,
       )
       // 先清后写：保证文件集合与磁盘现状严格一致（不残留已删除文件）
@@ -253,17 +275,22 @@ export class LineStatsStore {
   }
 
   /**
-   * 仅更新汇总行的生命周期字段（首/末次提交时间）。
+   * 仅更新汇总行的生命周期字段（首/末次提交时间 + 根时间已探测标记）。
    * 供「HEAD 未变、只需补首末提交时间」的快路径使用，避免读一遍文件明细。
+   * rootProbedAt 仅在调用方已成功探测根时间时传入非空戳；空串时保留旧标记
+   * （用 CASE WHEN 跳过覆写，避免一次探测失败把已成功的标记冲掉）。
    */
-  updateCommitTimes(projectId: string, firstCommit: string, lastCommit: string, analyzedAt: string): void {
+  updateCommitTimes(projectId: string, firstCommit: string, lastCommit: string, analyzedAt: string, rootProbedAt?: string): void {
     this.db.run(
       `UPDATE ${TABLE.project_stats} SET first_commit = ?, last_commit = ?, analyzed_at = ?,
+         root_probed_at = CASE WHEN ? != '' THEN ? ELSE root_probed_at END,
          git_dir = ''
        WHERE project_id = ?`,
       firstCommit,
       lastCommit,
       analyzedAt,
+      rootProbedAt ?? "",
+      rootProbedAt ?? "",
       projectId,
     )
   }

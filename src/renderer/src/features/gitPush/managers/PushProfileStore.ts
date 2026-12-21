@@ -164,8 +164,9 @@ export class PushProfileStore {
     }
     const previousRaw = this.raw
     this.raw = existing ? this.raw.map((p) => (p.id === id ? profile : p)) : [...this.raw, profile]
-    const saved = await this.storage.pushProfiles.save(this.raw)
-    if (!saved) {
+    try {
+      await this.storage.pushProfiles.save(this.raw)
+    } catch {
       // 落盘失败要回滚内存，避免「界面上已保存、重启后消失」
       this.raw = previousRaw
       throw new PushProfileError("saveFailed")
@@ -181,13 +182,14 @@ export class PushProfileStore {
     const previousRaw = this.raw
     this.raw = this.raw.filter((p) => p.id !== id)
     const nextDefault = this.defaultId === id ? "" : this.defaultId
-    const [savedProfiles, savedDefault] = await Promise.all([
-      this.storage.pushProfiles.save(this.raw),
-      nextDefault === this.defaultId
-        ? Promise.resolve(true)
-        : this.storage.defaultPushProfileId.save(nextDefault),
-    ])
-    if (!savedProfiles || !savedDefault) {
+    try {
+      await Promise.all([
+        this.storage.pushProfiles.save(this.raw),
+        nextDefault === this.defaultId
+          ? Promise.resolve()
+          : this.storage.defaultPushProfileId.save(nextDefault),
+      ])
+    } catch {
       this.raw = previousRaw
       throw new PushProfileError("saveFailed")
     }
@@ -200,8 +202,11 @@ export class PushProfileStore {
     await this.load()
     const next = id && this.resolved.has(id) ? id : ""
     if (next === this.defaultId) return
-    const saved = await this.storage.defaultPushProfileId.save(next)
-    if (!saved) throw new PushProfileError("saveFailed")
+    try {
+      await this.storage.defaultPushProfileId.save(next)
+    } catch {
+      throw new PushProfileError("saveFailed")
+    }
     this.defaultId = next
   }
 

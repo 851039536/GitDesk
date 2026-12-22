@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * 卡内弹窗结构审计（硬性约定 11）。
  *

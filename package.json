@@ -7,6 +7,8 @@
   "description": "Git 桌面客户端：项目映射、变更审阅、提交与推送、统计报告",
   "main": "./out/main/index.js",
   "scripts": {
+    "preinstall": "bun scripts/check-bun-toolchain.mjs",
+    "check:toolchain": "bun scripts/check-bun-toolchain.mjs",
     "dev": "electron-vite dev",
     "start": "electron-vite preview",
     "build": "electron-vite build",
@@ -14,10 +16,10 @@
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "vue-tsc --noEmit -p tsconfig.web.json",
     "typecheck": "bun run typecheck:node && bun run typecheck:web && bun run audit:dialogs",
-    "audit:dialogs": "node scripts/audit-card-dialogs.mjs",
+    "audit:dialogs": "bun scripts/audit-card-dialogs.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
-    "icons:build": "node scripts/build-icon-subset.cjs",
+    "icons:build": "bun scripts/build-icon-subset.cjs",
     "smoke": "electron scripts/smoke.cjs",
     "smoke:app": "electron . --smoke",
     "gate:it": "electron . --it"

@@ -82,7 +82,7 @@ describe("批量丢弃语义", () => {
     writeFileSync(join(repo, "sub", "b.txt"), "two\n")
     git(repo, ["add", "."])
     git(repo, ["commit", "-q", "-m", "chore: init"])
-    // 显式放宽建仓超时：全量 `pnpm test` 会并发拉起 50+ 个 worker，每个都 spawn git，
+    // 显式放宽建仓超时：全量 `bun run test` 会并发拉起 50+ 个 worker，每个都 spawn git，
     // 默认 10s 的 hook 超时在 Windows + 杀软扫描下会偶发超时（同目录另外两个 .git.spec 已有此现象）。
   }, 30_000)
 

@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * UI 探针：启动 GitDesk（读 `out/`），用 Chrome DevTools Protocol 在渲染进程里执行一段 JS 并打印结果。
  *
@@ -11,12 +11,12 @@
  * 启动的应用（`--keep` 时不关）。不要在表达式里做写操作（提交 / 暂存 / 删除）。
  *
  * 用法：
- *   node scripts/ui-probe.mjs "document.querySelectorAll('.gp-card').length"
- *   node scripts/ui-probe.mjs --file probe.js            # 表达式写在文件里（避免 PowerShell 引号地狱）
- *   node scripts/ui-probe.mjs --hover ".bcl-entry" --wait 700 "document.querySelector('.si-tooltip')?.className"
- *   node scripts/ui-probe.mjs --keep "..."               # 保留窗口，便于连续探测（记得自己关）
- *   node scripts/ui-probe.mjs --attach 9333 "..."        # 连已在跑的实例（不启动新应用）
- *   node scripts/ui-probe.mjs --wait-for .gp-card "..."  # 等某选择器出现（首屏数据是异步加载的）
+ *   bun scripts/ui-probe.mjs "document.querySelectorAll('.gp-card').length"
+ *   bun scripts/ui-probe.mjs --file probe.js            # 表达式写在文件里（避免 PowerShell 引号地狱）
+ *   bun scripts/ui-probe.mjs --hover ".bcl-entry" --wait 700 "document.querySelector('.si-tooltip')?.className"
+ *   bun scripts/ui-probe.mjs --keep "..."               # 保留窗口，便于连续探测（记得自己关）
+ *   bun scripts/ui-probe.mjs --attach 9333 "..."        # 连已在跑的实例（不启动新应用）
+ *   bun scripts/ui-probe.mjs --wait-for .gp-card "..."  # 等某选择器出现（首屏数据是异步加载的）
  *
  * 判读口径（读出来之后怎么下结论）：
  *   - rect 与 inline 的 top/left 不一致 → 祖先给 position: fixed 建立了包含块
@@ -65,7 +65,7 @@ function parseArgs(argv) {
   }
   opts.expression = opts.file ? readFileSync(resolve(process.cwd(), opts.file), "utf8") : rest.join(" ")
   if (!opts.expression.trim()) {
-    console.error("[ui-probe] 缺少要执行的表达式。示例：node scripts/ui-probe.mjs \"document.title\"")
+    console.error("[ui-probe] 缺少要执行的表达式。示例：bun scripts/ui-probe.mjs \"document.title\"")
     process.exit(2)
   }
   return opts
@@ -144,7 +144,7 @@ async function waitForPage(port) {
 
 function connect(url) {
   if (typeof WebSocket !== "function") {
-    throw new Error("当前 Node 没有内置 WebSocket（需 Node ≥22），请升级 Node 后再用本探针")
+    throw new Error("当前 Bun 没有内置 WebSocket，请使用 Bun 1.5.0 再试")
   }
   const ws = new WebSocket(url)
   const pending = new Map()

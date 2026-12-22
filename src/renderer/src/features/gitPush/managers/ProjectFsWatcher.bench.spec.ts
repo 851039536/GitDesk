@@ -1,5 +1,5 @@
 // 工作区根监听的显式基准（默认跳过；不是 CI 门禁）。
-// 运行：$env:GITDESK_RUN_WATCH_BENCH="1"; npx vitest run <本文件>
+// 运行：$env:GITDESK_RUN_WATCH_BENCH="1"; bunx vitest run <本文件>
 //
 // 这里只量 Windows 原生 watcher 的回调、合并通知、CPU、RSS 和 JS 活跃 handle；
 // 不冒充整应用基准。整应用还要在同一埋点上看真实 git 进程数和界面帧时间。

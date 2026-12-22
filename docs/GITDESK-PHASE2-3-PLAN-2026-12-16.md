@@ -58,9 +58,9 @@
 
 | 改动面 | 最少验证 |
 | --- | --- |
-| 单个纯函数 / 单个组件 | `pnpm typecheck` + 目标 spec（一次一个文件或同目录最小集合） |
-| `features/gitPush` 的 manager / composable | `pnpm typecheck` + 目标 spec；feature 目录批量运行需按文档范围和用户约定 |
-| 公共层 / 写锁 / 索引 / 主进程 / IPC / 启动链路 | 全量测试须用户点名；主进程另跑 `pnpm build` + `pnpm smoke:app`；写锁另跑 `pnpm gate:it` |
+| 单个纯函数 / 单个组件 | `bun run typecheck` + 目标 spec（一次一个文件或同目录最小集合） |
+| `features/gitPush` 的 manager / composable | `bun run typecheck` + 目标 spec；feature 目录批量运行需按文档范围和用户约定 |
+| 公共层 / 写锁 / 索引 / 主进程 / IPC / 启动链路 | 全量测试须用户点名；主进程另跑 `bun run build` + `bun run smoke:app`；写锁另跑 `bun run gate:it` |
 | 共享设置组件、i18n 分片 | 桌面端对应 spec；插件侧同步时另跑插件 `typecheck` + `i18n:verify` + 目标 spec |
 
 ### 0.4 应用级桌面设置入口（16 / 17 / 19 共用）
@@ -196,7 +196,7 @@
    - 现状 `ProjectWriteLock` 只按项目路径串行，linked worktree 与主仓共享 refs，却各自有独立的 index / HEAD；两个路径并发提交 / 变基 / 删除会竞争共享 ref。
    - 新增 `resolveRepoLockKey(projectPath)`（`git rev-parse --git-common-dir`，解析为绝对路径并归一化，缓存带 TTL）。
    - 扩展写锁支持显式 key；所有 ref 变更类操作（commit / amend / merge / rebase / cherry-pick / revert / reset / branch / tag / stash 变更 ref 的部分 / push / pull / fetch / worktree 管理）统一按 common-dir key 串行；纯工作区操作可保持 worktree 级 key。
-   - 这是写锁红线项：必须单独一批、经用户点名跑全量测试和 `pnpm gate:it`，并新增「两个 worktree 并发写 ref」的真实 git 用例。
+   - 这是写锁红线项：必须单独一批、经用户点名跑全量测试和 `bun run gate:it`，并新增「两个 worktree 并发写 ref」的真实 git 用例。
 4. **UI**
    - 新增 `LinkedWorktreeDialog.vue`，入口放在卡片头部操作的「更多」菜单或操作区（按钮只读列表，不影响主流程）。标题带项目名。
    - 列表列：路径（basename + 完整路径 tooltip）、分支 / detached / main 标记、locked / prunable 标记；懒加载选中项的 `git status` 摘要，不遍历全部 worktree。
@@ -553,7 +553,7 @@
 **验证与验收**
 
 - 纯函数 / 状态机 spec（版本比较、通道过滤、状态转换、不可写安装判定、便携判定）；更新模块用注入的 updater 替代真实网络进行单测。
-- 主进程改动：按 `AGENTS.md` 需要**用户点名全量测试** + `pnpm build` + `pnpm smoke:app`；条件允许时在安装版上人工验证一次检查 → 下载 → 重启安装。
+- 主进程改动：按 `AGENTS.md` 需要**用户点名全量测试** + `bun run build` + `bun run smoke:app`；条件允许时在安装版上人工验证一次检查 → 下载 → 重启安装。
 - 验收：发布版默认检查更新并可关闭；未配置发布源 / 未签名时不产生静默失败；便携版不会尝试自替换；手动检查可给出明确结果。
 
 ### 17. 启动器与路径参数转交
@@ -602,7 +602,7 @@
 **验证与验收**
 
 - 参数解析纯函数测试（如放在无测试入口的主进程，需用 smoke / 人工覆盖）；主进程 `second-instance` 用实际启动第二个实例验证聚焦 + 路径下发。
-- 主进程改动：用户点名全量测试 + `pnpm build` + `pnpm smoke:app`；打包产物人工验证 `gitdesk <path>` / 运行中第二实例。
+- 主进程改动：用户点名全量测试 + `bun run build` + `bun run smoke:app`；打包产物人工验证 `gitdesk <path>` / 运行中第二实例。
 - 验收：新实例不重开窗口，已运行实例聚焦并正确处理路径；未知项目不自动写入；便携版 / 卸载行为明确；不修改注册表 PATH。
 
 ### 19. 开发面板
@@ -621,7 +621,7 @@
    - 不提供修改业务数据 / 写仓库的能力；只预览 UI 状态。考虑在按钮旁显示当前版本 / 是否为开发构建字样。
 2. **发布构建剔除**
    - 使用 `import.meta.env.DEV` 静态守卫 + 动态 `import()`，确保生产构建替换为 `false` 后整个分支与 chunk 被 tree-shake；不要用运行时 `location.search` / 环境变量开关，否则代码仍会打进 bundle。
-   - 验收方式：`pnpm build` 后在 `out/renderer` 检索 DevPanel 唯一字符串 / 组件名，确认不存在；生产启动无入口；`pnpm dev` 下可用。
+   - 验收方式：`bun run build` 后在 `out/renderer` 检索 DevPanel 唯一字符串 / 组件名，确认不存在；生产启动无入口；`bun run dev` 下可用。
    - 若打包器仍保留动态 chunk，改用构建脚本在 production 构建时移除 / 虚拟模块的已登记方案，不要用运行时隐藏。
 3. **与现有 dev 快捷键的关系**
    - 主进程 `registerDevShortcuts` 的 F12 / Ctrl+Shift+I / Ctrl+R 保持；Dev 面板热键如放在 renderer，必须在生产分支不注册（或依赖组件根本不挂载）。不接管业务快捷键。
@@ -633,7 +633,7 @@
 **验证与验收**
 
 - 开发模式人工 / UI 探针打开面板，触发各类 toast 与主题切换；关闭后主题恢复、无残留监听。
-- `pnpm typecheck` + 目标（如新增纯逻辑）+ `pnpm build`；构建产物检查不包含 DevPanel；`pnpm smoke:app` 不受影响。
+- `bun run typecheck` + 目标（如新增纯逻辑）+ `bun run build`；构建产物检查不包含 DevPanel；`bun run smoke:app` 不受影响。
 - 验收：只在开发构建出现；发布构建零代码残留；不引入业务可写操作。
 
 ## 3. 建议执行顺序与批次
@@ -700,13 +700,13 @@
 
 | 条目 | 必跑（每次） | 触发时追加 |
 | --- | --- | --- |
-| 7 / 8 / 11 / 15 | `pnpm typecheck` + 对应纯函数 spec + 目标 `.git.spec.ts`（如涉及） | UI 探针（不写仓库） |
-| 9 | 纯解析 spec + 真实 git spec + 写锁并发 spec | 用户点名全量 + `pnpm gate:it`（写锁红线） |
+| 7 / 8 / 11 / 15 | `bun run typecheck` + 对应纯函数 spec + 目标 `.git.spec.ts`（如涉及） | UI 探针（不写仓库） |
+| 9 | 纯解析 spec + 真实 git spec + 写锁并发 spec | 用户点名全量 + `bun run gate:it`（写锁红线） |
 | 10 | `probeConfig.spec.ts` + `useGitProbe.spec.ts` + `typecheck` | UI 探针；如动设置共享件则按公共层 |
-| 4 / 13 / 14 / 19 | `typecheck` + 新增纯函数 spec + 目标 UI 探针 | `pnpm build`（样式 / 产物检查）；19 需查生产产物无 DevPanel |
+| 4 / 13 / 14 / 19 | `typecheck` + 新增纯函数 spec + 目标 UI 探针 | `bun run build`（样式 / 产物检查）；19 需查生产产物无 DevPanel |
 | 12 | `prReview.spec.ts` + 注入 runner 的 GhOps 测 | 手工真实 gh 验证（CI 不作依赖） |
-| 16 | 更新状态机 / 纯函数 spec + `typecheck` | 用户点名全量 + `pnpm build` + `pnpm smoke:app`；安装版人工验证 |
-| 17 | 参数解析验证 + `typecheck` | 用户点名全量 + `pnpm build` + `pnpm smoke:app` + 第二实例人工验证 |
+| 16 | 更新状态机 / 纯函数 spec + `typecheck` | 用户点名全量 + `bun run build` + `bun run smoke:app`；安装版人工验证 |
+| 17 | 参数解析验证 + `typecheck` | 用户点名全量 + `bun run build` + `bun run smoke:app` + 第二实例人工验证 |
 | 共享组件 / i18n / 样式 | 桌面目标 spec + `typecheck` | 同步插件时：插件 `pnpm typecheck` + 目标 spec + `pnpm i18n:verify` + `pnpm audit:scss -- --changed`（`lint` / `build` 交人工）；并再征求同步同意 |
 | 文档 / 只读审计 | 不跑门禁 | — |
 

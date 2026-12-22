@@ -84,7 +84,7 @@ describe("空仓库（unborn HEAD）下的暂存操作", () => {
     writeFileSync(join(repo, "a.txt"), "one\n")
     mkdirSync(join(repo, "sub"), { recursive: true })
     writeFileSync(join(repo, "sub", "b.txt"), "two\n")
-    // 全量 pnpm test 会并发拉起几十个 worker，每个都 spawn git，放宽建仓超时
+    // 全量 bun run test 会并发拉起几十个 worker，每个都 spawn git，放宽建仓超时
   }, 30_000)
 
   afterEach(() => {

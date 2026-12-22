@@ -13,7 +13,7 @@ import { isDayKeyInBucket, localDayKey } from "./utils/analysis"
 
 // 画布用色（canvas 上下文无法解析 CSS 自定义属性，只能在此集中定义；
 // styles/chartColors.scss 的 $chart-* 变量为 SCSS 侧同值镜像，一致性由
-// reportChartColors.spec.ts 逐色钉死——改色两处同步后跑 pnpm test 校验）
+// reportChartColors.spec.ts 逐色钉死——改色两处同步后跑 bun run test 校验）
 const MA_COLOR = REPORT_CHART_COLORS.ma
 const GRID_COLOR = REPORT_CHART_COLORS.grid
 const AXIS_COLOR = REPORT_CHART_COLORS.axis

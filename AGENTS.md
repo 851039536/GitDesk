@@ -118,13 +118,22 @@ bun run build:win      # 打包 NSIS + portable → release/
 bun run smoke:app      # 自检门禁：preload 桥接 + Node 能力 + 面板渲染（需先 build）
 bun run gate:it        # 集成门禁：临时仓库跑 加项目→暂存→diff→提交→历史→Stash→切分支→行数→索引
 
-node scripts/ui-probe.mjs "<表达式>"   # UI 探针：连 CDP 在渲染进程里查元素（界面「没反应」先用它）
+bun scripts/ui-probe.mjs "<表达式>"   # UI 探针：连 CDP 在渲染进程里查元素（界面「没反应」先用它）
 ```
 
 两个门禁都是无窗口运行、30 秒超时、退出码即判据，对 `release/win-unpacked/GitDesk.exe`
 同样可用（`--smoke` / `--it`）。改完涉及启动链路或核心 Git 流程的代码后，跑门禁比看日志快。
 
 包管理固定 Bun 1.5.0（`bun.lock`，`packageManager` 与构建脚本白名单 `trustedDependencies` 在 `package.json`）。无 ESLint 配置，风格靠本文约定。
+
+**包管理器边界：GitDesk 仓库只用 Bun。** 装包用 `bun install`，脚本用 `bun run`，一次性命令用 `bunx`；
+禁止在本仓库使用 npm、pnpm、npx、yarn，也不要生成它们的锁文件。`preinstall` 与
+`bun run check:toolchain` 会挡住错误的包管理器、Bun 版本和竞争锁文件。装包配置在 `bunfig.toml`，
+不要再加 `.npmrc`。单测继续走 Vitest，必须写 `bun run test` 或 `bunx vitest run <路径>`；
+**不要写成 `bun test`**，那是另一个测试运行器。本文上游插件段落的 pnpm 命令只属于插件仓。
+
+终端用户安装后不需要 Node、Bun、npm 或 pnpm：Electron 自带运行时。开发/构建仍需要 Node（现有工具链与
+Electron 主进程使用它）；Bun 接管的是依赖与命令入口，不代表把 Electron 换成了 Bun 运行时。
 
 ## 验证分级：按改动面选门禁，别动辄全量
 
@@ -166,17 +175,17 @@ node scripts/ui-probe.mjs "<表达式>"   # UI 探针：连 CDP 在渲染进程�
 | 场景 | 用什么 | 产出 |
 | --- | --- | --- |
 | 启动后整体空白 / 透明 / 主题没生效 | `bunx electron . --ui-probe`（读 `App.vue` 的 `window.__uiProbe`） | 面板文本、对话框节点、明暗背景色的快照 |
-| 某个元素交互后「没反应」 | `node scripts/ui-probe.mjs "<表达式>"`（CDP） | 任意表达式的 JSON 结果：class / rect / opacity / 父节点 / 状态变量 |
+| 某个元素交互后「没反应」 | `bun scripts/ui-probe.mjs "<表达式>"`（CDP） | 任意表达式的 JSON 结果：class / rect / opacity / 父节点 / 状态变量 |
 
 `scripts/ui-probe.mjs` 会启动 `out/` 产物、连 Chrome DevTools Protocol、在渲染进程里执行你给的表达式，
 结束自动关掉它启动的窗口：
 
 ```bash
 bun run build                                               # 探针读 out/；产物过期它会先告警
-node scripts/ui-probe.mjs --wait-for ".gp-card" "document.querySelectorAll('.gp-card').length"
-node scripts/ui-probe.mjs --file probe.js                   # 表达式写文件里，避免 PowerShell 引号地狱
-node scripts/ui-probe.mjs --keep "..."                      # 保留窗口，之后用 --attach 9333 连同一实例
-node scripts/ui-probe.mjs --hover ".bcl-entry" --wait 700 "document.querySelector('.si-tooltip')?.className"
+bun scripts/ui-probe.mjs --wait-for ".gp-card" "document.querySelectorAll('.gp-card').length"
+bun scripts/ui-probe.mjs --file probe.js                   # 表达式写文件里，避免 PowerShell 引号地狱
+bun scripts/ui-probe.mjs --keep "..."                      # 保留窗口，之后用 --attach 9333 连同一实例
+bun scripts/ui-probe.mjs --hover ".bcl-entry" --wait 700 "document.querySelector('.si-tooltip')?.className"
 ```
 
 操作口径：① 先把界面点到要测的状态（页签/展开；表达式里也可以点一次只读控件）；② 悬停类问题用
@@ -365,5 +374,5 @@ Tabs 等，可整目录复制到别的 Vue 项目）；`features/gitPush/compone
 - `content-visibility: auto` / `transform` / `filter` / `contain` 会给 `position: fixed` 子元素建立**包含块**，
   浮层坐标被整体偏移（实测气泡被按行偏移到视口外，表现为「悬停没反应」）—— 悬浮层一律 `Teleport to="body"`。
 - 改了代码却对着旧 `out/` 测：「界面毫无变化」不等于改动没生效。`bun run start` / `bun run dev` 才是新代码，
-  `node scripts/ui-probe.mjs` 会在产物落后于 `src/` 时先告警。
+  `bun scripts/ui-probe.mjs` 会在产物落后于 `src/` 时先告警。
 - 手改 `out/` 或 `release/` 里的东西 —— 都是构建产物（已 gitignore），改了下次构建就没了。

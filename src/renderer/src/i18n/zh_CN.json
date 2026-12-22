@@ -227,6 +227,8 @@
     "pipelineTimelineColChange": "变化",
     "pipelineGraphDiagTitle": "失败诊断",
     "pipelineGraphDiagRaw": "错误输出",
+    "pipelineGraphNoErrorOutput": "未返回错误输出",
+    "pipelineGraphHandleFailure": "去处理",
     "pipelineGraphNodeFailed": "上次运行失败",
     "pipelineGraphLastFailure": "上次失败：{0}",
     "pipelineDiagIndexLockTitle": "仓库被其他 git 进程占用",

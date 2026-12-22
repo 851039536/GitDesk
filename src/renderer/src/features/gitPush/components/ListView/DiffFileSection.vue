@@ -203,7 +203,7 @@
             variant="ghost"
             size="xsmall"
             dense
-            @click.stop="loadImageDiff"
+            @click.stop="emit('imageLoad', file, scope, true)"
           >
             {{ i18n.diffRetry }}
           </Button>
@@ -370,15 +370,18 @@
 
 <script setup lang="ts">
 // gitPush 审阅流单文件段（自含折叠 / 范围切换 / 复制；行解析与渲染交给共享 DiffLines）
-import type { DiffHunkAction, DiffStatus, FileChange } from "../../types"
+import type {
+  DiffHunkAction,
+  DiffImageState,
+  DiffStatus,
+  FileChange,
+} from "../../types"
 import type { DiffLineLinkContext } from "../../utils/repoLinks"
-import type { DiffLayout } from "../../utils"
-import type { ImageSide } from "../../managers/ImageDiffOps"
+import type { DiffLayout, DiffMeasure, FilePatch } from "../../utils"
 import { Icon } from "@iconify/vue"
 import { showMessage } from "siyuan"
 import {
   computed,
-  inject,
   onUnmounted,
   ref,
   watch,
@@ -388,17 +391,15 @@ import Divider from "@/components/Divider.vue"
 import IconWrapper from "@/components/IconWrapper.vue"
 import { copyToClipboard } from "@/utils/domUtils"
 import { openFolderInExplorer } from "@/utils/electronDialog"
-import { getErrorMessage } from "@/utils/stringUtils"
 import { TimerRegistry } from "@/utils/timerRegistry"
-import { CARD_SERVICES_KEY } from "../../types"
 import {
-  countRawDiffLines,
   detectBinaryDiff,
   fileStatusIcon,
   fileStatusIconKey,
   fileStatusTitle,
   filterOnlyChanges,
   isIconFileStatus,
+  measureDiffText,
   nextDiffContext,
   parseDiffLines,
 } from "../../utils"
@@ -431,6 +432,12 @@ const props = defineProps<{
   readOnly?: boolean
   /** 行链接上下文覆盖；不传沿用工作区语义（无稳定版本，只给纯文本引用） */
   lineLink?: DiffLineLinkContext | null
+  /** 适配器已按当前文本算好的摘要；缺省时本段自行测量（统计 / 阈值 / 二进制同一次扫描） */
+  measurement?: DiffMeasure
+  /** 是否启用图片预览（由适配器能力决定；提交只读默认没有） */
+  imagesEnabled?: boolean
+  /** 当前版本下的图片状态（由适配器缓存与失效，本段不直接取数） */
+  image?: DiffImageState
 }>()
 
 const emit = defineEmits<{
@@ -448,6 +455,8 @@ const emit = defineEmits<{
    * 父层直接交给 manager，不需要再解析。`partial` 表示只选了部分行。
    */
   hunkAction: [file: FileChange, action: DiffHunkAction, patch: string, partial: boolean]
+  /** 图片段进入可视 / 需要重试：由适配器决定缓存、版本与取数 */
+  imageLoad: [file: FileChange, scope: "staged" | "unstaged", force: boolean]
 }>()
 
 /** 视图偏好由弹窗统一持有，逐段透传（一条工具条控制所有文件段） */
@@ -508,20 +517,14 @@ const INLINE_DIFF_MAX_LINES = 3000
 const STREAM_AUTO_COLLAPSE_LINES = 2000
 
 /**
- * 原始行数是否超过阈值。
- * 数到阈值即返回（不数完全文、不建行数组）：只需要一个布尔判断，没必要为它 split 一遍。
+ * 同一次测量供统计、折叠阈值与二进制判定共用；适配器已按当前版本算好时直接使用，
+ * 不再在文件段里扫第二遍全文。
  */
-function exceedsLineCount(text: string, limit: number): boolean {
-  if (!text) return false
-  let count = 1
-  for (let i = 0; i < text.length; i++) {
-    if (text.charCodeAt(i) === 10 /* '\n' */ && ++count > limit) return true
-  }
-  return false
-}
-
-const isHugeDiff = computed(() => exceedsLineCount(props.diffText, INLINE_DIFF_MAX_LINES))
-const largeDiff = computed(() => exceedsLineCount(props.diffText, STREAM_AUTO_COLLAPSE_LINES))
+const localMeasure = computed<DiffMeasure | null>(() =>
+  props.measurement ?? (props.diffText ? measureDiffText(props.diffText) : null),
+)
+const isHugeDiff = computed(() => (localMeasure.value?.lineCount ?? 0) > INLINE_DIFF_MAX_LINES)
+const largeDiff = computed(() => (localMeasure.value?.lineCount ?? 0) > STREAM_AUTO_COLLAPSE_LINES)
 
 // 变更集到达后才知道行数：大文件自动折叠；门槛文件（autoLoad=false）保持折叠等用户点击。
 // 用户手动展开/折叠后不再覆盖其选择。
@@ -548,8 +551,11 @@ const filteredLines = computed(() => {
 const visibleLines = computed(() => filteredLines.value.slice(0, lineCap.value))
 /** 未渲染的行数（0 = 已全部展示） */
 const hiddenCount = computed(() => Math.max(0, filteredLines.value.length - lineCap.value))
-/** 增删统计：直接扫原文行首，不复用行数组（省掉为数字付的解析成本） */
-const stats = computed(() => countRawDiffLines(props.diffText))
+/** 增删统计：与阈值 / 二进制判定同一份测量，不再独立扫原文 */
+const stats = computed(() => ({
+  add: localMeasure.value?.add ?? 0,
+  del: localMeasure.value?.del ?? 0,
+}))
 
 /**
  * 有效展示状态：取数层给出的 binary/tooLarge/error 优先；
@@ -557,7 +563,8 @@ const stats = computed(() => countRawDiffLines(props.diffText))
  */
 const effectiveStatus = computed<DiffStatus>(() => {
   if (props.status === "tooLarge" || props.status === "error") return props.status
-  if (props.status === "binary" || detectBinaryDiff(props.diffText)) return "binary"
+  const binary = localMeasure.value ? localMeasure.value.binary : detectBinaryDiff(props.diffText)
+  if (props.status === "binary" || binary) return "binary"
   return props.status ?? "ok"
 })
 
@@ -568,56 +575,55 @@ const noticeText = computed(() => {
 })
 
 // ── 图片差异（F10）：二进制且是位图时，改为并排预览两版图片 ──
-const cardServices = inject(CARD_SERVICES_KEY, null)
 
-/** 是否走图片对比：只在识别为位图时启用（svg 是文本 diff，不在此列） */
+/** 是否走图片对比：由适配器能力决定（提交只读 / 插件无此能力时保持二进制提示） */
 const isImageBinary = computed(() =>
-  !props.readOnly && effectiveStatus.value === "binary" && isImagePath(props.file.path),
+  !!props.imagesEnabled && !props.readOnly
+  && effectiveStatus.value === "binary" && isImagePath(props.file.path),
 )
 
-const imageDiff = ref<{ before: ImageSide, after: ImageSide } | null>(null)
-const imageLoading = ref(false)
-const imageError = ref("")
-let imageSeq = 0
+const imageDiff = computed(() => props.image?.data ?? null)
+const imageLoading = computed(() => isImageBinary.value && (props.image?.loading ?? true))
+const imageError = computed(() => props.image?.error ?? "")
 
-async function loadImageDiff() {
-  const services = cardServices
-  if (!services || !isImageBinary.value) return
-  const seq = ++imageSeq
-  imageLoading.value = true
-  imageError.value = ""
-  try {
-    const result = await services.manager.diffChangeImages(props.projectPath, {
-      path: props.file.path,
-      oldPath: props.file.oldPath,
-      scope: props.scope,
-    })
-    if (seq === imageSeq) imageDiff.value = result
-  } catch (e) {
-    if (seq === imageSeq) imageError.value = getErrorMessage(e) || String(e)
-  } finally {
-    if (seq === imageSeq) imageLoading.value = false
-  }
-}
-
-// 换文件/换范围先清空旧图；展开且是图片时再取数（折叠态不读盘）
-watch([() => props.file.path, () => props.scope, isImageBinary, collapsed], () => {
-  imageSeq++
-  imageDiff.value = null
-  imageError.value = ""
-  imageLoading.value = false
-  if (!collapsed.value && isImageBinary.value) void loadImageDiff()
-}, { immediate: true })
+// 展开且是图片时通知适配器取数；状态、缓存和版本失效都在适配器，折叠不丢缓存。
+// 重试按钮显式传 force，其余自动触发由适配器按当前状态去重。
+watch(
+  [isImageBinary, collapsed, () => props.file.path, () => props.scope, () => props.image?.version],
+  ([image, isCollapsed]) => {
+    if (image && !isCollapsed) emit("imageLoad", props.file, props.scope, false)
+  },
+  { immediate: true },
+)
 
 /**
  * 当前段的单文件补丁模型（按块操作的补丁源）。
  * 只在「恰好一个 diff 块」时启用：变更集按路径下发，正常就是一块；
  * 出现多块时按块序号定位容易错，宁可不开入口。
+ *
+ * 解析不放在渲染路径：未点击按块/按行操作前只做一次轻量的补丁形态判断，
+ * 真正需要重建 patch 时才 `parsePatch`，避免与 `parseDiffLines` 对同一文本各解析一遍。
  */
-const filePatch = computed(() => {
+let patchCacheText: string | null = null
+let patchCache: FilePatch[] = []
+
+function getFilePatch(): FilePatch | null {
   if (props.readOnly) return null
-  const patches = parsePatch(props.diffText)
-  return patches.length === 1 ? patches[0] : null
+  if (patchCacheText !== props.diffText) {
+    patchCacheText = props.diffText
+    patchCache = parsePatch(props.diffText)
+  }
+  return patchCache.length === 1 ? patchCache[0] : null
+}
+
+/** 轻量判断是否可能是单文件、带 hunk 的文本补丁（不解析行） */
+const singlePatchCandidate = computed(() => {
+  if (props.readOnly || props.file.status === "untracked" || effectiveStatus.value !== "ok") return false
+  const raw = props.diffText
+  if (!raw) return false
+  const first = raw.indexOf("diff --git ")
+  if (first >= 0 && raw.indexOf("diff --git ", first + 1) >= 0) return false
+  return raw.startsWith("@@") || raw.includes("\n@@")
 })
 
 /**
@@ -627,16 +633,14 @@ const filePatch = computed(() => {
  * - 已折叠时行还没建，插槽本来也不会渲染。
  */
 const hunkActionable = computed(() =>
-  !!filePatch.value
-  && !filePatch.value.binary
-  && filePatch.value.hunks.length > 0
-  && props.file.status !== "untracked"
-  && effectiveStatus.value === "ok",
+  singlePatchCandidate.value,
 )
 
 /** 按块操作：补丁在这里重建（父层不再持有 diff 文本），空补丁直接忽略 */
 function handleHunkAction(hunkIndex: number, action: DiffHunkAction) {
-  const patch = filePatch.value ? buildHunkPatch(filePatch.value, hunkIndex) : ""
+  const filePatch = getFilePatch()
+  if (!filePatch || filePatch.binary || !filePatch.hunks[hunkIndex]) return
+  const patch = buildHunkPatch(filePatch, hunkIndex)
   if (!patch) return
   emit("hunkAction", props.file, action, patch, false)
 }
@@ -654,7 +658,7 @@ const lineSelected = ref<ReadonlySet<number>>(new Set())
 /** 当前 hunk 里允许勾选的行 id（只有 add / del 可选） */
 const selectableLineIds = computed<ReadonlySet<number>>(() => {
   const hunkIndex = lineSelectHunk.value
-  const patch = filePatch.value
+  const patch = hunkIndex === null ? null : getFilePatch()
   if (hunkIndex === null || !patch) return new Set()
   const hunk = patch.hunks[hunkIndex]
   if (!hunk) return new Set()
@@ -676,6 +680,8 @@ const unstageSelectedTitle = computed(() => selectedTitle("hunkUnstageSelected")
 const discardSelectedTitle = computed(() => selectedTitle("hunkDiscardSelected"))
 
 function startLineSelect(hunkIndex: number) {
+  const patch = getFilePatch()
+  if (!patch || !patch.hunks[hunkIndex]) return
   lineSelectHunk.value = hunkIndex
   lineSelected.value = new Set()
 }
@@ -694,7 +700,7 @@ function toggleLine(id: number) {
 
 /** 用「选中行」重建补丁：未选中的 + 丢弃、未选中的 - 降为上下文（见 hunkPatch） */
 function applySelected(hunkIndex: number, action: DiffHunkAction) {
-  const patch = filePatch.value
+  const patch = getFilePatch()
   if (!patch || lineSelected.value.size === 0) return
   const text = buildSelectedPatch(patch, lineSelected.value, new Set([hunkIndex]))
   if (!text) return

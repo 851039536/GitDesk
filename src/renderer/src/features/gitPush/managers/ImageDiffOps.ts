@@ -67,11 +67,13 @@ export class ImageDiffOps {
 
     const sourcePath = target.oldPath?.trim() || path
     const beforeSpec = target.scope === "staged" ? `HEAD:${sourcePath}` : `:${sourcePath}`
-    const before = await this.readGitImage(projectPath, beforeSpec, mime, maxBytes)
-
-    const after = target.scope === "staged"
-      ? await this.readGitImage(projectPath, `:${path}`, mime, maxBytes)
-      : await this.readWorktreeImage(projectPath, path, mime, maxBytes)
+    // 两版互不依赖：并行读，缩短单张图片的等待（各侧仍先查大小再读内容，超限不读正文）。
+    const [before, after] = await Promise.all([
+      this.readGitImage(projectPath, beforeSpec, mime, maxBytes),
+      target.scope === "staged"
+        ? this.readGitImage(projectPath, `:${path}`, mime, maxBytes)
+        : this.readWorktreeImage(projectPath, path, mime, maxBytes),
+    ])
 
     return { before, after }
   }

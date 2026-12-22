@@ -88,9 +88,9 @@ export const IT_SCENARIO = `(async () => {
     const tree3 = await mgr.getWorkingTreeStatus(dir)
     push("切换分支", tree3.branch === "feature-it", tree3.branch)
 
-    // 行数统计落到 SQLite（gp_project_stats / gp_file_lines）
+    // 行数统计落到 JSON 槽，分析后再次读取应命中缓存
     const stats = await mgr.scanProjectLineStats(project, () => true, true)
-    push("行数统计(SQLite)", stats.fileCount >= 1 && stats.totalLines >= 1, stats.totalLines + " 行 / " + stats.fileCount + " 文件 / " + stats.source)
+      push("行数统计(JSON 缓存)", stats.fileCount >= 1 && stats.totalLines >= 1, stats.totalLines + " 行 / " + stats.fileCount + " 文件 / " + stats.source)
 
     // 本地提交索引目录解析（NDJSON 落盘位置）
     const indexStatus = await mgr.getIndexStatus()

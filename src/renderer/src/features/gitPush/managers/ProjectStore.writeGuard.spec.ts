@@ -21,6 +21,7 @@ function makeSlot<T>(initial: T) {
   const box: SlotBox<T> = { value: initial, saves: 0 }
   const slot = {
     loadOrDefault: async () => box.value,
+    loadStrict: async () => box.value,
     load: async () => box.value,
     save: async (next: T) => {
       box.saves++
@@ -307,5 +308,28 @@ describe("ProjectStore.findProjectByPath 路径索引", () => {
       ],
     })
     expect((await store.findProjectByPath("E:/code/repo"))?.id).toBe("first")
+  })
+
+  it("项目读取失败时写方法在修改和保存前就中止", async () => {
+    let saveCalls = 0
+    const failing = {
+      loadStrict: async () => {
+        throw new Error("EACCES")
+      },
+      save: async () => {
+        saveCalls++
+      },
+    }
+    const storage = {
+      projects: failing,
+      categories: failing,
+      tags: failing,
+      commitTemplates: failing,
+    } as unknown as GitPushStorage
+    const store = new ProjectStore(storage, {} as GitExecutor)
+
+    await expect(store.getProjects()).rejects.toThrow("EACCES")
+    await expect(store.updateProjectMeta("p1", { name: "changed" })).rejects.toThrow("EACCES")
+    expect(saveCalls).toBe(0)
   })
 })

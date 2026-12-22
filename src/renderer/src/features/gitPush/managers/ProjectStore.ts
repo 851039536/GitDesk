@@ -89,7 +89,7 @@ export class ProjectStore {
    */
   async getProjects(): Promise<GitProject[]> {
     if (this.projectsCache !== null) { return this.projectsCache }
-    const projects = await this.storage.projects.loadOrDefault()
+    const projects = await this.storage.projects.loadStrict()
     this.projectsCache = projects
     this.projectCache.clear()
     for (const p of projects) { this.projectCache.set(p.id, p) }
@@ -291,11 +291,11 @@ export class ProjectStore {
 
       await this.syncGlobalTags()
       if (input.extraTags && input.extraTags.length > 0) {
-        const current = await this.storage.tags.loadOrDefault()
+        const current = await this.storage.tags.loadStrict()
         await this.storage.tags.save([...new Set([...current, ...input.extraTags])].sort())
       }
       if (input.templates && input.templates.length > 0) {
-        const current = await this.storage.commitTemplates.loadOrDefault()
+        const current = await this.storage.commitTemplates.loadStrict()
         const byId = new Map(current.map((template) => [template.id, template]))
         for (const template of input.templates) {
           byId.set(template.id, template)
@@ -435,7 +435,7 @@ export class ProjectStore {
 
   /** 读取全局标签缓存 */
   async getAllTags(): Promise<string[]> {
-    return this.storage.tags.loadOrDefault()
+    return this.storage.tags.loadStrict()
   }
 
   /**
@@ -559,7 +559,7 @@ export class ProjectStore {
 
   /** 获取所有分类 */
   async getCategories(): Promise<ProjectCategory[]> {
-    return this.storage.categories.loadOrDefault()
+    return this.storage.categories.loadStrict()
   }
 
   async addCategory(name: string, color = "#4a9eff"): Promise<ProjectCategory> {

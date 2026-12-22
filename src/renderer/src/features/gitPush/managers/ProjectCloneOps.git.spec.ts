@@ -37,6 +37,7 @@ function makeStore(initial: GitProject[] = []) {
   const storage = {
     projects: {
       loadOrDefault: async () => saved,
+      loadStrict: async () => saved,
       load: async () => saved,
       save: async (value: GitProject[]) => {
         saves++
@@ -46,11 +47,13 @@ function makeStore(initial: GitProject[] = []) {
     },
     categories: {
       loadOrDefault: async () => [],
+      loadStrict: async () => [],
       load: async () => [],
       save: async () => true,
     },
     tags: {
       loadOrDefault: async () => [],
+      loadStrict: async () => [],
       load: async () => [],
       save: async () => true,
     },

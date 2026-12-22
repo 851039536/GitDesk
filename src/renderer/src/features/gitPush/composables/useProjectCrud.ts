@@ -24,21 +24,30 @@ export function useProjectCrud(manager: GitPushManager) {
   const starRevisions = new Map<string, number>()
 
   async function loadProjects() {
-    categories.value = await manager.getCategories()
-    const revisionsAtRead = new Map(starRevisions)
-    const loaded = await manager.getProjects()
-    // 读取期间可能还有未完成的收藏写入：磁盘仍是旧值，但界面不能把用户刚点的目标闪回去。
-    projects.value = loaded.map((project) => {
-      if (starSaving.has(project.id)) {
-        return { ...project, starred: starSaving.get(project.id) }
-      }
-      if ((starRevisions.get(project.id) ?? 0) !== (revisionsAtRead.get(project.id) ?? 0)) {
-        const current = findProject(projects, project.id)
-        if (current) return { ...project, starred: current.starred }
-      }
-      return project
-    })
-    allTags.value = await manager.getAllTags()
+    try {
+      const nextCategories = await manager.getCategories()
+      const revisionsAtRead = new Map(starRevisions)
+      const loaded = await manager.getProjects()
+      const nextTags = await manager.getAllTags()
+      // 读取期间可能还有未完成的收藏写入：磁盘仍是旧值，但界面不能把用户刚点的目标闪回去。
+      const nextProjects = loaded.map((project) => {
+        if (starSaving.has(project.id)) {
+          return { ...project, starred: starSaving.get(project.id) }
+        }
+        if ((starRevisions.get(project.id) ?? 0) !== (revisionsAtRead.get(project.id) ?? 0)) {
+          const current = findProject(projects, project.id)
+          if (current) return { ...project, starred: current.starred }
+        }
+        return project
+      })
+      // 三份数据全部读到才替换，避免分类已变而项目仍停在旧值。
+      categories.value = nextCategories
+      projects.value = nextProjects
+      allTags.value = nextTags
+    } catch (e: unknown) {
+      // 保留当前界面数据；默认值可能随后被写盘覆盖，不能拿它充当读取结果。
+      showMessage(`读取项目数据失败，已保留当前列表：${getErrorMessage(e) || "未知错误"}`, 5000, "error")
+    }
   }
 
   async function addProject(name: string, path: string, categoryId = UNGROUPED_ID, tags?: string[], extras?: ProjectPathExtras) {

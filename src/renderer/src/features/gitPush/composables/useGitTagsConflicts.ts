@@ -7,6 +7,8 @@ import type {
   ScannedGitRepo,
 } from "../types"
 import { ref } from "vue"
+import { showMessage } from "siyuan"
+import { getErrorMessage } from "@/utils/stringUtils"
 import { getAllProjectPathsForDedup, normalizePathForDedup, requireProject, resolveValidPath } from "../utils"
 
 export function useGitTagsConflicts(manager: GitPushManager, projects: Ref<GitProject[]>) {
@@ -48,7 +50,13 @@ export function useGitTagsConflicts(manager: GitPushManager, projects: Ref<GitPr
 
   // ── 提交信息模板 ──
   async function loadCommitTemplates() {
-    commitTemplates.value = await manager.getCommitTemplates()
+    try {
+      const loaded = await manager.getCommitTemplates()
+      commitTemplates.value = loaded
+    } catch (e: unknown) {
+      // 保留上一份可用模板；读取失败不能换成空列表后再被保存覆盖。
+      showMessage(`读取提交模板失败，已保留当前列表：${getErrorMessage(e) || "未知错误"}`, 5000, "error")
+    }
   }
 
   // ── 扫描导入 ──

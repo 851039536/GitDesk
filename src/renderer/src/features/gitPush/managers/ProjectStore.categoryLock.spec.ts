@@ -28,6 +28,10 @@ function makeSlot<T>(initial: T) {
       await tick()
       return structuredClone(value)
     },
+    loadStrict: async () => {
+      await tick()
+      return structuredClone(value)
+    },
     load: async () => {
       await tick()
       return structuredClone(value)

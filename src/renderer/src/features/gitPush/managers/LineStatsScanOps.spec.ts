@@ -25,6 +25,7 @@ function makeDeps(opts: {
   cached?: ProjectStatsRecord | null
   rootProbed?: boolean
   rootDate?: string
+  saveError?: boolean
 }) {
   const savedRecords: ProjectStatsRecord[] = []
   const commitTimeUpdates: Array<{ firstCommit: string, lastCommit: string, rootProbedAt?: string }> = []
@@ -33,8 +34,12 @@ function makeDeps(opts: {
   const store = {
     getProjectStats: () => opts.cached ?? null,
     getFileLines: () => new Map<string, FileLinesRecord>(),
-    saveProjectStats: (record: ProjectStatsRecord) => { savedRecords.push(record) },
-    updateCommitTimes: (_id: string, firstCommit: string, lastCommit: string, _analyzedAt: string, rootProbedAt?: string) => {
+    saveProjectStats: async (record: ProjectStatsRecord) => {
+      if (opts.saveError) throw new Error("disk full")
+      savedRecords.push(record)
+    },
+    updateCommitTimes: async (_id: string, firstCommit: string, lastCommit: string, _analyzedAt: string, rootProbedAt?: string) => {
+      if (opts.saveError) throw new Error("disk full")
       commitTimeUpdates.push({ firstCommit, lastCommit, rootProbedAt })
     },
   }
@@ -160,5 +165,16 @@ describe("scanProjectLineStats —— 根时间探测分工", () => {
     await scanProjectLineStats(makeProject(), includeAll, false, deps)
 
     expect(savedRecords[0].rootProbedAt).toBe("2026-01-01T00:00:00.000Z")
+  })
+
+  it("行数缓存落盘失败只记录告警，本次扫描结果仍按真实文件计算返回", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined)
+    const { deps, reportOps } = makeDeps({ saveError: true })
+
+    const result = await scanProjectLineStats(makeProject(), includeAll, false, deps)
+
+    expect(reportOps.getTrackedFiles).toHaveBeenCalledOnce()
+    expect(result.source).toBe("incremental")
+    expect(result.fileCount).toBe(0)
   })
 })

@@ -203,4 +203,23 @@ describe("并发数默认值迁移", () => {
     const projects = data["git-push-projects"] as Array<{ categoryId?: string }>
     expect(projects[0].categoryId).toBe("__ungrouped__")
   })
+
+  it("用户数据读取失败时不补写默认分类，也不能继续初始化", async () => {
+    let saveCalls = 0
+    const plugin = {
+      name: "fake-plugin",
+      loadData: async (key: string) => {
+        if (key === "git-push-categories") throw new Error("EACCES")
+        return ""
+      },
+      saveData: async () => {
+        saveCalls++
+        return true
+      },
+    } as unknown as Plugin
+    const storage = new GitPushStorage(plugin)
+
+    await expect(storage.init()).rejects.toThrow("读取存储失败")
+    expect(saveCalls).toBe(0)
+  })
 })

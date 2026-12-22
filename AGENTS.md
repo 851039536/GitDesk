@@ -97,7 +97,7 @@ main（窗口 / IPC / 数据目录）
 ```
 
 渲染进程开 `nodeIntegration`、关 `contextIsolation`，所以 git 子进程、`node:fs`、
-`node:sqlite`、`fs.watch` 都是**渲染侧直连**，不走 IPC。这是「只加载本地内容」前提下的
+`fs.watch` 都是**渲染侧直连**，不走 IPC。这是「只加载本地内容」前提下的
 有意取舍，配套兜底在 `src/main/index.ts`（CSP + 导航/弹窗拦截）。**不要引入远程页面。**
 
 启动链路：`main.ts` 依次 `loadAppPaths()` → `loadSettings()` → `setLocale/applyTheme` → 挂载 `App.vue`；
@@ -202,7 +202,7 @@ node scripts/ui-probe.mjs --hover ".bcl-entry" --wait 700 "document.querySelecto
 | `src/main/` | 窗口、IPC 注册、数据目录解析、两个自动化门禁的驱动 |
 | `src/preload/index.ts` | 桥接对象，**唯一**往全局挂东西的地方 |
 | `src/shared/` | 主/渲染共享的常量（IPC 通道名）与类型（`DesktopBridge`、`AppPaths`） |
-| `src/renderer/src/host/` | 宿主层：`siyuan` 垫片、Plugin 门面、设置、中文文案表、JSON 槽、SQLite 适配 |
+| `src/renderer/src/host/` | 宿主层：`siyuan` 垫片、Plugin 门面、设置、中文文案表、JSON 槽 |
 | `src/renderer/src/features/gitPush/` | 业务主体（manager / composables / components / styles） |
 | `src/renderer/src/components/` | 通用组件库 + `kit/`（设计 Token 与默认主题真源） |
 
@@ -223,7 +223,7 @@ Tabs 等，可整目录复制到别的 Vue 项目）；`features/gitPush/compone
 它们返回 `null` 表示当前环境无此能力，调用方必须处理。
 
 **2. 路径统一走 `@host/appPaths`。**
-`getAppPaths()` 返回 `dataRoot / storageDir / settingsFile / dbFile / indexDir / binDir / backupDir`。
+`getAppPaths()` 返回 `dataRoot / storageDir / settingsFile / indexDir / binDir / backupDir`。
 不要在业务代码里自己拼 `userData`，便携版判定在主进程 `paths.ts` 里做。
 
 **3. 扩展 IPC 是四步，不是一步。**
@@ -231,12 +231,12 @@ Tabs 等，可整目录复制到别的 Vue 项目）；`features/gitPush/compone
 `src/preload/index.ts` 挂到 `bridge` → `src/main/ipc.ts` 实现。
 渲染侧只准读 `window.desktop.*`；主进程侧对入参做校验（参考 `openExternal` 的协议白名单）。
 
-**4. 存储分三层，别混。**
+**4. 存储按用途分层，别混。**
 
 | 用途 | 方案 | 位置 |
 | --- | --- | --- |
 | 配置 / 项目列表 / 小结构 | `PluginStorage` / `TypedStorage` | `storage/<key>.json` |
-| 行数统计等体量较大的缓存 | SQLite，表名带 `gp_` 前缀，统一走 `@/utils/sqliteDb` | `gitdesk.db` |
+| 行数统计等体量较大的可重算缓存 | 单个 JSON 槽，与插件共用 `LineStatsStore` 内存合并 + 串行写盘实现 | `storage/git-push-line-stats-store.json` |
 | 提交索引 | NDJSON 分片，读写封装在 `managers/indexIo.ts` | `git-push-index/` |
 
 敏感字段（AI Key）落盘前必过 `settingsCrypto`，内存保持明文（见 `host/settings.ts`）。

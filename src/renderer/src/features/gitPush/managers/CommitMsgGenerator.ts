@@ -409,7 +409,7 @@ export class CommitMsgGenerator {
   // ── 提交信息模板 ──
 
   async getCommitTemplates(): Promise<CommitTemplate[]> {
-    return this.storage.commitTemplates.loadOrDefault()
+    return this.storage.commitTemplates.loadStrict()
   }
 
   async saveCommitTemplates(templates: CommitTemplate[]): Promise<void> {

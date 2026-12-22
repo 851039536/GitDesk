@@ -81,6 +81,7 @@ function makeSlot<T>(initial: T, failSave = false) {
   const box: SlotBox<T> = { value: initial }
   const slot = {
     loadOrDefault: async () => box.value,
+    loadStrict: async () => box.value,
     load: async () => box.value,
     save: async (next: T) => {
       if (failSave) {

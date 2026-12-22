@@ -47,6 +47,25 @@ export class TypedStorage<T> {
    */
   async loadOrDefault(): Promise<T> {
     const data = await this._storage.load<T>(this._key)
+    return this._decode(data, false)
+  }
+
+  /**
+   * 严格加载用户数据。
+   *
+   * 与 loadOrDefault 的差别只在失败语义：键确实不存在仍可使用默认值，
+   * 读取失败或已有值类型不符必须抛错，不能让调用方拿到默认值后再保存覆盖原数据。
+   */
+  async loadStrict(): Promise<T> {
+    const result = await this._storage.loadSafe<T>(this._key)
+    if (!result.ok) {
+      throw new Error(`读取存储失败：${this._key}`, { cause: result.error })
+    }
+    return this._decode(result.value, true)
+  }
+
+  /** 解码并校验存储值；严格模式只允许“键不存在”回退默认值 */
+  private _decode(data: T | null | undefined, strict: boolean): T {
     // 数据不存在时返回默认值
     if (data === null || data === undefined) {
       return this._getDefault()
@@ -57,6 +76,7 @@ export class TypedStorage<T> {
       if (typeof data === "boolean") return data
       if (data === "true" as unknown as T) return true as unknown as T
       if (data === "false" as unknown as T) return false as unknown as T
+      if (strict) throw new Error(`存储值类型不符：${this._key}`)
       console.warn(`[TypedStorage] key="${this._key}" 存储的数据不是布尔值，已回退到默认值`)
       return this._getDefault()
     }
@@ -67,12 +87,14 @@ export class TypedStorage<T> {
       if (typeof data === "string" && data.trim() !== "" && !Number.isNaN(n)) {
         return n as unknown as T
       }
+      if (strict) throw new Error(`存储值类型不符：${this._key}`)
       console.warn(`[TypedStorage] key="${this._key}" 存储的数据不是数字，已回退到默认值`)
       return this._getDefault()
     }
     // 默认值是数组时，校验当前值是否为数组
     if (this._defaultValue !== undefined && Array.isArray(this._defaultValue)) {
       if (!Array.isArray(data)) {
+        if (strict) throw new Error(`存储值类型不符：${this._key}`)
         console.warn(`[TypedStorage] key="${this._key}" 存储的数据不是数组，已回退到默认值`)
         return this._getDefault()
       }
@@ -85,6 +107,7 @@ export class TypedStorage<T> {
       && this._defaultValue !== null
     ) {
       if (typeof data !== "object" || Array.isArray(data)) {
+        if (strict) throw new Error(`存储值类型不符：${this._key}`)
         console.warn(`[TypedStorage] key="${this._key}" 存储的数据不是对象，已回退到默认值`)
         return this._getDefault()
       }

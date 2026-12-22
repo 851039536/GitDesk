@@ -56,7 +56,7 @@ describe("parseTransferText", () => {
     expect(result.data.exportedAt).toBe(100)
   })
 
-  it("插件全量导出里的缓存槽与 SQLite 表被忽略并计数", () => {
+  it("插件全量导出里的缓存槽与表数据被忽略并计数", () => {
     const text = payload({
       "git-push-projects": [project()],
       "git-push-categories": [],

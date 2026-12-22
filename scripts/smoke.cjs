@@ -1,8 +1,8 @@
 /**
  * P0 冒烟门禁
  *
- * 用隐藏窗口验证渲染进程真的拿到了本项目赖以生存的三项能力：
- * node:sqlite / git 子进程 / fs.watch。任一失败即退出码 1。
+ * 用隐藏窗口验证渲染进程真的拿到了本项目赖以生存的两项能力：
+ * git 子进程 / fs.watch。任一失败即退出码 1。
  * 这不是单元测试，而是换壳方案的前置可行性验证。
  */
 const { app, BrowserWindow } = require("electron")
@@ -12,18 +12,6 @@ const CHECK_SOURCE = `(async () => {
     node: process.versions.node,
     electron: process.versions.electron,
     chrome: process.versions.chrome,
-  }
-
-  try {
-    const sqlite = require("node:sqlite")
-    const db = new sqlite.DatabaseSync(":memory:")
-    db.exec("CREATE TABLE probe (v INTEGER)")
-    db.exec("INSERT INTO probe VALUES (7)")
-    const row = db.prepare("SELECT v FROM probe").get()
-    db.close()
-    out.sqlite = { ok: row && row.v === 7, detail: "select v=" + (row && row.v) }
-  } catch (error) {
-    out.sqlite = { ok: false, detail: String((error && error.message) || error) }
   }
 
   try {
@@ -76,7 +64,7 @@ app.whenReady().then(async () => {
   try {
     await win.loadURL("data:text/html,<html><body>smoke</body></html>")
     const result = await win.webContents.executeJavaScript(CHECK_SOURCE, true)
-    const ok = Boolean(result.sqlite?.ok && result.git?.ok && result.watch?.ok)
+    const ok = Boolean(result.git?.ok && result.watch?.ok)
     console.log("[smoke] 渲染进程能力自检")
     console.log(JSON.stringify(result, null, 2))
     clearTimeout(timer)

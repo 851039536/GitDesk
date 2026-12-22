@@ -1,7 +1,7 @@
 /**
  * 主进程入口
  *
- * 单实例 + 单窗口。渲染进程需要 Node 能力（git 子进程、fs.watch、node:sqlite），
+ * 单实例 + 单窗口。渲染进程需要 Node 能力（git 子进程、fs.watch），
  * 因此开启 nodeIntegration 并关闭 contextIsolation —— 这是对「只加载本地内容」前提的
  * 有意取舍，配套的安全兜底见 createMainWindow 里的导航/弹窗拦截。
  */

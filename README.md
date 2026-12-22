@@ -49,14 +49,16 @@ pnpm gate:it              # 集成门禁：临时仓库跑 加项目→暂存→
 
 ```
 GitDesk/
-  storage/<key>.json        # 项目、分类、偏好等 JSON 槽
+  storage/<key>.json        # 项目、分类、偏好、行数统计缓存等 JSON 槽
   settings.json             # AI 配置、主题、git/java 路径（AI Key 加密存储）
-  gitdesk.db                # SQLite：行数统计缓存
   git-push-index/           # 提交索引（NDJSON）
   bin/                      # bfg.jar 等外部二进制
   backups/                  # BFG 历史清理的 bundle 备份
   logs/
 ```
+
+旧版本留下的 `gitdesk.db` 不再打开，也不会自动删除；它只含可重算的行数统计缓存，
+升级后首次分析会重建到 `storage/git-push-line-stats-store.json`，确认不需要回退后可以手动删除。
 
 ## 打包说明
 
@@ -71,5 +73,5 @@ GitDesk/
 
 - 不再有 Dock / 页签 / 浮动窗口形态：应用本身就是独立窗口
 - 数据目录从思源 petal 目录迁到应用自有目录
-- SQLite 去掉了思源同步守卫与空闲释放句柄逻辑
+- 行数统计缓存与插件一致使用 JSON 槽，不再使用 SQLite
 - AI 配置改为应用内 `settings.json`（不再读取插件设置）

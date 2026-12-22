@@ -898,14 +898,17 @@ export class GitPushStorage {
   }
 
   async init(): Promise<void> {
-    const cats = await this.categories.loadOrDefault()
+    const cats = await this.categories.loadStrict()
+    // 同为手工维护的数据：在首次补写默认值或迁移前先确认都读得动，避免修一边写坏另一边。
+    await this.tags.loadStrict()
+    await this.commitTemplates.loadStrict()
+    const projs = await this.projects.loadStrict()
     // 确保默认分类始终存在
     if (!cats.some((c) => c.id === UNGROUPED_ID)) {
       cats.unshift(DEFAULT_UNGROUPED)
       await this.categories.save(cats)
     }
     // 迁移旧项目：补 categoryId
-    const projs = await this.projects.loadOrDefault()
     let needsSave = false
     for (const p of projs) {
       if (!p.categoryId) {

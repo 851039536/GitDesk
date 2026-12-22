@@ -35,7 +35,7 @@ export interface ProjectExportSlots {
   "git-push-commit-templates"?: CommitTemplate[]
 }
 
-/** 与插件 ModuleExportPayload v1 同形的导出载荷（桌面端无插件侧 SQLite 表，tables 恒空） */
+/** 与插件 ModuleExportPayload v1 同形的导出载荷（桌面端不导出表数据，tables 恒空） */
 export interface ProjectExportPayload {
   version: typeof PROJECT_CONFIG_VERSION
   exportedAt: number
@@ -129,7 +129,7 @@ export interface ImportPlan {
   templates: CommitTemplate[]
   /** 文件里被忽略的非项目槽位数量（插件全量导出会带一堆缓存槽） */
   ignoredSlots: number
-  /** 文件里被忽略的 SQLite 表数量（桌面端不消费） */
+  /** 文件里被忽略的表数据数量（桌面端不消费） */
   ignoredTables: number
   /** 引用了「文件与本地都没有」的分类的项目数（这些项目会归入未分组） */
   danglingCategories: number

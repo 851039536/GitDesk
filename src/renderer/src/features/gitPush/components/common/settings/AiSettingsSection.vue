@@ -215,6 +215,11 @@ function buildPatch() {
 function flushSave(extra?: Record<string, unknown>): void {
   timers.clear(saveHandle)
   saveHandle = null
+  reportSave(extra)
+}
+
+/** 所有保存入口共用结果处理，卸载补存也不能把失败静默丢掉 */
+function reportSave(extra?: Record<string, unknown>): void {
   void saveSettings({ ...buildPatch(), ...extra }).then((ok) => {
     if (!ok) showMessage(props.i18n.aiSaveFailed, 4000, "error")
   })
@@ -225,9 +230,7 @@ function scheduleSave(): void {
   timers.clear(saveHandle)
   saveHandle = timers.setTimeout(() => {
     saveHandle = null
-    void saveSettings(buildPatch()).then((ok) => {
-      if (!ok) showMessage(props.i18n.aiSaveFailed, 4000, "error")
-    })
+    reportSave()
   }, SAVE_DEBOUNCE_MS)
 }
 
@@ -277,7 +280,7 @@ onUnmounted(() => {
   if (saveHandle !== null) {
     timers.clear(saveHandle)
     saveHandle = null
-    void saveSettings(buildPatch())
+    reportSave()
   }
   timers.clearAll()
 })

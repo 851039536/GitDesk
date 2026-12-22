@@ -2,7 +2,7 @@
  * 应用数据目录（渲染进程侧）
  *
  * 路径由主进程解析后经 IPC 下发，启动时初始化一次；之后全应用同步读取，
- * 以便 SQLite 建库、JSON 槽落盘等场景可以直接拿绝对路径。
+ * 以便 JSON 槽落盘等场景可以直接拿绝对路径。
  */
 import type { AppPaths } from "@shared/types"
 
@@ -28,11 +28,6 @@ export function getDataRoot(): string {
 /** JSON 槽目录 */
 export function getStorageDir(): string {
   return getAppPaths().storageDir
-}
-
-/** SQLite 库文件 */
-export function getDbFile(): string {
-  return getAppPaths().dbFile
 }
 
 /** 外部二进制目录（bfg.jar 等） */

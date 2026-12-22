@@ -10,8 +10,6 @@ export interface AppPaths {
   storageDir: string
   /** 设置文件路径 */
   settingsFile: string
-  /** SQLite 库文件路径 */
-  dbFile: string
   /** 提交索引目录 */
   indexDir: string
   /** 外部二进制（bfg.jar 等）存放目录 */

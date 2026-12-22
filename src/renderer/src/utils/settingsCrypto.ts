@@ -96,12 +96,8 @@ export async function encryptSettingStrict(value: string): Promise<string> {
   return `${ENC_PREFIX + arrayBufferToBase64(iv)}.${arrayBufferToBase64(ciphertext)}`
 }
 
-/**
- * 解密敏感设置值
- * @param encryptedValue 加密字符串（enc:base64IV.base64Ciphertext 格式）或明文
- * @returns 明文字符串
- */
-export async function decryptSetting(encryptedValue: string): Promise<string> {
+/** 严格解密：格式异常与解密失败都抛出，不把密文当明文返回 */
+export async function decryptSettingStrict(encryptedValue: string): Promise<string> {
   if (!encryptedValue) return ""
 
   if (!encryptedValue.startsWith(ENC_PREFIX)) {
@@ -111,17 +107,25 @@ export async function decryptSetting(encryptedValue: string): Promise<string> {
   const withoutPrefix = encryptedValue.slice(ENC_PREFIX.length)
   const dotIndex = withoutPrefix.indexOf(".")
   if (dotIndex === -1) {
-    console.warn("加密数据格式异常，缺少分隔符")
-    return encryptedValue
+    throw new Error("加密数据格式异常，缺少分隔符")
   }
 
-  try {
-    const key = await getEncryptionKey()
-    const iv = base64ToUint8Array(withoutPrefix.slice(0, dotIndex))
-    const ciphertext = base64ToUint8Array(withoutPrefix.slice(dotIndex + 1))
+  const key = await getEncryptionKey()
+  const iv = base64ToUint8Array(withoutPrefix.slice(0, dotIndex))
+  const ciphertext = base64ToUint8Array(withoutPrefix.slice(dotIndex + 1))
 
-    const decrypted = await aesGcmDecrypt(ciphertext, key, iv)
-    return new TextDecoder().decode(decrypted)
+  const decrypted = await aesGcmDecrypt(ciphertext, key, iv)
+  return new TextDecoder().decode(decrypted)
+}
+
+/**
+ * 宽松解密敏感设置值（兼容旧调用方）
+ * @param encryptedValue 加密字符串（enc:base64IV.base64Ciphertext 格式）或明文
+ * @returns 明文；失败时原样返回输入
+ */
+export async function decryptSetting(encryptedValue: string): Promise<string> {
+  try {
+    return await decryptSettingStrict(encryptedValue)
   } catch (error) {
     console.error("设置解密失败:", error)
     return encryptedValue

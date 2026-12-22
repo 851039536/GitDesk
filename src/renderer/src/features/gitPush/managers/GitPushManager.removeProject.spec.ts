@@ -4,11 +4,11 @@
 // 按项目 id 建立的派生数据（提交索引段 / 行数统计行 / 报告缓存）全部留在磁盘上：
 // 索引段只有攒满上限才被动淘汰，行数行要等下一次完整分析，报告缓存则一直占着最大的一块。
 //
-// 本文件只覆盖「不需要真实 git / SQLite」的两条可观察路径：
+// 本文件只覆盖「不需要真实 git / 行数存储」的两条可观察路径：
 //   1. 报告缓存命中被删项目时整条清空（否则留着上一份完整报告）；
 //   2. 报告缓存属于其他项目时不动它（避免误伤）。
 // 索引与行数统计的清理分别下沉到 CommitIndex.invalidate（已有 spec）与
-// LineStatsStore.pruneProjects（SQLite，无单测基线），此处不重复造桩。
+// LineStatsStore.pruneProjects，此处不重复造桩。
 import type { Plugin } from "siyuan"
 import type { GitProject, ReportCacheEntry } from "../types/storage"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"

@@ -138,4 +138,21 @@ describe("首页收藏保存状态", () => {
 
     expect(crud.projects.value[0].starred).toBe(true)
   })
+
+  it("读取失败时保留上一份有效列表并明确报错，不把空默认值当结果", async () => {
+    const { crud, setReader } = makeCrud(vi.fn().mockResolvedValue(project(true)), true)
+    await crud.loadProjects()
+    setReader(async () => {
+      throw new Error("EACCES")
+    })
+
+    await crud.loadProjects()
+
+    expect(crud.projects.value).toEqual([project(true)])
+    expect(showMessage).toHaveBeenCalledWith(
+      expect.stringContaining("读取项目数据失败"),
+      5000,
+      "error",
+    )
+  })
 })

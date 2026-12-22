@@ -55,10 +55,10 @@ export class PushProfileStore {
     if (this.loading) return this.loading
     const run = (async () => {
       const [raw, defaultId] = await Promise.all([
-        this.storage.pushProfiles.loadOrDefault(),
-        this.storage.defaultPushProfileId.loadOrDefault(),
+        this.storage.pushProfiles.loadStrict(),
+        this.storage.defaultPushProfileId.loadStrict(),
       ])
-      this.raw = Array.isArray(raw) ? raw : []
+      this.raw = raw
       this.resolved = new Map()
       for (const p of this.raw) {
         this.resolved.set(p.id, await this.resolveStored(p))

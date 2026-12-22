@@ -104,7 +104,7 @@ export async function scanProjectLineStats(
     // 只在首/末时间真有变化时补写（正常情况两者都未变，零写入）
     if (firstCommit !== cached.firstCommit || lastCommit !== cached.lastCommit || lifecycle.rootProbed) {
       try {
-        store!.updateCommitTimes(
+        await store!.updateCommitTimes(
           project.id,
           firstCommit,
           lastCommit,
@@ -159,7 +159,7 @@ export async function scanProjectLineStats(
 
   if (store) {
     try {
-      store.saveProjectStats({
+      await store.saveProjectStats({
         projectId: project.id,
         name: project.name,
         totalLines,

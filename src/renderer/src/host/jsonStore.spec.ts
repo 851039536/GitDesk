@@ -51,11 +51,10 @@ describe("JSON 槽写入失败契约", () => {
     await actualFs.rm(dir, { recursive: true, force: true })
   })
 
-  it("重命名失败时返回 false，并由宿主门面向上抛出", async () => {
+  it("重命名失败时由底层直接抛出，不在宿主门面重复把 false 转成异常", async () => {
     rename.mockRejectedValue(new Error("rename failed"))
 
-    await expect(writeJsonSlot("star-projects", [{ starred: true }])).resolves.toBe(false)
-    await expect(pluginFacade.saveData("star-projects", [{ starred: true }]))
+    await expect(writeJsonSlot("star-projects", [{ starred: true }]))
       .rejects.toThrow("写入本地存储失败：star-projects")
     await expect(actualFs.stat(nodePath.join(dir, "star-projects.json"))).rejects.toMatchObject({ code: "ENOENT" })
   })
@@ -95,5 +94,61 @@ describe("JSON 槽写入失败契约", () => {
     await expect(pluginFacade.removeData("star-projects"))
       .rejects.toThrow("删除本地存储失败：star-projects")
     await expect(actualFs.readFile(nodePath.join(dir, "star-projects.json"), "utf8")).resolves.toBe("[]")
+  })
+
+  it("删除排在已开始的写入之后，不能让排队的写把文件恢复出来", async () => {
+    let releaseRename: () => void = () => undefined
+    const renameGate = new Promise<void>((resolve) => {
+      releaseRename = resolve
+    })
+    let firstRename = true
+    rename.mockImplementation(async (from: string, to: string) => {
+      if (firstRename) {
+        firstRename = false
+        await renameGate
+      }
+      await actualFs.rename(from, to)
+    })
+
+    const writing = pluginFacade.saveData("star-projects", [{ starred: true }])
+    await vi.waitFor(() => expect(rename).toHaveBeenCalledTimes(1))
+    const removing = pluginFacade.removeData("star-projects")
+    await new Promise(resolve => setTimeout(resolve, 10))
+    expect(remove).not.toHaveBeenCalled()
+
+    releaseRename()
+    await Promise.all([writing, removing])
+    await expect(actualFs.stat(nodePath.join(dir, "star-projects.json"))).rejects.toMatchObject({ code: "ENOENT" })
+  })
+
+  it("同一文件的写、删、写按调用顺序生效", async () => {
+    const first = pluginFacade.saveData("order", { value: 1 })
+    const removing = pluginFacade.removeData("order")
+    const last = pluginFacade.saveData("order", { value: 2 })
+
+    await Promise.all([first, removing, last])
+    await expect(pluginFacade.loadData("order")).resolves.toEqual({ value: 2 })
+  })
+
+  it("只有文件不存在算没有数据；空文件与损坏 JSON 都是读取失败", async () => {
+    const storage = new PluginStorage(pluginFacade)
+    await expect(storage.loadSafe("missing")).resolves.toEqual({ ok: true, value: null })
+
+    await actualFs.writeFile(nodePath.join(dir, "empty.json"), "")
+    await expect(storage.loadSafe("empty")).resolves.toMatchObject({ ok: false })
+
+    await actualFs.writeFile(nodePath.join(dir, "broken.json"), "{")
+    await expect(storage.loadSafe("broken")).resolves.toMatchObject({ ok: false })
+    await expect(pluginFacade.loadData("broken")).rejects.toThrow("读取本地存储失败：broken")
+  })
+
+  it("非 ENOENT 的读取拒绝也能穿过 loadSafe，不能被当成默认值", async () => {
+    await actualFs.writeFile(nodePath.join(dir, "denied.json"), "[]")
+    const readFile = vi.fn(actualFs.readFile)
+    readFile.mockRejectedValueOnce(Object.assign(new Error("denied"), { code: "EACCES" }))
+    ;(mocks.node as { fs: { promises: { readFile: unknown } } }).fs.promises.readFile = readFile
+
+    const storage = new PluginStorage(pluginFacade)
+    await expect(storage.loadSafe("denied")).resolves.toMatchObject({ ok: false })
   })
 })

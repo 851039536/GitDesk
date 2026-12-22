@@ -8,7 +8,6 @@ import { mkdirSync } from "node:fs"
 import { join } from "node:path"
 import { app } from "electron"
 import {
-  DB_FILE_NAME,
   INDEX_DIR_NAME,
   PORTABLE_DATA_DIR_NAME,
   PORTABLE_DIR_ENV,
@@ -38,7 +37,6 @@ export function getAppPaths(): AppPaths {
     dataRoot,
     storageDir: join(dataRoot, "storage"),
     settingsFile: join(dataRoot, "settings.json"),
-    dbFile: join(dataRoot, DB_FILE_NAME),
     indexDir: join(dataRoot, INDEX_DIR_NAME),
     binDir: join(dataRoot, "bin"),
     backupDir: join(dataRoot, "backups"),

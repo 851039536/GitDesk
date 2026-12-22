@@ -187,7 +187,7 @@ export class GitPushManager {
    *
    * destroy() 之后必须阻止「异步链路恢复后再初始化」：getIndex/getLineStatsStore 的
    * await 期间若发生卸载，旧实现会把新建的实例重新写回字段（commitIndex/lineStatsStoreInit），
-   * 于是刚释放的内存与 SQLite 句柄被重新创建且再无人关闭。
+   * 于是刚释放的内存与缓存引用被重新创建且再无人回收。
    */
   private destroyed = false
   /**
@@ -204,7 +204,7 @@ export class GitPushManager {
   private writeJournalInit: Promise<WriteJournal | null> | null = null
 
   /**
-   * 行数统计 SQLite 存储（延迟构造，理由同 commitIndex）。
+   * 行数统计 JSON 存储（延迟构造，理由同 commitIndex）。
    * 只经 getLineStatsStore() 访问；初始化 Promise 缓存见 lineStatsStoreInit。
    */
   /** 行数存储初始化 Promise（并发调用共享同一次初始化） */
@@ -358,10 +358,10 @@ export class GitPushManager {
   }
 
   /**
-   * 获取行数统计 SQLite 存储（首次调用构造；不可用返回 null 且只告警一次）。
+   * 获取行数统计 JSON 存储（首次调用构造；不可用返回 null 且只告警一次）。
    *
-   * 失败时**清空缓存的初始化 Promise**：与 getIndex 同理，一次瞬时失败
-   * （启动期工作区路径未就绪）不应把 `lineStatsStoreInit` 永久钉死为 null。
+   * 失败时**清空缓存的初始化 Promise**：与 getIndex 同理，一次瞬时读取失败
+   * 不应把 `lineStatsStoreInit` 永久钉死为 null。
    */
   async getLineStatsStore(): Promise<LineStatsStore | null> {
     if (this.destroyed) return null
@@ -370,7 +370,7 @@ export class GitPushManager {
       try {
         const store = await openLineStatsStore(this.plugin)
         if (!store) {
-          console.warn("[gitPush] 行数统计数据库不可用，行数扫描将每次全量重算（功能不受影响，仅较慢）")
+          console.warn("[gitPush] 行数统计存储不可用，行数扫描将每次全量重算（功能不受影响，仅较慢）")
         }
         return store
       } catch (e) {
@@ -380,9 +380,8 @@ export class GitPushManager {
     })()
     this.lineStatsStoreInit = init
     const store = await init
-    // 卸载竞态：await 期间已 destroy → 立即关闭新连接，且不写回缓存（否则句柄永不释放）
+    // 卸载竞态：await 期间已 destroy → 不写回缓存，内存态随实例回收即可
     if (this.destroyed) {
-      try { store?.close() } catch { /* 关闭失败不影响卸载 */ }
       return null
     }
     // 失败不保留缓存，允许后续调用重新尝试；成功则保持复用
@@ -431,7 +430,7 @@ export class GitPushManager {
     await this.storage.indexMaxCommits.save(clampIndexMaxCommits(n))
   }
 
-  // ── 行数统计（存量行数 + 仓库生命周期，增量扫描 + SQLite 复用）──
+  // ── 行数统计（存量行数 + 仓库生命周期，增量扫描 + JSON 缓存复用）──
 
   /**
    * 扫描单项目的存量行数（增量）与生命周期时间。
@@ -440,7 +439,7 @@ export class GitPushManager {
    * 故**减少调用次数**比减少数据量更有效）：
    * - 生命周期快照：`getRepoLifecycle` 用 **2 次** git 调用拿齐 HEAD oid / 末次提交 / 根提交
    *   （原实现为 3 次：log -n1 + rev-parse --absolute-git-dir + log --reverse -1）；
-   * - `HEAD oid` 未变 → **直接读 SQLite 汇总行返回**，不再跑 ls-files、不再 statSync；
+   * - `HEAD oid` 未变 → **直接读缓存汇总行返回**，不再跑 ls-files、不再 statSync；
    * - HEAD 变了 → `git ls-files`（1 次）+ 逐文件 statSync 比对，只重读变化文件。
    *
    * 失效判据只用 `project.id + HEAD oid`（不再比较 gitdir）：正是为了省掉
@@ -471,7 +470,7 @@ export class GitPushManager {
     const store = await this.getLineStatsStore()
     if (!store) return
     try {
-      store.pruneProjects(keepIds)
+      await store.pruneProjects(keepIds)
     } catch (e) {
       console.warn("[gitPush] 清理行数统计数据失败", e)
     }
@@ -482,7 +481,7 @@ export class GitPushManager {
     const store = await this.getLineStatsStore()
     if (!store) return
     try {
-      store.pruneProjects([])
+      await store.pruneProjects([])
     } catch (e) {
       console.warn("[gitPush] 清空行数统计缓存失败", e)
     }
@@ -555,7 +554,7 @@ export class GitPushManager {
    *
    * 清理顺序刻意如此：先停探测侧入口（Dock 面板 unmount → 组件 onUnmounted → gitProbe.destroy），
    * 再销毁执行器与写锁，最后释放索引/行数存储句柄——避免「已卸载但探测链仍在跑」的窗口期。
-   * 历史实现只清 writeLock/executor/tab，遗漏 Dock 面板与 SQLite 句柄，导致插件重载后
+   * 历史实现只清 writeLock/executor/tab，遗漏 Dock 面板与索引/缓存状态，导致插件重载后
    * 旧探测链继续 spawn git（详见 docs/gitPush-memory-cpu-review.md §L1/L2）。
    */
   destroy() {
@@ -569,14 +568,8 @@ export class GitPushManager {
     this.bfgOps.cancelActive()
     // 杀掉托管中的脚本会话进程（dev server 等长驻脚本关弹窗不杀，但卸载必须清，防孤儿）
     scriptSessions.destroyAll()
-    // 释放行数统计 SQLite 句柄（openWithRetry 每次新建 DatabaseSync，不 close 会随重载累积）
-    const storeInit = this.lineStatsStoreInit
+    // 释放行数统计存储的内存缓存（JSON 槽无文件句柄需要关闭）
     this.lineStatsStoreInit = null
-    if (storeInit) {
-      void storeInit.then((store) => {
-        try { store?.close() } catch { /* 关闭失败不影响卸载 */ }
-      })
-    }
     // 释放提交索引内存段（segments/fileLinesByProject 只增不减，见 §L2）
     this.commitIndex?.dispose()
     this.commitIndex = null
@@ -849,7 +842,7 @@ export class GitPushManager {
     } catch (e) {
       console.warn("[gitPush] 清理已删项目的提交索引失败", e)
     }
-    // 行数统计：SQLite 行按「现存项目 id」反选删除，与完整分析后的 prune 同一入口
+    // 行数统计：缓存项按「现存项目 id」反选删除，与完整分析后的 prune 同一入口
     try {
       const keepIds = (await this.store.getProjects()).map((p) => p.id)
       await this.pruneLineStats(keepIds)
@@ -1921,7 +1914,7 @@ export class GitPushManager {
   /**
    * 敏感信息扫描：只读遍历可达提交的新增行（密钥/令牌/账号口令/敏感文件）。
    *
-   * 与体检一样不取写锁；结果只驻留调用方内存，本方法不写 storage/SQLite。
+   * 与体检一样不取写锁；结果只驻留调用方内存，本方法不写 storage/行数缓存。
    * @param options 范围（全部历史 / 最近 N 个提交）与命中上限
    * @param callbacks.onProgress 进度（统计范围 → 扫描 → HEAD 复查）
    * @param signal 取消信号；取消时 reject("操作已取消")

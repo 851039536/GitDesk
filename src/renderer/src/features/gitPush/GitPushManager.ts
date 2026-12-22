@@ -7,6 +7,7 @@ import type { RepoCleanStep } from "./utils/repoClean"
 import type { FileDiffResult } from "./types/diff"
 import type { RefSyncSnapshot } from "./types/gitRefs"
 import type { RefLogEntry } from "./types/reflog"
+import type { GiteaSiteUpdatePlan, GiteaSiteUpdateResult } from "./types/giteaSiteUpdate"
 import type { ResetMode, UndoOutcome } from "./types/undo"
 import type { RemoteCheckOutcome } from "./types/queryScheduler"
 import type { NumstatCommit } from "./reportMetrics"
@@ -83,6 +84,7 @@ import { RepoCleanOps } from "./managers/RepoCleanOps"
 import { SecretScanOps } from "./managers/SecretScanOps"
 import type { SecretScanCallbacks } from "./managers/SecretScanOps"
 import { RepoOps } from "./managers/RepoOps"
+import { GiteaSiteOps } from "./managers/GiteaSiteOps"
 import { ReportOps } from "./managers/ReportOps"
 import { scriptSessions } from "./managers/ScriptSessionStore"
 import { UndoOps } from "./managers/UndoOps"
@@ -170,6 +172,8 @@ export class GitPushManager {
   private secretScanOps: SecretScanOps
   /** 项目配置导出/导入编排（解析与合并规则在 utils/projectTransfer，文件 IO 在 composable） */
   private transferOps: ProjectTransferOps
+  /** Gitea 换址后的项目链接/git remote 扫描与迁移（用户确认后才写入） */
+  private giteaSiteOps: GiteaSiteOps
   /** 项目级写锁：git 写操作（本地写 + push/pull）按项目路径串行，防 index.lock 竞争 */
   private writeLock = new ProjectWriteLock()
   /**
@@ -214,7 +218,11 @@ export class GitPushManager {
     this.plugin = plugin
     this.storage = new GitPushStorage(plugin)
     this.executor = new GitExecutor(this.storage)
-    this.store = new ProjectStore(this.storage, this.executor)
+    this.store = new ProjectStore(
+      this.storage,
+      this.executor,
+      () => this.storage.giteaSiteUrl.loadOrDefault(),
+    )
     this.pushProfiles = new PushProfileStore(this.storage)
     this.remoteOps = new RemoteOps(this.executor, this.store, this.storage, this.writeLock)
     this.smartPullOps = new SmartPullOps(this.executor, this.store, this.writeLock)
@@ -225,6 +233,7 @@ export class GitPushManager {
     this.fileHistoryOps = new FileHistoryOps(this.executor)
     this.imageDiffOps = new ImageDiffOps(this.executor)
     this.repoOps = new RepoOps(this.executor)
+    this.giteaSiteOps = new GiteaSiteOps(this.store, this.repoOps, this.writeLock)
     this.projectCloneOps = new ProjectCloneOps(this.repoOps, this.store)
     this.commitApplyOps = new CommitApplyOps(this.executor, this.repoOps)
     this.commitSearchOps = new CommitSearchOps(this.executor)
@@ -903,6 +912,21 @@ export class GitPushManager {
     const updated = await this.store.applyRemotes(id, remotes)
     if (updated) this.remoteOps.invalidatePushStatusCache(id)
     return updated
+  }
+
+  /**
+   * Gitea 站点换址：只读扫描仍指向旧站点的项目链接与 git remote。
+   * 不改任何数据；返回的计划交给用户确认后由 applyGiteaSiteUpdates 执行。
+   */
+  async scanGiteaSiteUpdates(oldSiteUrl: string, newSiteUrl: string): Promise<GiteaSiteUpdatePlan> {
+    return this.giteaSiteOps.scan(oldSiteUrl, newSiteUrl)
+  }
+
+  /** 执行用户确认的 Gitea 换址计划；远程地址已变的项目会按当前值复核后跳过 */
+  async applyGiteaSiteUpdates(plan: GiteaSiteUpdatePlan): Promise<GiteaSiteUpdateResult> {
+    const result = await this.giteaSiteOps.apply(plan)
+    for (const id of result.updatedProjectIds) this.remoteOps.invalidatePushStatusCache(id)
+    return result
   }
 
   async detectRemotes(projectPath: string): Promise<GitRemoteInfo[]> { return this.store.detectRemotes(projectPath) }

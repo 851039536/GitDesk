@@ -31,12 +31,20 @@ export const pluginFacade: HostPlugin = {
   async saveData(key: string, data: unknown): Promise<void> {
     // 对齐思源语义：写空串等价于删除
     if (data === "" || data === undefined) {
-      await removeJsonSlot(key)
+      if (!await removeJsonSlot(key)) {
+        throw new Error(`删除本地存储失败：${key}`)
+      }
       return
     }
-    await writeJsonSlot(key, data)
+    // 底层用布尔值报告失败，而宿主 saveData 的契约是「正常返回即成功」。
+    // 不在这道边界把 false 转成异常，上面所有 await save 都会把未落盘当成成功。
+    if (!await writeJsonSlot(key, data)) {
+      throw new Error(`写入本地存储失败：${key}`)
+    }
   },
   async removeData(key: string): Promise<void> {
-    await removeJsonSlot(key)
+    if (!await removeJsonSlot(key)) {
+      throw new Error(`删除本地存储失败：${key}`)
+    }
   },
 }

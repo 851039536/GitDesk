@@ -6,7 +6,7 @@
  * 空白且不报错，是最容易漏、症状最迷惑的一步。
  *
  * 不再整包 import @iconify-json/*（mdi 3.0MB + ph 4.46MB 会被 Vite 内联进 bundle）。
- * iconData.json 由 `pnpm icons:build` 按源码里实际出现的图标字面量生成，新增图标后重跑。
+ * iconData.json 由 `bun run icons:build` 按源码里实际出现的图标字面量生成，新增图标后重跑。
  *
  * 由 IconWrapper.vue 以副作用导入（import "./kit/iconify"）触发，模块级幂等。
  */

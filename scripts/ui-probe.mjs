@@ -85,14 +85,14 @@ function newestMtime(dir) {
 /** 产物存在性 + 新鲜度提醒（今天踩过：改了代码却对着 09:54 的旧 out/ 测了半天） */
 function checkBuild() {
   if (!existsSync(OUT_ENTRY) || !existsSync(RENDERER_HTML)) {
-    console.error("[ui-probe] 找不到 out/ 产物，先跑 `pnpm build`（或 `pnpm dev` 直接在开发服务器上看）")
+    console.error("[ui-probe] 找不到 out/ 产物，先跑 `bun run build`（或 `bun run dev` 直接在开发服务器上看）")
     process.exit(2)
   }
   const builtAt = Math.min(statSync(OUT_ENTRY).mtimeMs, statSync(RENDERER_HTML).mtimeMs)
   const srcAt = newestMtime(SRC_ROOT)
   if (srcAt > builtAt) {
     const minutes = Math.round((srcAt - builtAt) / 60000)
-    console.warn(`[ui-probe] ⚠️ out/ 比 src/ 旧约 ${minutes} 分钟：探测到的是旧代码，先 \`pnpm build\``)
+    console.warn(`[ui-probe] ⚠️ out/ 比 src/ 旧约 ${minutes} 分钟：探测到的是旧代码，先 \`bun run build\``)
   }
 }
 

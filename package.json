@@ -3,6 +3,7 @@
   "productName": "GitDesk",
   "version": "0.1.0",
   "private": true,
+  "packageManager": "bun@1.5.0",
   "description": "Git 桌面客户端：项目映射、变更审阅、提交与推送、统计报告",
   "main": "./out/main/index.js",
   "scripts": {
@@ -12,7 +13,7 @@
     "build:win": "electron-vite build && electron-builder --win",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "vue-tsc --noEmit -p tsconfig.web.json",
-    "typecheck": "pnpm typecheck:node && pnpm typecheck:web && pnpm audit:dialogs",
+    "typecheck": "bun run typecheck:node && bun run typecheck:web && bun run audit:dialogs",
     "audit:dialogs": "node scripts/audit-card-dialogs.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -45,5 +46,9 @@
     "vitest": "^5.1.0",
     "vue-tsc": "^3.3.14"
   },
-  "author": "GitDesk"
+  "author": "GitDesk",
+  "trustedDependencies": [
+    "electron",
+    "esbuild"
+  ]
 }

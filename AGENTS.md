@@ -108,14 +108,15 @@ main（窗口 / IPC / 数据目录）
 ## 常用命令
 
 ```bash
-pnpm dev            # 开发（HMR）
-pnpm typecheck      # tsc(node) + vue-tsc(web)，提交前必跑
-pnpm test           # vitest run，覆盖 src/renderer/src/**/*.spec.ts
-pnpm build          # 三段产物 → out/
-pnpm build:win      # 打包 NSIS + portable → release/
+bun install            # 安装依赖（Bun 1.5.0；提交 bun.lock）
+bun run dev            # 开发（HMR）
+bun run typecheck      # tsc(node) + vue-tsc(web)，提交前必跑
+bun run test           # vitest run，覆盖 src/renderer/src/**/*.spec.ts
+bun run build          # 三段产物 → out/
+bun run build:win      # 打包 NSIS + portable → release/
 
-pnpm smoke:app      # 自检门禁：preload 桥接 + Node 能力 + 面板渲染（需先 build）
-pnpm gate:it        # 集成门禁：临时仓库跑 加项目→暂存→diff→提交→历史→Stash→切分支→行数→索引
+bun run smoke:app      # 自检门禁：preload 桥接 + Node 能力 + 面板渲染（需先 build）
+bun run gate:it        # 集成门禁：临时仓库跑 加项目→暂存→diff→提交→历史→Stash→切分支→行数→索引
 
 node scripts/ui-probe.mjs "<表达式>"   # UI 探针：连 CDP 在渲染进程里查元素（界面「没反应」先用它）
 ```
@@ -123,31 +124,31 @@ node scripts/ui-probe.mjs "<表达式>"   # UI 探针：连 CDP 在渲染进程�
 两个门禁都是无窗口运行、30 秒超时、退出码即判据，对 `release/win-unpacked/GitDesk.exe`
 同样可用（`--smoke` / `--it`）。改完涉及启动链路或核心 Git 流程的代码后，跑门禁比看日志快。
 
-包管理固定 pnpm（`pnpm-lock.yaml` + `pnpm-workspace.yaml`）。无 ESLint 配置，风格靠本文约定。
+包管理固定 Bun 1.5.0（`bun.lock`，`packageManager` 与构建脚本白名单 `trustedDependencies` 在 `package.json`）。无 ESLint 配置，风格靠本文约定。
 
 ## 验证分级：按改动面选门禁，别动辄全量
 
-全量 `pnpm test` 在这台机器上约 4–6 分钟（111 文件 / 1167 用例），而且真实 git 用例在机器负载高时会撞 60s 超时假红。
+全量 `bun run test` 在这台机器上约 4–6 分钟（111 文件 / 1167 用例），而且真实 git 用例在机器负载高时会撞 60s 超时假红。
 所以**按改动面选验证范围**，不是每改一行都全量跑；反过来，该跑对应门禁的地方也不能省
 （全量的门槛见下方「硬性禁区」，默认不跑）。
 
 | 改动面 | 最少要跑 |
 | --- | --- |
-| 单个 `.vue` 组件 / 单个纯函数，不动导出与公共接口 | `pnpm typecheck` + 目标 spec（`npx vitest run <文件或目录>`） |
-| `features/gitPush` 内的 composable / manager 内部逻辑 | `pnpm typecheck` + `npx vitest run src/renderer/src/features/gitPush` |
-| 公共层：`types/`、`utils/`、`components/kit/`、`shared/`、别名、构建配置 | `pnpm typecheck` + 全量（须用户点名，见硬性禁区） |
-| 红线区：写锁 / 提交索引 / 行数统计口径 | 全量（须用户点名）+ `pnpm gate:it` |
-| `src/main`、`src/preload`、IPC、启动链路 | 全量（须用户点名）+ `pnpm build` + `pnpm smoke:app` |
-| 打包配置（electron-builder / NSIS / 签名） | 上述 + `pnpm build:win`，再对 release 产物跑 `--smoke` / `--it` |
+| 单个 `.vue` 组件 / 单个纯函数，不动导出与公共接口 | `bun run typecheck` + 目标 spec（`bunx vitest run <文件或目录>`） |
+| `features/gitPush` 内的 composable / manager 内部逻辑 | `bun run typecheck` + `bunx vitest run src/renderer/src/features/gitPush` |
+| 公共层：`types/`、`utils/`、`components/kit/`、`shared/`、别名、构建配置 | `bun run typecheck` + 全量（须用户点名，见硬性禁区） |
+| 红线区：写锁 / 提交索引 / 行数统计口径 | 全量（须用户点名）+ `bun run gate:it` |
+| `src/main`、`src/preload`、IPC、启动链路 | 全量（须用户点名）+ `bun run build` + `bun run smoke:app` |
+| 打包配置（electron-builder / NSIS / 签名） | 上述 + `bun run build:win`，再对 release 产物跑 `--smoke` / `--it` |
 
-底线（不论改动多小）：**提交前 `pnpm typecheck` 必须绿，改到哪块就跑那块相关的 spec**。
+底线（不论改动多小）：**提交前 `bun run typecheck` 必须绿，改到哪块就跑那块相关的 spec**。
 
 ### 硬性禁区：全量只能由用户点名（2026-12-08 定死）
 
-- **禁止**在无用户明确指令时跑全量：`pnpm test` 不带参数、`npx vitest run` 不带路径、
+- **禁止**在无用户明确指令时跑全量：`bun run test` 不带参数、`bunx vitest run` 不带路径、
   以及任何等价的全仓 / 全 feature 目录跑法。插件仓（`siyuanPluginVueSN`）同理，
   `pnpm test` 不带路径即全量，默认不跑。
-- 默认只跑「目标 spec」：一次一个文件，或与被改文件同目录的最小集合；先 `pnpm typecheck`，再跑它。
+- 默认只跑「目标 spec」：一次一个文件，或与被改文件同目录的最小集合；先 `bun run typecheck`，再跑它。
 - 只有两种情况允许全量，且都必须先问、说明理由，得到点头后再跑：
   1. 用户明确说「跑全量 / 全量跑一遍」；
   2. 改动同时命中两类以上「公共层 / 红线区 / 主进程」改动面（跨模块重构）。
@@ -164,14 +165,14 @@ node scripts/ui-probe.mjs "<表达式>"   # UI 探针：连 CDP 在渲染进程�
 
 | 场景 | 用什么 | 产出 |
 | --- | --- | --- |
-| 启动后整体空白 / 透明 / 主题没生效 | `pnpm exec electron . --ui-probe`（读 `App.vue` 的 `window.__uiProbe`） | 面板文本、对话框节点、明暗背景色的快照 |
+| 启动后整体空白 / 透明 / 主题没生效 | `bunx electron . --ui-probe`（读 `App.vue` 的 `window.__uiProbe`） | 面板文本、对话框节点、明暗背景色的快照 |
 | 某个元素交互后「没反应」 | `node scripts/ui-probe.mjs "<表达式>"`（CDP） | 任意表达式的 JSON 结果：class / rect / opacity / 父节点 / 状态变量 |
 
 `scripts/ui-probe.mjs` 会启动 `out/` 产物、连 Chrome DevTools Protocol、在渲染进程里执行你给的表达式，
 结束自动关掉它启动的窗口：
 
 ```bash
-pnpm build                                                  # 探针读 out/；产物过期它会先告警
+bun run build                                               # 探针读 out/；产物过期它会先告警
 node scripts/ui-probe.mjs --wait-for ".gp-card" "document.querySelectorAll('.gp-card').length"
 node scripts/ui-probe.mjs --file probe.js                   # 表达式写文件里，避免 PowerShell 引号地狱
 node scripts/ui-probe.mjs --keep "..."                      # 保留窗口，之后用 --attach 9333 连同一实例
@@ -289,7 +290,7 @@ Tabs 等，可整目录复制到别的 Vue 项目）；`features/gitPush/compone
     覆盖，不要改 `Dialog` 全局档位；
   - 验收时按 400px 窄 Dock 与 100% 宽度各看一次：顶部完整、关闭按钮可见、标题不换行、内容不横向溢出。
 
-  **结构门禁**：`pnpm audit:dialogs` 已串进 `pnpm typecheck`，用 Vue 模板 AST 检查上述
+  **结构门禁**：`bun run audit:dialogs` 已串进 `bun run typecheck`，用 Vue 模板 AST 检查上述
   Teleport / `:closable="false"` / 自定义 `#header` / header 内关闭按钮。当前已无存量例外，
   不接受白名单豁免；新增或修改弹窗必须一次通过，缺一项即失败。
 
@@ -326,7 +327,7 @@ Tabs 等，可整目录复制到别的 Vue 项目）；`features/gitPush/compone
 硬性要求：
 
 - **三轮分开成批**，不要混在一次提交里；每轮跑该改动面对应的最小门禁（见「验证分级」：
-  `pnpm typecheck` + 目标 spec），回复里写明实际执行的命令与路径，不得用「测试全绿」概括没跑的全量。
+  `bun run typecheck` + 目标 spec），回复里写明实际执行的命令与路径，不得用「测试全绿」概括没跑的全量。
 - 每轮说明必须分三段：**改了什么**（文件 + 行为）、**为什么改**（说不清理由就不是优化，只是变样）、
   **可能带来什么风险**（性能、边界、调用方、跨仓契约）。缺「风险」一段视为不合格。
 - 重构**不得顺手改语义**：文案、样式数值、导出格式、索引口径、写锁粒度一律不动；涉及「血缘 /
@@ -355,14 +356,14 @@ Tabs 等，可整目录复制到别的 Vue 项目）；`features/gitPush/compone
 
 ## 容易踩的坑
 
-- 改完渲染侧代码忘了 `pnpm typecheck`，`vue-tsc` 才查模板里的 props 不匹配。
-- `smoke:app` / `gate:it` 读的是 `out/`，不先 `pnpm build` 跑的是旧代码。
+- 改完渲染侧代码忘了 `bun run typecheck`，`vue-tsc` 才查模板里的 props 不匹配。
+- `smoke:app` / `gate:it` 读的是 `out/`，不先 `bun run build` 跑的是旧代码。
 - 新增公共组件忘了 `import "./kit/theme"` 副作用，样式在无宿主注入时全裸。
 - 往 `src/_variables.scss` 加 Token —— 那是转发壳，加在 `kit/variables.scss`。
 - 在渲染进程 `import` 远程资源或 `file://` 之外的页面，会被 CSP 与导航拦截挡掉。
 - 卡片内新增弹窗忘了 `Teleport to="body"` 或用默认标题栏 —— 顶部会被裁/贴边，见「硬性约定 11」。
 - `content-visibility: auto` / `transform` / `filter` / `contain` 会给 `position: fixed` 子元素建立**包含块**，
   浮层坐标被整体偏移（实测气泡被按行偏移到视口外，表现为「悬停没反应」）—— 悬浮层一律 `Teleport to="body"`。
-- 改了代码却对着旧 `out/` 测：「界面毫无变化」不等于改动没生效。`pnpm start` / `pnpm dev` 才是新代码，
+- 改了代码却对着旧 `out/` 测：「界面毫无变化」不等于改动没生效。`bun run start` / `bun run dev` 才是新代码，
   `node scripts/ui-probe.mjs` 会在产物落后于 `src/` 时先告警。
 - 手改 `out/` 或 `release/` 里的东西 —— 都是构建产物（已 gitignore），改了下次构建就没了。

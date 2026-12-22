@@ -30,7 +30,7 @@ export default defineConfig({
      * 每个 `*.git.spec.ts` 都要真建仓库并逐条 spawn git，实测在 Windows 上会把单例耗时
      * 从 3s 抬到 45s+，于是 resetModes / undoLastOp 这类用例**稳定假失败**（不是代码问题：
      * 同样的用例单文件跑或 4 worker 跑全绿）。取 4 是实测定值，兼顾绿灯与总时长（≈4 分钟）。
-     * 排查时如需更快，可临场 `pnpm exec vitest run --maxWorkers=8`。
+ * 排查时如需更快，可临场 `bunx vitest run --maxWorkers=8`。
      */
     maxWorkers: 4,
   },

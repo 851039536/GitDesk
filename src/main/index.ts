@@ -50,7 +50,7 @@ const HEADLESS_MODE = SMOKE_MODE || IT_MODE || UI_PROBE_MODE
  * 一起等比放大，不会因为漏改某个组件而错位。
  *
  * 1.1 = 内容放大 10%，代价是可视区少掉约 10% 的行数（窗口尺寸不变的前提下）。
- * 调这个值不用改代码：GITDESK_ZOOM=1.15 pnpm dev 即可试。
+ * 调这个值不用改代码：GITDESK_ZOOM=1.15 bun run dev 即可试。
  */
 const ZOOM_FACTOR = Number(process.env.GITDESK_ZOOM) || 1.1
 

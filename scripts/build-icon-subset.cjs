@@ -5,7 +5,7 @@
  * @iconify-json/ph(4.46MB)，两个 JSON 会被 Vite 内联进 renderer bundle，产物因此有 11.3MB。
  * 源码里其实只有 300 来个图标字面量，这里按字面量挑出子集并落盘，运行时只读子集。
  *
- * 新增/修改图标后运行 `pnpm icons:build` 重新生成，不要手改 iconData.json。
+ * 新增/修改图标后运行 `bun run icons:build` 重新生成，不要手改 iconData.json。
  */
 const fs = require("node:fs")
 const path = require("node:path")
@@ -80,7 +80,7 @@ function main() {
   const wanted = collectNames()
   const output = {}
   for (const [prefix, file] of Object.entries(COLLECTIONS)) {
-    if (!fs.existsSync(file)) throw new Error(`缺少图标集合：${file}（先 pnpm install）`)
+    if (!fs.existsSync(file)) throw new Error(`缺少图标集合：${file}（先 bun install）`)
     const { result, missing } = pick(file, wanted[prefix])
     output[prefix] = result
     const aliasCount = Object.keys(result.aliases || {}).length

@@ -1,7 +1,7 @@
 // Git 推送任务管理门面：组合各领域协作者（managers/），对外暴露统一 API
 import type { Plugin } from "siyuan"
 import type { LineStatsStore } from "./managers/LineStatsStore"
-import type { AllPlatformResult, PushPreflightResult, PushVerifyResult, RemoteOpResult } from "./managers/RemoteOps"
+import type { AllPlatformResult, PushRejectionResult, RemoteOpResult } from "./managers/RemoteOps"
 import type { RepoScanStage } from "./managers/RepoCleanOps"
 import type { RepoCleanStep } from "./utils/repoClean"
 import type { FileDiffResult } from "./types/diff"
@@ -1013,14 +1013,12 @@ export class GitPushManager {
     return this.remoteOps.pushToAll(id, opts)
   }
 
-  /** 推送前预检（只读 ls-remote，不占写锁；失败/超时由调用方降级直推） */
-  async preflightPush(id: string, opts?: { timeoutMs?: number }): Promise<PushPreflightResult> {
-    return this.remoteOps.preflightPush(id, opts)
-  }
-
-  /** 推送后逐端校验：各远程分支 head 是否已等于本地 HEAD（只读 ls-remote；失败只标「未确认」） */
-  async verifyRemoteHeads(id: string, opts?: { timeoutMs?: number, keys?: PlatformKey[] }): Promise<PushVerifyResult> {
-    return this.remoteOps.verifyRemoteHeads(id, opts)
+  /** 推送被拒后的只读分类（只探测被拒远程；失败/超时保留原推送错误） */
+  async classifyPushRejections(
+    id: string,
+    opts?: { timeoutMs?: number, keys?: PlatformKey[] },
+  ): Promise<PushRejectionResult> {
+    return this.remoteOps.classifyPushRejections(id, opts)
   }
 
   async forcePushToAll(id: string, opts?: RemoteOpOptions): Promise<AllPlatformResult> {
@@ -1030,10 +1028,6 @@ export class GitPushManager {
   /** 强制推送指定本地分支到全部远程（BFG 清理后同步其余被重写分支） */
   async forcePushBranchesToAll(id: string, branches: string[], opts?: RemoteOpOptions): Promise<AllPlatformResult> {
     return this.remoteOps.forcePushBranchesToAll(id, branches, opts)
-  }
-
-  async pullToAll(id: string, opts?: RemoteOpOptions): Promise<AllPlatformResult> {
-    return this.remoteOps.pullToAll(id, opts)
   }
 
   async pushSingle(id: string, target: PlatformKey, opts?: RemoteOpOptions): Promise<RemoteOpResult> {
@@ -1075,6 +1069,15 @@ export class GitPushManager {
     opts?: RemoteOpOptions,
   ): Promise<RemoteOpResult> {
     return this.smartPullOps.smartPullSingle(id, target, opts)
+  }
+
+  /** 多个已确认落后的远程：并行取分支、串行快进工作区 */
+  async pullBehindTargets(
+    id: string,
+    keys: PlatformKey[],
+    opts?: RemoteOpOptions,
+  ): Promise<AllPlatformResult> {
+    return this.smartPullOps.pullBehindTargets(id, keys, opts)
   }
 
   /** fetch 项目远程（可限定远程名：只刷新指定平台的入口）；failures 为失败的远程数，updated 为本轮是否真有 ref 变动 */

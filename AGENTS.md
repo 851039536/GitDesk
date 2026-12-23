@@ -305,6 +305,28 @@ Tabs 等，可整目录复制到别的 Vue 项目）；`features/gitPush/compone
 
   参考实现：`CompareDialog.vue`、`RebaseDialog.vue`。
 
+**12. 全局 z-index 一律走 `components/kit/variables.scss` 的 `$z-*` Token。**
+真源在 `kit/variables.scss`；业务样式里禁止再写 ≥1000 的数字字面量（局部层见下）。
+
+| Token | 值 | 用途 |
+| --- | ---: | --- |
+| `$z-local` | 10 | 组件内局部叠层（Badge / Card / Chart） |
+| `$z-menu` | 100 | 就地菜单 / 浮层侧栏 / feature popover |
+| `$z-dropdown` | 1000 | 表单下拉 / 速度拨盘 |
+| `$z-modal` | 10000 | 全屏遮罩 / 模态根（Dialog / Drawer / gitPush overlay-base） |
+| `$z-confirm` | 10001 | 二次确认：永远高于发起它的弹窗 |
+| `$z-popover` | 10002 | 遮罩之上的非模态浮层（Tooltip / TieredMenu popup / ConfirmPopup） |
+| `$z-toast` | 10003 | 全局消息：必须盖过遮罩 |
+| `$z-help` | 11000 | 帮助浮层（现有最高） |
+
+- 角色不同的浮层不得共用同一档：二次确认 `$z-confirm` 永远高于发起弹窗；`$z-toast` 盖过遮罩。
+- 同级多个 Dialog（同为 `$z-modal`）按 body 下 Teleport 的声明/挂载顺序叠放；**带遮罩的弹窗
+  必须 Teleport 到 body** —— `ConfirmDialog`、`Drawer`、自写 `.gp-mask` 也一样，不能因为
+  「它只是确认框」就留在卡片里（`BranchManageDialog` 的删除确认曾被同层遮罩盖住）。
+- 组件内局部叠层（sticky 表头、角标、图表控件等的 `1/2/10/20/-1`）不在此列，仍就地声明。
+- 门禁：`bun run audit:zindex`（已串进 typecheck）扫 ≥1000 的数值字面量；
+  `audit:dialogs` 同时检查 `ConfirmDialog` / `Drawer` / 自定义遮罩组件使用点是否 Teleport。
+
 ## 代码风格
 
 照现有代码来，别按通用偏好改写：

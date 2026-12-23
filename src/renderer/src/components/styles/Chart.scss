@@ -51,7 +51,7 @@
     align-items: center;
     justify-content: center;
     background: rgba(var(--b3-theme-background-rgb, 255, 255, 255), m.$opacity-subtle);
-    z-index: m.$z-local-overlay;
+    z-index: $z-local;
   }
 
   &__spinner {

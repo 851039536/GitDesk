@@ -47,7 +47,7 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    z-index: 100; // 高于主内容区，低于全屏遮罩（10000）
+    z-index: $z-menu; // 高于主内容区，低于全屏遮罩
 
     &.si-sidebar--left {
       left: 0;
